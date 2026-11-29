@@ -359,7 +359,7 @@ function ThemedCadreManager({ route, navigation }: any) {
   // A node code handed over by the scanner; cleared once the component has taken it.
   const nodeCode: string | undefined = route?.params?.nodeCode;
   const onNodeCodeHandled = React.useCallback(() => navigation.setParams({ nodeCode: undefined }), [navigation]);
-  const onScan = React.useCallback(() => navigation.navigate('QrScanner'), [navigation]);
+  const onScan = React.useCallback(() => navigation.navigate('QrScanner', { mode: 'node' }), [navigation]);
   // The model's `cadrons` in the shape cadre-client's screen takes (its `invitations` view).
   const invitations = React.useMemo(() => ({ invitations: model.cadrons, changes: { invitations: model.changes.cadrons } }), [model]);
   const cadreTheme = React.useMemo(() => ({

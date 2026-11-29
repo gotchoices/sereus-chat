@@ -7,6 +7,10 @@
  */
 const STACK = [
   '@serfab/*',
+  // cadre-client's root entry loads no stack code (its own test enforces it): screens bind its
+  // stores and types directly. Its subpaths (/sereus, /app-link, /lifecycle) stay host-only.
+  '!@serfab/cadre-client',
+  '@serfab/cadre-client/*',
   '@optimystic/*',
   '@quereus/*',
   'libp2p',

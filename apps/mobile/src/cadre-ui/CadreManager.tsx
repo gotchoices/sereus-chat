@@ -30,6 +30,8 @@ import {
   cadronPresence,
   MAX_BOOTSTRAP_ADDRS,
   shortPeerId,
+  suggestedName,
+  writable,
   type CadreMachine,
   type CadreStatus,
   type CadreView,
@@ -59,7 +61,7 @@ const STRINGS = {
   statusStopped: 'Not running',
   statusOwner: 'owner key on file',
   statusNoOwner: 'owner key not ready',
-  statusMachines: (n: number) => (n === 0 ? 'no other machines' : `${n} other machine${n === 1 ? '' : 's'}`),
+  statusMachines: (n: number) => `${n} machine${n === 1 ? '' : 's'}`,
   ownerHint: 'Machines you add are bound to this key. Back it up to keep control of them if you lose this device.',
   ownerNotReady: 'Not ready yet — this device is still setting up its network.',
   backUp: 'Back up',
@@ -73,27 +75,44 @@ const STRINGS = {
   alwaysOn: 'Always on',
   presence: {
     connected: 'Connected',
-    recent: 'Running',
-    quiet: 'Not heard from lately',
-    unknown: 'Not heard from yet',
+    // "Seen", not "running": a cadron's record stays recent for up to 15 minutes after it stops.
+    recent: 'Seen recently',
+    quiet: 'Not seen lately',
+    unknown: 'Not seen yet',
   } as const,
-  heard: (ago: string) => `heard from ${ago}`,
+  heard: (ago: string) => `seen ${ago}`,
+  notVerified: 'Not verified',
   noMachines: 'Only this device so far. Add a machine that stays on, so your messages keep moving while your phone sleeps.',
   addMachine: 'Add a machine',
   addScan: 'Scan its code',
   addPaste: 'Paste its code',
   confirmTitle: 'Add this machine?',
-  confirmBody: (p: NodeCodePreview, fingerprint: string | null) =>
-    `Machine ${shortPeerId(p.peerId)} will join your network`
-    + (fingerprint ? `, owned by your key ${fingerprint}` : '')
+  // Which machine, and which cadre: the host name and short id match what the machine's own host
+  // shows; the network id and owner key match this screen and the person's other devices.
+  confirmBody: (p: NodeCodePreview) =>
+    `${machineLabel(p)} will join your network${p.partyId ? ` ${p.partyId}` : ''}`
+    + (p.ownerFingerprint ? `, owned by your key ${p.ownerFingerprint}` : '')
     + '.\n\n'
     + (p.reach === 'home-network'
       ? 'It can only be reached on its own network: be on the same Wi-Fi as it.'
       : 'It can be reached from anywhere.'),
   add: 'Add',
-  adding: (peerId: string) => `Adding ${shortPeerId(peerId)}… this can take a minute.`,
+  adding: (label: string) => `Adding ${label}. This can take a minute.`,
   added: 'Machine added',
-  addedBody: (peerId: string) => `${shortPeerId(peerId)} is now one of your machines.`,
+  addedBody: (label: string) => `${label} is now one of your machines.`,
+  addedRename: 'Rename',
+  removed: 'Machine removed',
+  removedBody: (also: string) => `It no longer acts for you.${also ? ` Also: ${also}.` : ''}`,
+  alreadyRemoved: 'That machine was already removed.',
+  planUnknown: 'What else this removal closes could not be checked.',
+  prefsFailed: 'Could not save that change',
+  a11yAdd: 'Add a machine',
+  a11yRename: 'Rename this machine',
+  a11yStar: (on: boolean) => (on ? 'Stop preferring this machine for invitations' : 'Prefer this machine for invitations'),
+  a11yRemove: 'Remove this machine',
+  a11yCopyId: 'Copy its full id',
+  a11yFewer: 'Fewer addresses per invitation',
+  a11yMore: 'More addresses per invitation',
   addFailed: 'Could not add the machine',
   removeTitle: 'Remove this machine?',
   removeBody: 'It will no longer act for you. To bring it back, it will need a new code.',
@@ -114,6 +133,18 @@ const STRINGS = {
 };
 
 const HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
+
+/** "kjeib.com (…28c4yw9L)", or "Machine …28c4yw9L" with no host name: what the person can match. */
+function machineLabel(m: { peerId: string; addresses: readonly string[] }): string {
+  const host = suggestedName(m);
+  return host ? `${host} (${shortPeerId(m.peerId)})` : `${STRINGS.machine} ${shortPeerId(m.peerId)}`;
+}
+
+/**
+ * The claim in progress, kept outside the screen: a claim can take two minutes, and leaving and
+ * reopening the screen must still show it (and keep "+" disabled) until it ends.
+ */
+const claimInProgress = writable<string | null>(null);
 
 export interface CadreManagerProps {
   /** The cadre to show: an app's model (if it has `cadre` and `changes.cadre`) or a cadre client. */
@@ -150,7 +181,7 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
   const status: CadreStatus | undefined = load.value;
 
   const [pasteVisible, setPasteVisible] = useState(false);
-  const [claiming, setClaiming] = useState<string | null>(null);
+  const claiming = useSyncExternalStore(claimInProgress.subscribe as (cb: () => void) => () => void, claimInProgress.get, claimInProgress.get);
   const [exportModal, setExportModal] = useState<{ visible: boolean; value: string | null; error: string | null }>(
     { visible: false, value: null, error: null },
   );
@@ -162,60 +193,85 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
     read();
     return invitations.changes.invitations(read);
   }, [invitations]);
-  const changePrefs = useCallback((changes: Partial<CadronPreferences>) => {
-    if (!invitations) return;
-    void invitations.invitations.setPreferences(changes).then(r => { if (r.ok) setPrefs(r.value); });
+  // The latest preferences, updated as each change is made, so two quick changes (two stars) each
+  // start from the other's result rather than from the last render's.
+  const prefsRef = useRef<CadronPreferences | null>(null);
+  useEffect(() => { prefsRef.current = prefs; }, [prefs]);
+  const changePrefs = useCallback((change: (p: CadronPreferences) => Partial<CadronPreferences>) => {
+    const current = prefsRef.current;
+    if (!invitations || !current) return;
+    const changes = change(current);
+    prefsRef.current = { ...current, ...changes };
+    setPrefs(prefsRef.current);
+    void invitations.invitations.setPreferences(changes).then(r => {
+      if (r.ok) return;
+      Alert.alert(STRINGS.prefsFailed, r.error.message);
+      void invitations.invitations.preferences().then(p => { prefsRef.current = p; setPrefs(p); });
+    });
   }, [invitations]);
   const togglePreferred = useCallback((machine: CadreMachine) => {
-    if (!prefs) return;
-    const preferred = prefs.preferred.includes(machine.peerId)
-      ? prefs.preferred.filter(id => id !== machine.peerId)
-      : [...prefs.preferred, machine.peerId];
-    changePrefs({ preferred });
-  }, [prefs, changePrefs]);
-  const rename = useCallback((machine: CadreMachine, name: string) => {
-    if (!prefs) return;
-    const names = { ...prefs.names };
-    if (name) names[machine.peerId] = name; else delete names[machine.peerId];
-    changePrefs({ names });
-  }, [prefs, changePrefs]);
+    changePrefs(p => ({
+      preferred: p.preferred.includes(machine.peerId) ? p.preferred.filter(id => id !== machine.peerId) : [...p.preferred, machine.peerId],
+    }));
+  }, [changePrefs]);
+  const rename = useCallback((peerId: string, name: string) => {
+    changePrefs(p => {
+      const names = { ...p.names };
+      if (name) names[peerId] = name; else delete names[peerId];
+      return { names };
+    });
+  }, [changePrefs]);
 
   const copy = useCallback((text: string) => {
     Clipboard.setString(text);
     Alert.alert(STRINGS.copied);
   }, []);
 
-  const claim = useCallback(async (code: string, peerId: string) => {
-    setClaiming(peerId);
+  const claim = useCallback(async (code: string, preview: NodeCodePreview) => {
+    const label = machineLabel(preview);
+    claimInProgress.set(label);
     const result = await model.cadre.claimNode(code);
-    setClaiming(null);
+    claimInProgress.set(null);
     store.reload();
     if (result.ok) {
-      Alert.alert(STRINGS.added, STRINGS.addedBody(peerId));
+      // Named after its host straight away; the person can change it.
+      const host = suggestedName(preview);
+      if (host) rename(preview.peerId, host);
+      Alert.alert(STRINGS.added, STRINGS.addedBody(label), [
+        { text: 'OK' },
+        ...(invitations ? [{
+          text: STRINGS.addedRename,
+          onPress: () => setNaming({ peerId: preview.peerId, thisDevice: false, addresses: preview.addresses, alwaysOn: null, lastSeenAt: null, connected: false, name: host }),
+        }] : []),
+      ]);
       return;
     }
     const { message, retryable } = result.error;
     Alert.alert(STRINGS.addFailed, message, retryable
-      ? [{ text: STRINGS.cancel, style: 'cancel' }, { text: STRINGS.retry, onPress: () => { void claim(code, peerId); } }]
+      ? [{ text: STRINGS.cancel, style: 'cancel' }, { text: STRINGS.retry, onPress: () => { void claim(code, preview); } }]
       : undefined);
-  }, [model, store]);
+  }, [model, store, rename, invitations]);
 
   /** Read a code and ask before claiming: `null` when it was usable, else what is wrong with it. */
   const review = useCallback(async (code: string): Promise<string | null> => {
     const read = await model.cadre.inspectNodeCode(code);
     if (!read.ok) return read.error.message;
     const preview = read.value;
-    Alert.alert(STRINGS.confirmTitle, STRINGS.confirmBody(preview, store.get().value?.ownerFingerprint ?? null), [
+    // After the paste dialog has closed: an alert raised while a modal is dismissing can be lost on iOS.
+    setTimeout(() => Alert.alert(STRINGS.confirmTitle, STRINGS.confirmBody(preview), [
       { text: STRINGS.cancel, style: 'cancel' },
-      { text: STRINGS.add, onPress: () => { void claim(code, preview.peerId); } },
-    ]);
+      { text: STRINGS.add, onPress: () => { void claim(code, preview); } },
+    ]), 350);
     return null;
-  }, [model, store, claim]);
+  }, [model, claim]);
 
   // A code handed in by the host (scanner or link): review it once.
+  // Reset when the host clears it, so the same code scanned again (after a cancel or a failure) is
+  // reviewed again.
   const handledCode = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!nodeCode || handledCode.current === nodeCode) return;
+    if (!nodeCode) { handledCode.current = undefined; return; }
+    if (handledCode.current === nodeCode) return;
     handledCode.current = nodeCode;
     onNodeCodeHandled?.();
     void review(nodeCode).then(problem => { if (problem) Alert.alert(STRINGS.badCode, problem); });
@@ -239,8 +295,14 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
         ? 'It is this device.' : 'This device holds no owner key, so it cannot remove a machine.');
       return;
     }
+    if (plan.ok && plan.value.alreadyRemoved) {
+      Alert.alert(STRINGS.alreadyRemoved);
+      store.reload();
+      return;
+    }
     const also = plan.ok ? STRINGS.removeAlso(plan.value.invitations, plan.value.closedStrands.length) : '';
-    Alert.alert(STRINGS.removeTitle, STRINGS.removeBody + (also ? `\n\nAlso: ${also}.` : ''), [
+    const detail = plan.ok ? (also ? `\n\nAlso: ${also}.` : '') : `\n\n${STRINGS.planUnknown}`;
+    Alert.alert(STRINGS.removeTitle, STRINGS.removeBody + detail, [
       { text: STRINGS.cancel, style: 'cancel' },
       {
         text: STRINGS.remove,
@@ -248,7 +310,9 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
         onPress: async () => {
           const result = await model.cadre.removeMachine(machine.peerId);
           store.reload();
-          if (!result.ok) Alert.alert(STRINGS.removeFailed, result.error.message);
+          if (!result.ok) { Alert.alert(STRINGS.removeFailed, result.error.message); return; }
+          Alert.alert(STRINGS.removed, STRINGS.removedBody(
+            STRINGS.removeAlso(result.value.withdrawnInvitations, result.value.closedStrands.length)));
         },
       },
     ]);
@@ -295,7 +359,7 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
         <Text style={styles.statusText} numberOfLines={1}>
           {(status.running ? STRINGS.statusRunning : STRINGS.statusStopped)
             + ' · ' + (status.ownerEnrolled ? STRINGS.statusOwner : STRINGS.statusNoOwner)
-            + ' · ' + STRINGS.statusMachines(others)}
+            + ' · ' + STRINGS.statusMachines(status.machines.length)}
         </Text>
       </View>
 
@@ -373,7 +437,9 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
               <Text style={styles.cardSubtitle}>{STRINGS.addrsHint(prefs.maxAddrs)}</Text>
             </View>
             <TouchableOpacity
-              onPress={() => changePrefs({ maxAddrs: prefs.maxAddrs - 1 })}
+              onPress={() => changePrefs(p => ({ maxAddrs: p.maxAddrs - 1 }))}
+              accessibilityRole="button"
+              accessibilityLabel={STRINGS.a11yFewer}
               disabled={prefs.maxAddrs <= 1}
               hitSlop={HIT_SLOP}
               style={{ opacity: prefs.maxAddrs <= 1 ? 0.3 : 1 }}
@@ -383,7 +449,9 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
             </TouchableOpacity>
             <Text style={[styles.cardTitle, { minWidth: 22, textAlign: 'center' }]} testID="cadron-addrs-count">{prefs.maxAddrs}</Text>
             <TouchableOpacity
-              onPress={() => changePrefs({ maxAddrs: prefs.maxAddrs + 1 })}
+              onPress={() => changePrefs(p => ({ maxAddrs: p.maxAddrs + 1 }))}
+              accessibilityRole="button"
+              accessibilityLabel={STRINGS.a11yMore}
               disabled={prefs.maxAddrs >= MAX_BOOTSTRAP_ADDRS}
               hitSlop={HIT_SLOP}
               style={{ opacity: prefs.maxAddrs >= MAX_BOOTSTRAP_ADDRS ? 0.3 : 1 }}
@@ -397,10 +465,10 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
 
       <CadronNameModal
         visible={naming !== null}
-        initial={naming?.name ?? ''}
-        subject={naming ? `${STRINGS.machine} ${shortPeerId(naming.peerId)}` : ''}
+        initial={naming?.name ?? (naming ? suggestedName(naming) ?? '' : '')}
+        subject={naming ? machineLabel(naming) : ''}
         onClose={() => setNaming(null)}
-        onSave={name => { if (naming) rename(naming, name); }}
+        onSave={name => { if (naming) rename(naming.peerId, name); }}
       />
 
       <SecretDisplayModal
@@ -440,6 +508,9 @@ function SectionHeader({
           disabled={addDisabled}
           hitSlop={HIT_SLOP}
           style={{ opacity: addDisabled ? 0.4 : 1 }}
+          accessibilityRole="button"
+          accessibilityLabel={STRINGS.a11yAdd}
+          accessibilityState={{ disabled: !!addDisabled }}
           testID={`cadre-add-${label.toLowerCase().replace(/\s+\(\d+\)$/, '').replace(/\s+/g, '-')}`}
         >
           <Ionicons name="add-circle-outline" size={22} color={theme.accent} />
@@ -468,6 +539,7 @@ function MachineRow({
   const styles = useMemo(() => makeStyles(theme), [theme]);
   // Connected to this device now; else running elsewhere by its recent record; else quiet.
   const presence = cadronPresence(machine);
+  const host = suggestedName(machine);
   const presenceColor = presence === 'connected' ? theme.online
     : presence === 'recent' ? theme.recent
     : presence === 'quiet' ? theme.textMuted : theme.border;
@@ -480,18 +552,20 @@ function MachineRow({
       />
       <View style={styles.grow}>
         <Text style={styles.cardTitle} numberOfLines={1}>
-          {machine.thisDevice ? STRINGS.thisDevice : machine.name || `${STRINGS.machine} ${shortPeerId(machine.peerId)}`}
+          {machine.thisDevice ? STRINGS.thisDevice : machine.name || host || `${STRINGS.machine} ${shortPeerId(machine.peerId)}`}
         </Text>
-        <TouchableOpacity onPress={() => onCopy(machine.peerId)} hitSlop={HIT_SLOP}>
-          <Text style={[styles.cardSubtitle, styles.monoLike]} numberOfLines={1} ellipsizeMode="middle">
-            {machine.peerId}
+        {/* What it can be matched by on its own host: its host name and short id (tap: copy the full id). */}
+        <TouchableOpacity onPress={() => onCopy(machine.peerId)} hitSlop={HIT_SLOP}
+          accessibilityRole="button" accessibilityLabel={STRINGS.a11yCopyId}>
+          <Text style={[styles.cardSubtitle, styles.monoLike]} numberOfLines={1}>
+            {[host, shortPeerId(machine.peerId)].filter(Boolean).join(' · ')}
           </Text>
         </TouchableOpacity>
         {!machine.thisDevice ? (
           <View style={styles.presenceRow}>
             <View style={[styles.presenceDot, { backgroundColor: presenceColor }]} testID={`cadron-presence-${presence}`} />
             <Text style={[styles.cardSubtitle, styles.grow]} numberOfLines={1}>
-              {[STRINGS.presence[presence], machine.preferred ? STRINGS.preferred : null, machine.alwaysOn ? STRINGS.alwaysOn : null,
+              {[machine.trusted === false ? STRINGS.notVerified : STRINGS.presence[presence], machine.preferred ? STRINGS.preferred : null, machine.alwaysOn ? STRINGS.alwaysOn : null,
                 presence !== 'connected' && machine.lastSeenAt ? STRINGS.heard(ago(machine.lastSeenAt)) : null]
                 .filter(Boolean).join(' · ')}
             </Text>
@@ -499,17 +573,20 @@ function MachineRow({
         ) : null}
       </View>
       {!machine.thisDevice && onRename && (
-        <TouchableOpacity onPress={() => onRename(machine)} hitSlop={HIT_SLOP} testID="cadron-rename">
+        <TouchableOpacity onPress={() => onRename(machine)} hitSlop={HIT_SLOP} testID="cadron-rename"
+          accessibilityRole="button" accessibilityLabel={STRINGS.a11yRename}>
           <Ionicons name="pencil-outline" size={20} color={theme.textMuted} />
         </TouchableOpacity>
       )}
       {!machine.thisDevice && onTogglePreferred && (
-        <TouchableOpacity onPress={() => onTogglePreferred(machine)} hitSlop={HIT_SLOP} testID="cadron-preferred">
+        <TouchableOpacity onPress={() => onTogglePreferred(machine)} hitSlop={HIT_SLOP} testID="cadron-preferred"
+          accessibilityRole="button" accessibilityLabel={STRINGS.a11yStar(!!machine.preferred)}>
           <Ionicons name={machine.preferred ? 'star' : 'star-outline'} size={20} color={machine.preferred ? theme.accent : theme.textMuted} />
         </TouchableOpacity>
       )}
       {!machine.thisDevice && (
-        <TouchableOpacity onPress={() => { void onRemove(machine); }} hitSlop={HIT_SLOP} testID="cadre-machine-remove">
+        <TouchableOpacity onPress={() => { void onRemove(machine); }} hitSlop={HIT_SLOP} testID="cadre-machine-remove"
+          accessibilityRole="button" accessibilityLabel={STRINGS.a11yRemove}>
           <Ionicons name="trash-outline" size={20} color={theme.danger} />
         </TouchableOpacity>
       )}

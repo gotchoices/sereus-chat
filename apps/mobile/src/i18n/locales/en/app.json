@@ -4,8 +4,15 @@
     "open": "Open",
     "pasteLabel": "Paste invite link",
     "pastePlaceholder": "https://sereus.org/chat/invite/#abc123",
-    "simulatorNote": "Camera not available in simulator. Paste an invite link below.",
-    "title": "Scan QR"
+    "simulatorNote": "Camera not available here. Paste the link or code below.",
+    "title": "Scan QR",
+    "titleNode": "Scan the machine's code",
+    "hintNode": "Point the camera at the QR code the machine shows. It is read as soon as it is in view.",
+    "hintInvite": "Point the camera at an invitation's QR code, or paste the link below.",
+    "foundNode": "Found the machine's code",
+    "foundInvite": "Found an invitation",
+    "openA11y": "Open the invitation",
+    "notACode": "That is not a code this app can use."
   },
   "invite": {
     "unreachableBody": "A phone cannot accept connections from the Internet on its own, so the person you invite would have no way to answer. Either of two things fixes that: a machine of your own that stays on and has a public address, which answers for you, or a relay, which passes connections through to your phone.",

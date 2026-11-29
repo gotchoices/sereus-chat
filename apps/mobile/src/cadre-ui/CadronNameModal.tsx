@@ -31,7 +31,7 @@ export default function CadronNameModal({ visible, initial, subject, onClose, on
         <View style={styles.card}>
           <View style={styles.header}>
             <Text style={styles.title}>Name this machine</Text>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={22} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>

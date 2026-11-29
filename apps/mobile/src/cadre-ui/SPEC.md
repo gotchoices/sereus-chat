@@ -82,11 +82,21 @@ import { CadreManager } from './cadre-ui';
 />
 ```
 
+## Identifying a machine
+
+Each machine row is titled with the person's own name for it, else its host name
+(`suggestedName`), else "Machine …last8". Under it: the host name and short id, what the person
+can match against the machine's own host (tap to copy the full id). A machine that fails this
+device's membership check reads "Not verified". After a claim the machine is named after its host,
+and "Rename" is offered. Names are kept on this device only.
+
+The status dot: green connected to this device now, amber seen within 15 minutes ("Seen
+recently"; not "running", which a machine stays for up to 15 minutes after it stops), grey seen
+longer ago, faint never seen.
+
 ## Out of scope (today)
 
 - Device invitations (another phone joining as a peer of this cadre)
-- Live status probes (a machine's last re-publish is shown instead)
-- Device names / labels
 - Opening a node-code link from outside the app (the `sereus-join:` scheme
   would be claimed by every sereus app on the phone)
 
