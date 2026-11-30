@@ -134,7 +134,7 @@ const STRINGS = {
 
 const HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
-/** "kjeib.com (…28c4yw9L)", or "Machine …28c4yw9L" with no host name: what the person can match. */
+/** "server.example.com (…28c4yw9L)", or "Machine …28c4yw9L" with no host name: what the person can match. */
 function machineLabel(m: { peerId: string; addresses: readonly string[] }): string {
   const host = suggestedName(m);
   return host ? `${host} (${shortPeerId(m.peerId)})` : `${STRINGS.machine} ${shortPeerId(m.peerId)}`;

@@ -2354,14 +2354,14 @@ on top only if a second app can use it without forking (docs/app-family.md,
       the link names the node, and a second party joins and syncs through it. Then the same with
       the phone switched off after inviting.
       - **Tried 2026-11-30, blocked upstream (gotchoices/sereus#71).** A cadre-host cadron on a VPS
-        (kjeib.com), the phone off: the invitee was admitted, then waited 7 minutes and failed
+        (server.example.com), the phone off: the invitee was admitted, then waited 7 minutes and failed
         `database not available (status: syncing)`. Reproduced with
         `packages/core/src/sereus/join-through-remote-cadron.test.ts` (opt-in,
         `yarn workspace @chat/core test:remote-cadron`; how to run is in its header).
       - **Cause:** the cadron hands the joiner its strand node's addresses, and those are loopback
-        and private only. Strand nodes get no announce addresses (cadre-host passes `kjeib.com`
+        and private only. Strand nodes get no announce addresses (cadre-host passes `server.example.com`
         to the control node alone), and libp2p holds back the interface's public address until
-        AutoNAT confirms it. The strand node answered at `/dns4/kjeib.com/tcp/<its port>/ws` in
+        AutoNAT confirms it. The strand node answered at `/dns4/server.example.com/tcp/<its port>/ws` in
         173 ms when dialed directly. Chat's invitation is right (it names the cadron's public
         address); nothing in chat or cadre-client can fix the strand addresses.
       - The owner's own phone is unaffected: the cadron dials out to it. Only another party,

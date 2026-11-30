@@ -1,5 +1,5 @@
 /**
- * CadronNameModal — the person's own name for one of their cadrons ("kjeib", "home server"),
+ * CadronNameModal — the person's own name for one of their cadrons ("office", "home server"),
  * shown in the machine list and in an invitation's readable view. Kept on this device
  * (`@serfab/cadre-client`'s cadron preferences). An empty name clears it.
  */
