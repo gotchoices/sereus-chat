@@ -73,6 +73,8 @@ export async function createTestParty(tag: string, opts: {
   maxAttachmentBytes?: number;
   /** How strands come up and are visited (`ChatHost.strandStart`); unset, every strand. */
   strandStart?: ChatHost['strandStart'];
+  /** `ChatHost.dev`: the join logs its formation seed and its attach progress. */
+  dev?: boolean;
 }): Promise<TestParty> {
   const scopes = new Map<string, OpenNodeStorage>();
   const journals = new Map<string, FileKVStore>();
@@ -151,6 +153,7 @@ export async function createTestParty(tag: string, opts: {
   const host: ChatHost = { node: nodeHost, slot: memorySlots(), ownerKeyStore, backgroundFounding: opts.backgroundFounding,
     files, ...(opts.maxAttachmentBytes ? { maxAttachmentBytes: opts.maxAttachmentBytes } : {}),
     ...(opts.strandStart ? { strandStart: opts.strandStart } : {}),
+    ...(opts.dev ? { dev: true } : {}),
   };
   const { model, boot, settle } = createSereusModel(host);
   return { tag, host, node, model, boot, settle, stop: async () => {

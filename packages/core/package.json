@@ -33,7 +33,8 @@
     "build": "node scripts/gen-schema.mjs && tsc -p tsconfig.build.json",
     "watch": "node scripts/gen-schema.mjs && tsc -p tsconfig.build.json --watch",
     "typecheck": "node scripts/gen-schema.mjs && tsc -p tsconfig.json --noEmit",
-    "test": "node scripts/gen-schema.mjs && vitest run"
+    "test": "node scripts/gen-schema.mjs && vitest run",
+    "test:remote-cadron": "vitest run src/sereus/join-through-remote-cadron.test.ts --disableConsoleIntercept"
   },
   "peerDependencies": {
     "@chat/strand-drive": "*",
