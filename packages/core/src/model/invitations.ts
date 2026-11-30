@@ -78,6 +78,12 @@ export interface InvitationsModel {
   listOutstanding(): Promise<Result<Invitation[]>>;
   /** Stops LISTING it; does not withdraw it. */
   cancel(id: string): Promise<Result<void>>;
+  /**
+   * The same invitation naming the addresses the person chose (`cadrons.describe` lists the ones
+   * it names and the ones it could), in that order: a new link and QR code, kept for sharing
+   * again. Same token and terms, so a link already handed out still works with its old addresses.
+   */
+  readdress(invitation: Invitation, addrs: string[]): Promise<Result<Invitation>>;
   /** Read an invitation without redeeming it. */
   inspect(token: string): Promise<Result<InvitationPreview>>;
   /**

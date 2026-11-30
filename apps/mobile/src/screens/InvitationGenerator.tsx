@@ -465,7 +465,7 @@ export default function InvitationGenerator() {
           <Text style={[typography.small, { color: theme.textMuted }]}>
             {t('invite.nothingYet')}
           </Text>
-          <InvitationDetails invitation={invitation} />
+          <InvitationDetails invitation={invitation} onChange={setInvitation} />
           <View style={styles.shareRow}>
             <IconButton name="copy-outline" size={20} accessibilityLabel={t('common.copy')}
               onPress={() => { Clipboard.setString(invitation.url); Alert.alert(t('common.copied')); }} />

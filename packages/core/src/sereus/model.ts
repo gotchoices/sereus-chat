@@ -1138,6 +1138,15 @@ export function createSereusModel(host: ChatHost): SereusModel {
       }),
       /** Stops LISTING it; does not withdraw it. */
       cancel: id => attempt(() => outgoing.forget(id)),
+      readdress: (invitation, addrs) => attempt(async (): Promise<Invitation> => {
+        const r = await cadreClient.invitations.rebootstrap(invitation.token, addrs);
+        if (!r.ok) throw new ChatFailure(r.error.kind, r.error.message, { reason: r.error.reason, retryable: r.error.retryable });
+        const link = buildInviteUrl(r.value);
+        const changes = { token: r.value, url: link, qrPayload: link };
+        await outgoing.update(invitation.id, changes)
+          .catch(err => console.warn('[sereus-model] could not keep the changed invitation:', err instanceof Error ? err.message : err));
+        return { ...invitation, ...changes };
+      }),
       prepare: visibility => { void prepareStrand(visibility); },
       /**
        * Read an invitation without redeeming it — PURELY LOCAL: the token carries

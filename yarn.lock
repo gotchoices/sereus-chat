@@ -1489,13 +1489,13 @@ __metadata:
 
 "@serfab/cadre-client@file:.local-packages/serfab-cadre-client.tgz::locator=sereus-chat%40workspace%3A.":
   version: 1.25.0
-  resolution: "@serfab/cadre-client@file:.local-packages/serfab-cadre-client.tgz#.local-packages/serfab-cadre-client.tgz::hash=babd1a&locator=sereus-chat%40workspace%3A."
+  resolution: "@serfab/cadre-client@file:.local-packages/serfab-cadre-client.tgz#.local-packages/serfab-cadre-client.tgz::hash=780444&locator=sereus-chat%40workspace%3A."
   dependencies:
     "@multiformats/multiaddr": "npm:^13.0.3"
     uint8arrays: "npm:^6.1.1"
   peerDependencies:
     "@serfab/cadre-core": ^1.25.0
-  checksum: 10c0/0c6f6c24cb7e3557a431ddceb9b3db66e9975bfaa56eb7482da531670aadeef7d585ca9cd277b105a1be76ce2c5443a7daadeb53a830fa17dfd7545c0aa5a1c3
+  checksum: 10c0/c75437fee3fa90c26e0a8a63ab8a9e4c8622f2afd3086c6fdaf9cc3c68e23210d0c291d623a795abc03b33753ff19c6318a894399b8ae8edb6c9ab45ba40ca9e
   languageName: node
   linkType: hard
 

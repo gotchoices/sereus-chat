@@ -2,20 +2,22 @@
  * InvitationExtras — what the invitation screen shows beside a minted invitation:
  *   - whether it is ready to hand out (a machine of the person's own can answer it while this
  *     phone sleeps), live;
- *   - "What's in this invitation": the addresses it tells the other person to connect to, in
- *     words, with the link's size;
+ *   - "What's in this invitation": the machines it tells the other person to connect to, each as
+ *     the Cadre screen shows it, every address a checkbox: the ones it names checked, the others
+ *     it could name (a second address, this phone's relayed one) unchecked. A change re-encodes
+ *     this invitation (`invitations.readdress`): a new link and QR code, same terms;
  *   - the QR code, which a tap opens full screen at the largest size the screen allows.
  *
  * All of it comes from the model's `cadrons` (`@serfab/cadre-client`'s invitations model).
  */
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { invitationReadinessStore, type InvitationText } from '@serfab/cadre-client';
+import { invitationReadinessStore, type CadronPresence, type InvitationText } from '@serfab/cadre-client';
 import type { Invitation } from '@chat/core';
 import { useModel } from '../data/bind';
-import { useT } from '../i18n';
+import { useErrorText, useT } from '../i18n';
 import { useTheme, typography, spacing, radius } from '../theme';
 
 /** Readiness, live, for a minted invitation. */
@@ -43,19 +45,55 @@ export function InvitationReadiness({ invitation }: { invitation: Invitation }) 
   );
 }
 
-/** "What's in this invitation": revealed on request. */
-export function InvitationDetails({ invitation }: { invitation: Invitation }) {
+/** "in 7 days", "in 5 hours": the expiry as the person thinks of it. */
+function untilText(t: ReturnType<typeof useT>, iso: string): string {
+  const hours = Math.round((Date.parse(iso) - Date.now()) / 3_600_000);
+  if (hours >= 48) return t('invite.detailsInDays').replace('{{n}}', String(Math.round(hours / 24)));
+  if (hours >= 2) return t('invite.detailsInHours').replace('{{n}}', String(hours));
+  return t('invite.detailsSoon');
+}
+
+/**
+ * "What's in this invitation": revealed on request. `onChange`: the person checked or unchecked
+ * an address; the screen shows the re-encoded invitation from then on.
+ */
+export function InvitationDetails({ invitation, onChange }: { invitation: Invitation; onChange(next: Invitation): void }) {
   const model = useModel();
   const theme = useTheme();
   const t = useT();
+  const errorText = useErrorText();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<InvitationText | null>(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!open) return;
     let live = true;
     void model.cadrons.describe(invitation.token, invitation.qrPayload).then(r => { if (live && r.ok) setText(r.value); });
     return () => { live = false; };
   }, [open, model, invitation.token, invitation.qrPayload]);
+
+  const dot = (p: CadronPresence | null) => p === 'connected' ? theme.success
+    : p === 'recent' ? theme.warning : p === 'quiet' ? theme.textMuted : p === 'unknown' ? theme.border : 'transparent';
+
+  // Check or uncheck one address: the same invitation, naming the new list.
+  const toggle = async (addr: string, include: boolean) => {
+    if (!text || busy) return;
+    const now = text.addresses.map(a => a.addr);
+    const next = include ? [...now, addr] : now.filter(a => a !== addr);
+    if (next.length === 0) { Alert.alert(t('invite.detailsKeepOne')); return; }
+    setBusy(true);
+    const r = await model.invitations.readdress(invitation, next);
+    setBusy(false);
+    if (r.ok) onChange(r.value);
+    else Alert.alert(t('invite.detailsChangeFailed'), errorText(r.error));
+  };
+
+  const count = text
+    ? (text.maxAddrs
+      ? t('invite.detailsCount').replace('{{n}}', String(text.addresses.length)).replace('{{max}}', String(text.maxAddrs))
+      : '')
+      + (text.maxAddrs && text.addresses.length < text.maxAddrs && text.cadronAddrsLeftOut === 0 ? ' ' + t('invite.detailsNoMore') : '')
+    : '';
 
   return (
     <View>
@@ -66,24 +104,43 @@ export function InvitationDetails({ invitation }: { invitation: Invitation }) {
       {open && text ? (
         <View style={[styles.details, { borderColor: theme.border }]} testID="invite-details">
           <Text style={[typography.small, { color: theme.textSecondary }]}>{t('invite.detailsAddrs')}</Text>
-          {text.addresses.map(a => (
-            <View key={a.addr} style={styles.addr}>
-              <Ionicons name={a.thisDevice ? 'phone-portrait-outline' : 'server-outline'} size={16}
-                color={a.reachesAnywhere ? theme.textPrimary : theme.textMuted} />
-              <View style={styles.grow}>
-                <Text style={[typography.small, { color: theme.textPrimary }]}>
-                  {(a.thisDevice ? t('invite.detailsThisDevice') : a.label) + ' · ' + t(`invite.detailsKind_${a.kind ?? 'none'}` as never)}
-                </Text>
-                <Text style={[typography.small, { color: theme.textMuted }]} selectable>
-                  {a.via === 'relay'
-                    ? t('invite.detailsRelay').replace('{{host}}', a.host)
-                    : t('invite.detailsDirect').replace('{{host}}', a.host).replace('{{port}}', String(a.port ?? '?'))}
+          {text.cadrons.map(c => (
+            <View key={c.peerId} style={styles.cadron} testID={`invite-details-cadron-${c.thisDevice ? 'this' : c.peerId}`}>
+              <View style={styles.row}>
+                <View style={[styles.dot, { backgroundColor: dot(c.presence) }]} />
+                <Ionicons name={c.thisDevice ? 'phone-portrait-outline' : 'server-outline'} size={16} color={theme.textPrimary} />
+                <Text style={[typography.body, styles.grow, { color: theme.textPrimary }]}>
+                  {c.thisDevice ? t('invite.detailsThisDevice') : c.label}
                 </Text>
               </View>
+              <Text style={[typography.small, styles.indent, { color: c.yours === false ? theme.danger : theme.textMuted }]}>
+                {[c.thisDevice ? null : c.yours === false ? t('invite.detailsNotYours') : t('invite.detailsYours'),
+                  c.alwaysOn ? t('invite.detailsAlwaysOn') : null,
+                  c.presence ? t(`invite.detailsPresence_${c.presence}` as never) : null].filter(Boolean).join(' · ')}
+              </Text>
+              {c.addresses.map(a => (
+                <Pressable key={a.addr} onPress={() => { void toggle(a.addr, !a.included); }} disabled={busy}
+                  style={[styles.addr, styles.indent]} accessibilityRole="checkbox" accessibilityState={{ checked: a.included, disabled: busy }}
+                  testID={`invite-addr-${a.included ? 'on' : 'off'}`}>
+                  <Ionicons name={a.included ? 'checkbox' : 'square-outline'} size={20} color={a.included ? theme.accent : theme.textMuted} />
+                  <View style={styles.grow}>
+                    <Text style={[typography.small, { color: a.reachesAnywhere ? theme.textPrimary : theme.textMuted }]}>
+                      {t(`invite.detailsKind_${a.kind ?? 'none'}` as never) + (a.via === 'wss' ? ', ' + t('invite.detailsSecure') : '')}
+                    </Text>
+                    <Text style={[typography.small, { color: theme.textMuted }]}>
+                      {a.via === 'relay'
+                        ? t('invite.detailsRelay').replace('{{host}}', a.host)
+                        : t('invite.detailsDirect').replace('{{host}}', a.host).replace('{{port}}', String(a.port ?? '?'))}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
             </View>
           ))}
+          {count ? <Text style={[typography.small, { color: theme.textMuted }]} testID="invite-details-count">{count}</Text> : null}
+          <Text style={[typography.small, { color: theme.textMuted }]}>{t('invite.detailsChangeHint')}</Text>
           <Text style={[typography.small, { color: theme.textMuted, marginTop: spacing[1] }]}>
-            {t('invite.detailsExpires').replace('{{when}}', new Date(text.expiresAt).toLocaleString())}
+            {t('invite.detailsExpires').replace('{{until}}', untilText(t, text.expiresAt)).replace('{{when}}', new Date(text.expiresAt).toLocaleString())}
           </Text>
           <Text style={[typography.small, { color: theme.textMuted }]}>
             {(text.qrVersion ? t('invite.detailsSize').replace('{{version}}', String(text.qrVersion)) : t('invite.detailsSizeTooBig'))
@@ -123,7 +180,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], paddingVertical: spacing[1] },
   grow: { flex: 1 },
   details: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing[2], gap: spacing[1], borderRadius: radius.control },
-  addr: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2], paddingVertical: 2 },
+  addr: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[2], paddingVertical: spacing[1] },
+  cadron: { gap: 2, paddingVertical: spacing[1] },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  indent: { marginLeft: 16 + spacing[2] },
   qrSmall: { alignItems: 'center', paddingVertical: spacing[2] },
   qrFull: { flex: 1, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
 });

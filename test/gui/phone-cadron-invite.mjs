@@ -3,7 +3,9 @@
  * screens (`@serfab/cadre-client`'s invitations model):
  *   1. a cadre-cli node (the cadron) starts, with a relay, and the phone claims it by its code;
  *   2. the phone makes an invitation; the screen must say it is ready to hand out, and its
- *      details must name the cadron, not this phone;
+ *      details must name the cadron as the person's (checked), not this phone; ticking an
+ *      unchecked address re-encodes the invitation to name it too (the link taken before still
+ *      works: step 4 joins through it);
  *   3. the QR code opens full screen;
  *   4. the phone goes to the background long enough for its strand to sleep, and serchat (the
  *      other person) joins through the link: the cadron answers.
@@ -112,8 +114,19 @@ try {
   const details = texts(ui());
   const start = details.findIndex(t => t.startsWith('Where it tells them'));
   log(`details: ${details.slice(start, start + 8).join(' | ')}`);
-  if (!details.slice(start).some(t => t.includes('Machine') || t.includes('…'))) log('(the details name no machine label)');
-  if (details.slice(start, start + 6).some(t => t.startsWith('this phone'))) log('NOTE: the invitation names this phone');
+  if (!details.includes('Your machine')) throw new Error('the details do not call the cadron the person\'s');
+  const checked = xml => (xml.match(/resource-id="invite-addr-on"/g) ?? []).length;
+  const before = ui();
+  if (/resource-id="invite-details-cadron-this"/.test(before) && checked(before) && !/resource-id="invite-details-cadron-(?!this)/.test(before)) {
+    throw new Error('the invitation names only this phone');
+  }
+  log(`checked addresses: ${checked(before)}; unchecked: ${(before.match(/resource-id="invite-addr-off"/g) ?? []).length}`);
+  if (tapId('invite-addr-off')) {
+    await sleep(2500);
+    const after = checked(ui());
+    log(after === checked(before) + 1 ? 'ticking an address added it to the invitation' : `ticking an address did NOT add it (${after} checked)`);
+    if (after !== checked(before) + 1) throw new Error('readdress');
+  }
 
   // 3. The QR code full screen.
   adb('shell', 'input', 'swipe', '540', '700', '540', '1600', '300');

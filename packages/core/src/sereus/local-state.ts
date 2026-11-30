@@ -145,6 +145,13 @@ export class OutgoingInvitations {
     await this.store([...list.filter(i => i.id !== inv.id), inv]);
   }
 
+  /** Replace a kept one's fields (its re-encoded link); nothing when it is not kept. */
+  async update(id: string, changes: Partial<Invitation>): Promise<void> {
+    const list = await this.load();
+    if (!list.some(i => i.id === id)) return;
+    await this.store(list.map(i => (i.id === id ? { ...i, ...changes } : i)));
+  }
+
   async forget(id: string): Promise<void> {
     await this.store((await this.load()).filter(i => i.id !== id));
   }

@@ -94,6 +94,8 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
   const driveWrite = <T>(strandId: string, value: T): Result<T> => { notifyStrand(strandId); return ok(value); };
 
   const strandsListeners = new Set<() => void>();
+  // An invitation's address list once the person changed it (`readdress`), by its token.
+  const readdressed = new Map<string, string[]>();
   const strandListeners = new Map<string, Set<() => void>>();
   const notifyStrand = (strandId: string) => strandListeners.get(strandId)?.forEach(fn => fn());
   const notifyAll = () => {
@@ -248,6 +250,12 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
         return ok(data<Invitation[]>('Invitations'));
       },
       async cancel() { return ok(); },
+      async readdress(invitation, addrs) {
+        if (addrs.length === 0) return fail('invalid-address', 'An invitation must name at least one address.');
+        const token = `${invitation.token.split('~')[0]}~${readdressed.size + 1}`;
+        readdressed.set(token, [...new Set(addrs)]);
+        return ok({ ...invitation, token, url: buildInviteUrl(token), qrPayload: buildInviteUrl(token) });
+      },
       async inspect() {
         if (isError()) {
           const spent: InvitationPreview = {
@@ -510,8 +518,18 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
         readiness: () => (isEmpty() ? 'no-cadron' as const : 'ready' as const),
         async describe(token: string, link?: string) {
           const expiration = new Date(Date.now() + 7 * 86_400_000);
-          return cadreOk(describeInvitation({ expiration, bootstrap: plan().entries.map(e => e.addr) },
-            { link: link ?? token, names: cadronPrefs.names, thisDevicePeerId: '12D3KooWMockThisDevice' }));
+          const now = plan();
+          const machines = isEmpty() ? [] : [{
+            peerId: home, thisDevice: false, addresses: [`/dns4/home.example/tcp/4002/ws/p2p/${home}`],
+            alwaysOn: true, lastSeenAt: Date.now() - 60_000, connected: true, trusted: true,
+          }];
+          return cadreOk(describeInvitation({ expiration, bootstrap: readdressed.get(token) ?? now.entries.map(e => e.addr) }, {
+            link: link ?? token, names: cadronPrefs.names, thisDevicePeerId: '12D3KooWMockThisDevice',
+            machines, others: [...now.entries, ...now.others].map(e => e.addr), maxAddrs: cadronPrefs.maxAddrs,
+          }));
+        },
+        async rebootstrap(token: string, addrs: readonly string[]) {
+          return addrs.length ? cadreOk(token) : cadreFail('invalid-address', 'An invitation must name at least one address.');
         },
       };
     })(),
