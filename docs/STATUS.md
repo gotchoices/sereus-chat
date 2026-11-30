@@ -2367,7 +2367,11 @@ on top only if a second app can use it without forking (docs/app-family.md,
       - The owner's own phone is unaffected: the cadron dials out to it. Only another party,
         which must dial in, fails. The package README's caveat about home nodes holds for public
         servers too.
-      - Rerun the test when #71 is fixed: it fails until then.
+      - **In one process:** `packages/core/src/sereus/join-from-another-network.test.ts` runs in
+        `yarn test` (about 50 s). The joiner's connection gater refuses interface addresses, as
+        another network would, and the member declares `localhost` as its public name. Admission
+        passes; the send is `it.fails` until #71 is fixed, when the suite will say so.
+      - Rerun the remote test when #71 is fixed: it fails until then.
       - **A 1 GB VPS holds one cadre node beside cadre-host.** A second one ran it out of memory
         and cadre-host stayed down (an OOM kill exits 0, which its unit does not restart).
 

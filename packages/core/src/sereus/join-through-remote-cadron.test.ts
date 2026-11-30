@@ -8,6 +8,7 @@
  * cadron admits the joiner, then hands it only loopback and private strand-node addresses, and the
  * joiner's copy stays `starting` forever. Run it after a stack change that touches addressing, a
  * cadre-host upgrade, or a change of server. It fails (Carol never sends) until #71 is fixed.
+ * `join-from-another-network.test.ts` reproduces the same bug in one process, in `yarn test`.
  *
  * HOW TO RUN.
  *   1. On the server (cadre-host installed), start a node waiting to be claimed and save its code

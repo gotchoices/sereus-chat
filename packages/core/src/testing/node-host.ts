@@ -75,6 +75,11 @@ export async function createTestParty(tag: string, opts: {
   strandStart?: ChatHost['strandStart'];
   /** `ChatHost.dev`: the join logs its formation seed and its attach progress. */
   dev?: boolean;
+  /**
+   * Which addresses this party may not dial (libp2p's `denyDialMultiaddr`); unset, none. A party
+   * on another network than a server is one that cannot dial the server's interface addresses.
+   */
+  denyDial?: (addr: { toString(): string }) => boolean;
 }): Promise<TestParty> {
   const scopes = new Map<string, OpenNodeStorage>();
   const journals = new Map<string, FileKVStore>();
@@ -102,7 +107,7 @@ export async function createTestParty(tag: string, opts: {
       listenAddrs: opts.listen ? ['/ip4/127.0.0.1/tcp/0/ws'] : [],
       relayAddrs,
       requireRelay: false,
-      connectionGater: { denyDialMultiaddr: () => false },
+      connectionGater: { denyDialMultiaddr: opts.denyDial ?? (() => false) },
     },
     requireSignedSchemas: false,
     ...(opts.offline ? {
