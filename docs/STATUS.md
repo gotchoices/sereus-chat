@@ -1490,8 +1490,14 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         - In one process (inviter online), about 3 runs in 7: the cadre member answers "cannot be
           judged yet" and Bob is never seated. `file-transient.test.ts`'s cadre-member case is
           skipped by default until #72 is fixed (`CADRE_MEMBER_JOIN=1` runs it).
-        - Open strands are not under the closed-strand gate. Until #72, test inviting with the
-          phone off on an open strand.
+        - **Narrowed 2026-12-01 (against kjeib, inviter off):** an **open** strand joins at once
+          (Carol joined in 7 s and sent 0.2 s later). A **closed** strand joins after 15 minutes:
+          the cadron refuses Carol's admission proof at launch, the presenter tries again only at
+          its 15-minute sweep, and then grants it; she was seated and sent at 919 s. In the app the
+          join looks failed meanwhile (`accept` returns "opening" at about 600 s). So the refusal is
+          transient and the cadence is the problem.
+        - Until #72, invite on an open strand to test with the phone off.
+        - The remote test takes `VISIBILITY=public|private` and gives Carol `SYNC_MS` to send.
       - **Checked:** stack suite all as expected; core 102 passed (the #71 one-process test now a
         normal pass); serchat builds; both apps typecheck; one copy of each stack package per app.
       - Don't build an APK for real use on 2.0 until #72 is fixed.

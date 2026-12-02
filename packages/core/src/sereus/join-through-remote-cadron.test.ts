@@ -32,7 +32,8 @@
  * with `dev`, so the join logs the strand addresses the cadron handed her and its attach progress.
  *
  * Env: RELAY_ADDR (default relay.sereus.org), SYNC_MS (how long Carol may take to send, default
- * 5 minutes). Never prints the node code or the invitation.
+ * 5 minutes), VISIBILITY (`private`, a closed strand, the default; or `public`, an open one). Never
+ * prints the node code or the invitation.
  */
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -41,6 +42,7 @@ import { createTestParty, until, type TestParty } from '../testing/node-host.js'
 const CODE_FILE = process.env.REMOTE_NODE_CODE_FILE;
 const RELAY = process.env.RELAY_ADDR ?? '/dns4/relay.sereus.org/tcp/4011/ws/p2p/12D3KooWMD7E7UH4rkCqiFE69n7FNqrKo1Xx3yDUU8JvwtaH39bD';
 const SYNC_MS = Number(process.env.SYNC_MS ?? 300_000);
+const VISIBILITY = process.env.VISIBILITY === 'public' ? 'public' : 'private';
 
 function value<T>(result: { ok: true; value: T } | { ok: false; error: { kind: string; message: string } }): T {
   if (!result.ok) throw new Error(`${result.error.kind}: ${result.error.message}`);
@@ -74,7 +76,8 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
     const held = new Set<string>();
     alice.node.on('strand:commit-durability', d => { if (d.heldElsewhere) held.add(d.strandId); });
     alice.node.on('strand:commit-held', d => { held.add(d.strandId); });
-    const inv = value(await alice.model.invitations.create({ grantsInviteRight: false, visibility: 'private' }));
+    const inv = value(await alice.model.invitations.create({ grantsInviteRight: false, visibility: VISIBILITY }));
+    note(VISIBILITY === 'public' ? 'an open strand' : 'a closed strand');
     const strandId = inv.strandId!;
     note(`invitation into strand ${strandId}; it names ${alice.node.decodeInvitation(inv.token).bootstrap.join(', ')}`);
     await until(() => held.has(strandId), 'a commit of the strand held by the cadron', 180_000);
@@ -107,5 +110,5 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
       note(`after ${Date.now() - tSync} ms Carol's copy is ${last}`);
     }
     note('Carol sent a message with Alice off: the cadron served the join and the first sync');
-  }, 900_000);
+  }, 900_000 + SYNC_MS);
 });
