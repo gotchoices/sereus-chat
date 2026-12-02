@@ -442,12 +442,10 @@ invitation names, with stores any UI binds to. It lives in sereus, `packages/cad
 (model: sereus `docs/cadre/cadre-client.md`; usage: its README). `@chat/core` builds
 `ChatModel.cadre`, `ChatModel.reachability` and `ChatModel.cadrons` from it.
 
-**Until a sereus release includes it**, chat installs it from a tarball packed from the
-sereus clone beside chat: `scripts/pack-local.sh` builds and packs it into `.local-packages/`,
-and `scripts/use-stack.sh` writes the `file:` specs (`LOCAL_ONLY`) in either stack mode. A
-tarball, not a portal: installed by copy, its peer (cadre-core) resolves from each consumer's
-own `node_modules`, so there is one copy. After changing it in sereus: `bash scripts/use-stack.sh
-npm --install` (packs, then installs everywhere).
+It is on npm since sereus 2.0.0 and pinned with the rest of the stack in `scripts/use-stack.sh`.
+For a change not yet released, `use-stack.sh`'s `LOCAL_ONLY` and `scripts/pack-local.sh` install a
+tarball packed from the sereus clone instead (a tarball, not a portal: its peer, cadre-core,
+resolves from each consumer's own `node_modules`, so there is one copy).
 
 Two layers, decided separately:
 

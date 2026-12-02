@@ -7,8 +7,8 @@
  * themselves: every address works there. On a VPS this test found gotchoices/sereus#71: the
  * cadron admits the joiner, then hands it only loopback and private strand-node addresses, and the
  * joiner's copy stays `starting` forever. Run it after a stack change that touches addressing, a
- * cadre-host upgrade, or a change of server. It fails (Carol never sends) until #71 is fixed.
- * `join-from-another-network.test.ts` reproduces the same bug in one process, in `yarn test`.
+ * cadre-host upgrade, or a change of server. Fixed in sereus 2.0.0 (the cadre-host node must be on
+ * 2.0 too); `join-from-another-network.test.ts` is the same case in one process, in `yarn test`.
  *
  * HOW TO RUN.
  *   1. On the server (cadre-host installed), start a node waiting to be claimed and save its code

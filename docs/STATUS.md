@@ -1473,6 +1473,29 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
       - **Found there:** a relay reached over plain TCP had taken a slot; now dropped (cadre-core
         has the same blind spot).
 
+- [x] **Stack 2026-12-01: sereus 2.0.0, optimystic 1.31.0, quereus 5.8.0** (p2p-fret 1.3.0,
+      libp2p 3.3.11 as before). Every machine of a closed strand has to be on 2.0: a 1.25 machine
+      still serves strangers and presents no admission proof, so a 2.0 machine refuses it.
+      - **`@serfab/cadre-client` from npm** (2.0.0): the tarball (`pack-local.sh`, `LOCAL_ONLY`) is
+        empty; the mechanism stays for a package not yet released.
+      - **#71 fixed:** every node advertises its own public IP, and `network.publicHosts` (set by
+        cadre-host in `public` mode) names a host each node advertises on its own port. Formation
+        no longer hands another party loopback or private addresses. Our one-process test passes;
+        against kjeib the joiner is handed the strand node's public addresses and connects.
+      - **New in 2.0 and hurting chat (gotchoices/sereus#72):** a joiner of a closed strand whose
+        owner has a cadron can stall at admission.
+        - Against kjeib (cadre-host 2.0, inviter off): the cadron refused Carol's admission proof
+          once, the presenter does not try again for 15 minutes, and the join gives up at 10:
+          `database not available (status: syncing)`, as before #71.
+        - In one process (inviter online), about 3 runs in 7: the cadre member answers "cannot be
+          judged yet" and Bob is never seated. `file-transient.test.ts`'s cadre-member case is
+          skipped by default until #72 is fixed (`CADRE_MEMBER_JOIN=1` runs it).
+        - Open strands are not under the closed-strand gate. Until #72, test inviting with the
+          phone off on an open strand.
+      - **Checked:** stack suite all as expected; core 102 passed (the #71 one-process test now a
+        normal pass); serchat builds; both apps typecheck; one copy of each stack package per app.
+      - Don't build an APK for real use on 2.0 until #72 is fixed.
+
 - [x] **Stack 2026-11-27: sereus 1.25.0, optimystic 1.30.0, quereus 5.7.1** (p2p-fret 1.3.0,
       libp2p 3.3.11 as before). Every machine of a party and of a strand has to be on 1.25. No
       data migration, so no wipe.
@@ -2370,8 +2393,11 @@ on top only if a second app can use it without forking (docs/app-family.md,
       - **In one process:** `packages/core/src/sereus/join-from-another-network.test.ts` runs in
         `yarn test` (about 50 s). The joiner's connection gater refuses interface addresses, as
         another network would, and the member declares `localhost` as its public name. Admission
-        passes; the send is `it.fails` until #71 is fixed, when the suite will say so.
-      - Rerun the remote test when #71 is fixed: it fails until then.
+        passes; the send was `it.fails` until #71 was fixed.
+      - **Fixed in sereus 2.0.0** (2026-12-01): every node advertises its own public IP, and
+        `network.publicHosts` (set by cadre-host in `public` mode) names a host every node advertises
+        on its own port. The one-process test now passes as a normal test, its member declaring
+        `publicHosts`; Carol sends about 5 s after admission.
       - **A 1 GB VPS holds one cadre node beside cadre-host.** A second one ran it out of memory
         and cadre-host stayed down (an OOM kill exits 0, which its unit does not restart).
 

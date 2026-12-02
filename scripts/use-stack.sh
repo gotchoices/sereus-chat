@@ -62,26 +62,27 @@ SER = os.path.dirname(ROOT)  # the ser/ folder holding the clones
 
 # name : (clone path under ser/, exact version, pinned in resolutions)
 PACKAGES = collections.OrderedDict([
-    ('@optimystic/db-core',                   ('optimystic/packages/db-core',                   '1.30.0', True)),
-    ('@optimystic/db-p2p',                    ('optimystic/packages/db-p2p',                    '1.30.0', True)),
-    ('@optimystic/db-p2p-storage-rn',         ('optimystic/packages/db-p2p-storage-rn',         '1.30.0', True)),
-    ('@optimystic/db-p2p-storage-fs',         ('optimystic/packages/db-p2p-storage-fs',         '1.30.0', True)),
-    ('@optimystic/db-p2p-storage-ns',         ('optimystic/packages/db-p2p-storage-ns',         '1.30.0', True)),
-    ('@optimystic/quereus-plugin-crypto',     ('optimystic/packages/quereus-plugin-crypto',     '1.30.0', True)),
-    ('@optimystic/quereus-plugin-optimystic', ('optimystic/packages/quereus-plugin-optimystic', '1.30.0', True)),
-    ('@quereus/quereus',                      ('quereus/packages/quereus',                      '5.7.1' , True)),
-    ('@serfab/cadre-core',                    ('sereus/packages/cadre-core',                    '1.25.0', True)),
-    ('@serfab/cadre-rn',                      ('sereus/packages/cadre-rn',                      '1.25.0', False)),
-    ('@serfab/quereus-plugin-sereus',         ('sereus/packages/quereus-plugin-sereus',         '1.25.0', True)),
+    ('@optimystic/db-core',                   ('optimystic/packages/db-core',                   '1.31.0', True)),
+    ('@optimystic/db-p2p',                    ('optimystic/packages/db-p2p',                    '1.31.0', True)),
+    ('@optimystic/db-p2p-storage-rn',         ('optimystic/packages/db-p2p-storage-rn',         '1.31.0', True)),
+    ('@optimystic/db-p2p-storage-fs',         ('optimystic/packages/db-p2p-storage-fs',         '1.31.0', True)),
+    ('@optimystic/db-p2p-storage-ns',         ('optimystic/packages/db-p2p-storage-ns',         '1.31.0', True)),
+    ('@optimystic/quereus-plugin-crypto',     ('optimystic/packages/quereus-plugin-crypto',     '1.31.0', True)),
+    ('@optimystic/quereus-plugin-optimystic', ('optimystic/packages/quereus-plugin-optimystic', '1.31.0', True)),
+    ('@quereus/quereus',                      ('quereus/packages/quereus',                      '5.8.0' , True)),
+    ('@serfab/cadre-core',                    ('sereus/packages/cadre-core',                    '2.0.0', True)),
+    ('@serfab/cadre-rn',                      ('sereus/packages/cadre-rn',                      '2.0.0', False)),
+    ('@serfab/quereus-plugin-sereus',         ('sereus/packages/quereus-plugin-sereus',         '2.0.0', True)),
     ('p2p-fret',                              ('fret/packages/fret',                            '1.3.0',  True)),
-    ('@serfab/cadre-client',                  ('sereus/packages/cadre-client',                  '1.25.0', True)),
+    ('@serfab/cadre-client',                  ('sereus/packages/cadre-client',                  '2.0.0', True)),
 ])
 
 # Not on npm yet: in either mode, a tarball packed from the local clone by scripts/pack-local.sh
 # (a `file:` spec). A tarball, not a portal: installed by copy, the package's peer (cadre-core)
 # resolves from the consumer's node_modules, not the clone's. Drop an entry (and its line in
-# pack-local.sh) once a sereus release includes the package.
-LOCAL_ONLY = {'@serfab/cadre-client': 'serfab-cadre-client.tgz'}
+# pack-local.sh) once a sereus release includes the package. Empty since sereus 2.0.0 published
+# @serfab/cadre-client.
+LOCAL_ONLY = {}
 SENTINEL = '@serfab/cadre-core'
 
 # Non-ser single-copy pins, written into every resolutions owner: one copy of each in

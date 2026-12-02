@@ -1,21 +1,20 @@
 /**
  * A join answered by a cadron that is reachable only by its public name, for a joiner on another
- * network: gotchoices/sereus#71 in one process. Expected to fail until #71 is fixed.
+ * network: the regression test for gotchoices/sereus#71 (fixed in sereus 2.0.0).
  *
  * On loopback every address a node advertises is dialable, so `join-through-cadre-member.test.ts`
  * cannot see how a server advertises itself. Here the joiner's connection gater models another
  * network: Carol may dial names (`/dns4/…`), never a raw interface address (`/ip4/…`, `/ip6/…`).
  * `localhost` stands in for the server's public name, and the relay is "public" too.
  *
- * The cadre member is shaped like a cadre-host node on a VPS: its control node declares its public
- * name with its fixed port (`appendAnnounceAddrs`, as cadre-host passes its DDNS name), and it holds
- * no relay reservation. Alice claims it, invites, waits until it is ready to hand out, and stops.
- * Carol joins through an invitation naming the member's public address, which formation reaches.
- * The strand addresses the member hands her are its strand node's interface addresses only, so she
- * can dial none of them, and her copy never syncs.
+ * The cadre member is shaped like a cadre-host node on a VPS in `public` network mode: it declares
+ * its public name (`network.publicHosts`, as cadre-host passes its DDNS name) and holds no relay
+ * reservation. Alice claims it, invites, waits until it is ready to hand out, and stops. Carol joins
+ * through an invitation naming the member's public address, then must be able to send.
  *
- * The admission must pass. When the second test starts passing too, `it.fails` fails: #71 is fixed
- * upstream. Drop the `.fails`, and rerun `join-through-remote-cadron.test.ts` against a real server.
+ * Before 2.0.0 the member handed Carol only its strand node's interface addresses: she could dial
+ * none of them and her copy stayed `syncing`. Since 2.0.0 its strand node advertises the declared
+ * name on its own port, and formation hands another party nothing it cannot dial.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestParty, startRelay, until, type TestParty } from '../testing/node-host.js';
@@ -92,8 +91,8 @@ describe('a join from another network, answered by a cadron reachable only by it
     note('Carol was admitted');
   }, 400_000);
 
-  // gotchoices/sereus#71: the member hands Carol only its strand node's interface addresses.
-  it.fails('Carol sends with Alice off', async () => {
+  // gotchoices/sereus#71: the member's strand node must be reachable by its public name.
+  it('Carol sends with Alice off', async () => {
     if (!carol || !strandId) throw new Error('needs the admission above');
     try {
       await until(async () => (await carol!.model.messages.send(strandId, { content: 'hello from Carol', replyToId: null })).ok,

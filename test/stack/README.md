@@ -35,8 +35,8 @@ Not in the suite, and kept as tools:
   a join answered by a cadre-host cadron on a VPS with the inviter off. Loopback cannot catch how a server
   advertises itself; this found gotchoices/sereus#71. How to run it is in its header.
   The same bug in one process, in `yarn test`: `packages/core/src/sereus/join-from-another-network.test.ts`
-  (the joiner's connection gater refuses interface addresses, as another network would; expected to fail
-  until #71 is fixed).
+  (the joiner's connection gater refuses interface addresses, as another network would). Passes since
+  sereus 2.0.0.
 - **Settled upstream by design:** `lens-over-strand` (two schema versions on one strand). Optimystic
   1.29 refuses a write under a replaced table description, and sereus 1.24 refuses an outdated app.
 

@@ -28,4 +28,5 @@ pack() { # <clone-relative package dir> <tarball name>
   echo "    $OUT/$2"
 }
 
-pack sereus/packages/cadre-client serfab-cadre-client.tgz
+# Nothing to pack: @serfab/cadre-client is on npm since sereus 2.0.0. A package not yet released
+# goes here as `pack <clone-relative dir> <tarball>`, with its entry in use-stack.sh's LOCAL_ONLY.

@@ -4,7 +4,6 @@
  * cadre-cli node. Listens on loopback WebSocket and holds a reservation on the test relay.
  */
 import { randomBytes } from 'node:crypto';
-import { createServer, type AddressInfo } from 'node:net';
 import { CadreNode, encodeNodeClaimPayload, type CadreNodeConfig, type NodeClaimRecord } from '@serfab/cadre-core';
 import { memoryNodeStorage, type OpenNodeStorage } from '@optimystic/db-p2p';
 import { generateKeyPair } from '@libp2p/crypto/keys';
@@ -23,26 +22,17 @@ export interface CadreMember {
 /** How the member is set up beyond the defaults (a loopback listener and a reservation on the relay). */
 export interface CadreMemberOptions {
   /**
-   * The name it is publicly reachable by, declared as cadre-host declares a host's DDNS name
-   * (`network.appendAnnounceAddrs`, `/dns4/<name>/tcp/<port>/ws`, on a fixed port).
+   * The name it is publicly reachable by, declared as cadre-host 2.0 declares a host's DDNS name in
+   * `public` network mode: `network.publicHosts` (`/dns4/<name>`, no port). Every node it runs, its
+   * strand nodes included, advertises the name on the port it bound.
    */
   publicName?: string;
   /** Reserve on the relay (default true). A cadre-host node holds no reservation. */
   relay?: boolean;
 }
 
-/** A free TCP port on loopback, for a listener whose announced address must name its port. */
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>(r => server.listen(0, '127.0.0.1', () => r()));
-  const { port } = server.address() as AddressInfo;
-  await new Promise<void>(r => server.close(() => r()));
-  return port;
-}
-
 /** Start a member, have `owner` claim it, and restart it into `owner`'s party, as cadre-cli does. */
 export async function claimCadreMember(relayAddr: string, owner: TestParty, log: (text: string) => void = () => {}, opts: CadreMemberOptions = {}): Promise<CadreMember> {
-  const port = opts.publicName ? await freePort() : 0;
   const secret = randomBytes(32).toString('base64url');
   const scopes = new Map<string, OpenNodeStorage>();
   const privateKey = await generateKeyPair('Ed25519');
@@ -54,9 +44,9 @@ export async function claimCadreMember(relayAddr: string, owner: TestParty, log:
     storage: { open: async (scope: string) => scopes.get(scope) ?? scopes.set(scope, memoryNodeStorage()).get(scope)! },
     network: {
       transports: [webSockets(), circuitRelayTransport()] as never,
-      listenAddrs: [`/ip4/127.0.0.1/tcp/${port}/ws`],
+      listenAddrs: ['/ip4/127.0.0.1/tcp/0/ws'],
       relayAddrs: opts.relay === false ? [] : [relayAddr],
-      ...(opts.publicName ? { appendAnnounceAddrs: [`/dns4/${opts.publicName}/tcp/${port}/ws`] } : {}),
+      ...(opts.publicName ? { publicHosts: [`/dns4/${opts.publicName}`] } : {}),
       connectionGater: { denyDialMultiaddr: () => false },
     },
     hibernation: { enabled: false },
