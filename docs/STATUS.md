@@ -1496,7 +1496,20 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
           its 15-minute sweep, and then grants it; she was seated and sent at 919 s. In the app the
           join looks failed meanwhile (`accept` returns "opening" at about 600 s). So the refusal is
           transient and the cadence is the problem.
-        - Until #72, invite on an open strand to test with the phone off.
+        - **Workaround, opt-in (2026-12-03):** cadre-client's `retryStrandAdmission` (sereus
+          master, after 2.0.0) restarts a joined closed strand while it has no database, at 5 s,
+          15 s, then doubling, so the proof is presented again at once. Chat turns it on with
+          `ChatHost.admissionRetry` (the phone apps and serchat; tests leave it off, so they still
+          show #72). Against kjeib, every closed join that got past formation was seated in
+          15–60 s (919 s without). cadre-client comes from a tarball of sereus master
+          (`LOCAL_ONLY`) until the next sereus release.
+        - **Found while verifying, separate from #72:** 3 of 6 closed joins against kjeib were
+          refused at formation, `host-strand-unavailable` ("Strand membership invitation
+          unavailable"): on a closed strand the answering cadron must issue the joiner a
+          `Strand.Invite` first, and cannot while its runtime is not live or it holds no party
+          identity key yet. Alice went off about 7 s after "ready to hand out", so our readiness
+          signal (a commit held elsewhere) may be too early on 2.0. Not diagnosed yet.
+        - Until both are settled, invite on an open strand to test with the phone off.
         - The remote test takes `VISIBILITY=public|private` and gives Carol `SYNC_MS` to send.
       - **Checked:** stack suite all as expected; core 102 passed (the #71 one-process test now a
         normal pass); serchat builds; both apps typecheck; one copy of each stack package per app.

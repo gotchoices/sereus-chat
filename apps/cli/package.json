@@ -34,7 +34,7 @@
     "@chat/core": "workspace:*",
     "@chat/resources": "workspace:*",
     "@libp2p/identify": "4.1.15",
-    "@serfab/cadre-client": "2.0.0",
+    "@serfab/cadre-client": "file:../../.local-packages/serfab-cadre-client.tgz",
     "@types/node": "^24.0.0",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3",

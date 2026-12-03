@@ -75,6 +75,8 @@ export async function createTestParty(tag: string, opts: {
   strandStart?: ChatHost['strandStart'];
   /** `ChatHost.dev`: the join logs its formation seed and its attach progress. */
   dev?: boolean;
+  /** `ChatHost.admissionRetry`: the gotchoices/sereus#72 workaround. Off unless a test turns it on. */
+  admissionRetry?: boolean;
   /**
    * Which addresses this party may not dial (libp2p's `denyDialMultiaddr`); unset, none. A party
    * on another network than a server is one that cannot dial the server's interface addresses.
@@ -159,6 +161,7 @@ export async function createTestParty(tag: string, opts: {
     files, ...(opts.maxAttachmentBytes ? { maxAttachmentBytes: opts.maxAttachmentBytes } : {}),
     ...(opts.strandStart ? { strandStart: opts.strandStart } : {}),
     ...(opts.dev ? { dev: true } : {}),
+    ...(opts.admissionRetry ? { admissionRetry: true } : {}),
   };
   const { model, boot, settle } = createSereusModel(host);
   return { tag, host, node, model, boot, settle, stop: async () => {

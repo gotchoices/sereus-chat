@@ -43,6 +43,12 @@ const CODE_FILE = process.env.REMOTE_NODE_CODE_FILE;
 const RELAY = process.env.RELAY_ADDR ?? '/dns4/relay.sereus.org/tcp/4011/ws/p2p/12D3KooWMD7E7UH4rkCqiFE69n7FNqrKo1Xx3yDUU8JvwtaH39bD';
 const SYNC_MS = Number(process.env.SYNC_MS ?? 300_000);
 const VISIBILITY = process.env.VISIBILITY === 'public' ? 'public' : 'private';
+/**
+ * ADMISSION_RETRY=1: Carol's host turns on chat's workaround for gotchoices/sereus#72
+ * (`ChatHost.admissionRetry`, cadre-client's `retryStrandAdmission`), as the apps do. Unset, the
+ * join shows #72: a closed strand waits for the presenter's 15-minute sweep.
+ */
+const ADMISSION_RETRY = process.env.ADMISSION_RETRY === '1';
 
 function value<T>(result: { ok: true; value: T } | { ok: false; error: { kind: string; message: string } }): T {
   if (!result.ok) throw new Error(`${result.error.kind}: ${result.error.message}`);
@@ -87,7 +93,8 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
     alice = undefined;
     note('Alice is off');
 
-    carol = await createTestParty('carol', { relayAddr: RELAY, dev: true });
+    carol = await createTestParty('carol', { relayAddr: RELAY, dev: true, admissionRetry: ADMISSION_RETRY });
+    if (ADMISSION_RETRY) note('Carol runs the sereus#72 admission workaround');
     await carol.boot();
     await until(() => carol!.node.getMultiaddrs().length > 0, 'Carol reachable through the relay', 120_000);
     note('Carol is up, reachable through the relay; joining');

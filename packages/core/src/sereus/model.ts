@@ -8,7 +8,7 @@
  * once its data is known to be usable.
  */
 import { FormationRejectedError, type StrandInstance } from '@serfab/cadre-core';
-import { createCadreClient } from '@serfab/cadre-client/sereus';
+import { createCadreClient, retryStrandAdmission } from '@serfab/cadre-client/sereus';
 import { buildInviteUrl, CHAT_SAPP_ID } from '../protocol/index.js';
 import type {
   Attachment, ChatModel, Delivery, DriveFile, DriveFolder, DriveListing, Invitation, InvitationPreview, Member, Message, Prefs, Reaction,
@@ -985,6 +985,15 @@ export function createSereusModel(host: ChatHost): SereusModel {
       id: strandId, title: 'Waiting for someone to join', isGroup: false, memberCount: 1, lastMessage: null,
       avatarUri: null, unreadCount: 0, mentioned: false, muted: 'none', draftPreview: null, archived: false, pending: false,
     }]);
+
+    // WORKAROUND(gotchoices/sereus#72): a refused admission proof is otherwise presented again only
+    // at the presenter's 15-minute sweep, long after the attach below gives up. Runs on its own and
+    // ends once the strand is writable (or after 10 minutes), whatever the attach does.
+    if (host.admissionRetry && memberPrivateKey) {
+      void retryStrandAdmission(node, strandId).done.then(outcome => {
+        if (host.dev) console.info(`[accept] admission retry for ${strandId}: ${outcome}`);
+      });
+    }
 
     const t0 = Date.now();
     const tick = host.dev ? setInterval(() => {

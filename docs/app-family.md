@@ -443,8 +443,9 @@ invitation names, with stores any UI binds to. It lives in sereus, `packages/cad
 `ChatModel.cadre`, `ChatModel.reachability` and `ChatModel.cadrons` from it.
 
 It is on npm since sereus 2.0.0 and pinned with the rest of the stack in `scripts/use-stack.sh`.
-For a change not yet released, `use-stack.sh`'s `LOCAL_ONLY` and `scripts/pack-local.sh` install a
-tarball packed from the sereus clone instead (a tarball, not a portal: its peer, cadre-core,
+For a change not yet released (now: `retryStrandAdmission`, the workaround for gotchoices/sereus#72),
+`use-stack.sh`'s `LOCAL_ONLY` and `scripts/pack-local.sh` install a tarball packed from the sereus
+clone instead (a tarball, not a portal: its peer, cadre-core,
 resolves from each consumer's own `node_modules`, so there is one copy).
 
 Two layers, decided separately:

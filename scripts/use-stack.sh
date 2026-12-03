@@ -80,9 +80,10 @@ PACKAGES = collections.OrderedDict([
 # Not on npm yet: in either mode, a tarball packed from the local clone by scripts/pack-local.sh
 # (a `file:` spec). A tarball, not a portal: installed by copy, the package's peer (cadre-core)
 # resolves from the consumer's node_modules, not the clone's. Drop an entry (and its line in
-# pack-local.sh) once a sereus release includes the package. Empty since sereus 2.0.0 published
-# @serfab/cadre-client.
-LOCAL_ONLY = {}
+# pack-local.sh) once a sereus release includes the package.
+#   @serfab/cadre-client: its WORKAROUND for gotchoices/sereus#72 (`retryStrandAdmission`) is on
+#   sereus master after 2.0.0; back to npm with the next sereus release.
+LOCAL_ONLY = {'@serfab/cadre-client': 'serfab-cadre-client.tgz'}
 SENTINEL = '@serfab/cadre-core'
 
 # Non-ser single-copy pins, written into every resolutions owner: one copy of each in

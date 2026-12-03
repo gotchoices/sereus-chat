@@ -55,6 +55,9 @@ export const chatHost: ChatHost = {
   // keychain store, with the same (default) options, the kit's phone node files it under.
   ownerKeyStore: new SecureStoreKeyStore(keychainSecureStore),
   dev: __DEV__ || PERF_LOG,
+  // WORKAROUND(gotchoices/sereus#72): a closed-strand join through someone's cadron otherwise
+  // waits 15 minutes for its admission to be presented again.
+  admissionRetry: true,
   // Attachment bytes (docs/blobs.md): read picked files, keep copies of blobs in the cache.
   files: phoneFiles,
   // A phone brings strands up a few at a time and leaves quiet ones asleep until opened: on
