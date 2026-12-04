@@ -49,6 +49,8 @@ const VISIBILITY = process.env.VISIBILITY === 'public' ? 'public' : 'private';
  * join shows #72: a closed strand waits for the presenter's 15-minute sweep.
  */
 const ADMISSION_RETRY = process.env.ADMISSION_RETRY === '1';
+/** How long Alice stays online after the invitation is ready to hand out, before stopping (ms). */
+const INVITER_LINGER_MS = Number(process.env.INVITER_LINGER_MS ?? 0);
 
 function value<T>(result: { ok: true; value: T } | { ok: false; error: { kind: string; message: string } }): T {
   if (!result.ok) throw new Error(`${result.error.kind}: ${result.error.message}`);
@@ -88,6 +90,10 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
     note(`invitation into strand ${strandId}; it names ${alice.node.decodeInvitation(inv.token).bootstrap.join(', ')}`);
     await until(() => held.has(strandId), 'a commit of the strand held by the cadron', 180_000);
     note('ready to hand out (a commit held by the cadron)');
+    if (INVITER_LINGER_MS > 0) {
+      note(`Alice stays on ${INVITER_LINGER_MS} ms more`);
+      await new Promise<void>(r => setTimeout(r, INVITER_LINGER_MS));
+    }
 
     await alice.stop();
     alice = undefined;
