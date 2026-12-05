@@ -1510,6 +1510,21 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
           identity key yet. Alice went off about 7 s after "ready to hand out", so our readiness
           signal (a commit held elsewhere) may be too early on 2.0. Not diagnosed yet.
         - Until both are settled, invite on an open strand to test with the phone off.
+        - **"Ready to hand out" made honest (2026-12-04, cadre-client tarball):** a new strand is
+          ready only when every commit this device made on it and the invitation's control rows
+          are held by the cadre (WORKAROUND gotchoices/sereus#76; the tarball comes from the local
+          sereus branch `cadre-client-durability-2.0`, not pushed). Against sereus.net, the
+          inviter leaving at "ready": closed joins 5 of 7 (the last 4 in a row), up from 0 of 6;
+          the two failures were `token-unknown`.
+        - **Upstream has the real fix on master, unreleased:** `CadreNode.readInvitationReadiness`
+          asks each named machine whether it can answer now, and cadre-client's
+          `readiness(token)` returns `{ state, missing }`; a formation refusal names the inviter's
+          incomplete step. Plus the 1 s admission ladder (#72).
+        - **When that release lands:** bump `use-stack.sh`, empty `LOCAL_ONLY` (no tarball), move
+          the invitation screen to `readiness(token)` and show its `missing` gaps, drop
+          `ChatHost.admissionRetry`, and re-run the remote test against a cadron. Don't run
+          `use-stack.sh … --install` before then: it would repack cadre-client from sereus master,
+          which needs that newer cadre-core.
         - The remote test takes `VISIBILITY=public|private` and gives Carol `SYNC_MS` to send.
       - **Checked:** stack suite all as expected; core 102 passed (the #71 one-process test now a
         normal pass); serchat builds; both apps typecheck; one copy of each stack package per app.

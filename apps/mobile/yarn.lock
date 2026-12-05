@@ -4040,13 +4040,13 @@ __metadata:
 
 "@serfab/cadre-client@file:../../.local-packages/serfab-cadre-client.tgz::locator=mobile%40workspace%3A.":
   version: 2.0.0
-  resolution: "@serfab/cadre-client@file:../../.local-packages/serfab-cadre-client.tgz#../../.local-packages/serfab-cadre-client.tgz::hash=98e573&locator=mobile%40workspace%3A."
+  resolution: "@serfab/cadre-client@file:../../.local-packages/serfab-cadre-client.tgz#../../.local-packages/serfab-cadre-client.tgz::hash=941831&locator=mobile%40workspace%3A."
   dependencies:
     "@multiformats/multiaddr": "npm:^13.0.3"
     uint8arrays: "npm:^6.1.1"
   peerDependencies:
     "@serfab/cadre-core": ^2.0.0
-  checksum: 10c0/b704aa6ae32d07a9920f44729fc79a802417df58ad8e7410ff7684b3434aa5205e1ad2fa3b89328b78983ac8fe53864b16b1fcca51324ae62160c98dfc7b7128
+  checksum: 10c0/4baf8ca8f6958bd5162a72ea0cdacf3902c42ab7555f4bc7f0d2b029f43d073ad726ad7dfe52fbe08757f21c5d678193ae1928e0575312f37a0d3ef5e8278fd1
   languageName: node
   linkType: hard
 

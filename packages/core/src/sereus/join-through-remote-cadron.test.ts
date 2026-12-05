@@ -38,6 +38,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createTestParty, until, type TestParty } from '../testing/node-host.js';
+import { createDurabilityTracker } from '@serfab/cadre-client/sereus';
 
 const CODE_FILE = process.env.REMOTE_NODE_CODE_FILE;
 const RELAY = process.env.RELAY_ADDR ?? '/dns4/relay.sereus.org/tcp/4011/ws/p2p/12D3KooWMD7E7UH4rkCqiFE69n7FNqrKo1Xx3yDUU8JvwtaH39bD';
@@ -81,15 +82,21 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
       return plan.ok && plan.value.entries.some(e => e.peerId === cadron.peerId);
     }, "the cadron in Alice's plan", 180_000);
 
-    const held = new Set<string>();
-    alice.node.on('strand:commit-durability', d => { if (d.heldElsewhere) held.add(d.strandId); });
-    alice.node.on('strand:commit-held', d => { held.add(d.strandId); });
+    // A second tracker over Alice's node, for the log: what the app's readiness is reading.
+    const probe = createDurabilityTracker(alice.host as never, { pollMs: 1_000 });
     const inv = value(await alice.model.invitations.create({ grantsInviteRight: false, visibility: VISIBILITY }));
     note(VISIBILITY === 'public' ? 'an open strand' : 'a closed strand');
     const strandId = inv.strandId!;
     note(`invitation into strand ${strandId}; it names ${alice.node.decodeInvitation(inv.token).bootstrap.join(', ')}`);
-    await until(() => held.has(strandId), 'a commit of the strand held by the cadron', 180_000);
-    note('ready to hand out (a commit held by the cadron)');
+    // The app's own "ready to hand out" (`@serfab/cadre-client` readiness): since the durability
+    // workaround (sereus#76), every commit of the new strand and the invitation's control rows held
+    // by the cadre.
+    const tReady = Date.now();
+    await until(() => alice!.model.cadrons.readiness(strandId, { newStrand: inv.newStrand === true }) === 'ready',
+      'the invitation ready to hand out', 600_000);
+    note(`ready to hand out after ${Date.now() - tReady} ms; strand ${JSON.stringify(probe.strand(strandId))}, `
+      + `control ${JSON.stringify(probe.control())}`);
+    probe.stop();
     if (INVITER_LINGER_MS > 0) {
       note(`Alice stays on ${INVITER_LINGER_MS} ms more`);
       await new Promise<void>(r => setTimeout(r, INVITER_LINGER_MS));
