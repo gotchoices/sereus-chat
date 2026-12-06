@@ -85,8 +85,8 @@ __metadata:
     "@optimystic/db-p2p": "npm:1.31.0"
     "@optimystic/db-p2p-storage-fs": "npm:1.31.0"
     "@quereus/quereus": "npm:5.8.0"
-    "@serfab/cadre-client": "file:../../.local-packages/serfab-cadre-client.tgz"
-    "@serfab/cadre-core": "npm:2.0.0"
+    "@serfab/cadre-client": "npm:2.1.0"
+    "@serfab/cadre-core": "npm:2.1.0"
     "@types/node": "npm:^24.0.0"
     libp2p: "npm:3.3.11"
     p2p-fret: "npm:1.3.0"
@@ -98,8 +98,8 @@ __metadata:
     "@noble/curves": ^2.2.0
     "@noble/hashes": ^2.0.0
     "@quereus/quereus": ^5.8.0
-    "@serfab/cadre-client": ^2.0.0
-    "@serfab/cadre-core": ^2.0.0
+    "@serfab/cadre-client": ^2.1.0
+    "@serfab/cadre-core": ^2.1.0
     p2p-fret: ^1.3.0
   languageName: unknown
   linkType: soft
@@ -1481,27 +1481,27 @@ __metadata:
     "@optimystic/db-p2p": "npm:1.31.0"
     "@optimystic/db-p2p-storage-rn": "npm:1.31.0"
     "@quereus/quereus": "npm:5.8.0"
-    "@serfab/cadre-core": "npm:2.0.0"
+    "@serfab/cadre-core": "npm:2.1.0"
     classic-level: "npm:^3.0.0"
     libp2p: "npm:^3.3.11"
   languageName: unknown
   linkType: soft
 
-"@serfab/cadre-client@file:.local-packages/serfab-cadre-client.tgz::locator=sereus-chat%40workspace%3A.":
-  version: 2.0.0
-  resolution: "@serfab/cadre-client@file:.local-packages/serfab-cadre-client.tgz#.local-packages/serfab-cadre-client.tgz::hash=941831&locator=sereus-chat%40workspace%3A."
+"@serfab/cadre-client@npm:2.1.0":
+  version: 2.1.0
+  resolution: "@serfab/cadre-client@npm:2.1.0"
   dependencies:
     "@multiformats/multiaddr": "npm:^13.0.3"
     uint8arrays: "npm:^6.1.1"
   peerDependencies:
-    "@serfab/cadre-core": ^2.0.0
-  checksum: 10c0/4baf8ca8f6958bd5162a72ea0cdacf3902c42ab7555f4bc7f0d2b029f43d073ad726ad7dfe52fbe08757f21c5d678193ae1928e0575312f37a0d3ef5e8278fd1
+    "@serfab/cadre-core": ^2.1.0
+  checksum: 10c0/8761cff936c6d0be24dcece25d9c3eca26b932110b1777c8268bea255c2b38cc0c6ec750f03f07b0b4260626131f347196461e6ebc37315379b8e96772041bfe
   languageName: node
   linkType: hard
 
-"@serfab/cadre-core@npm:2.0.0":
-  version: 2.0.0
-  resolution: "@serfab/cadre-core@npm:2.0.0"
+"@serfab/cadre-core@npm:2.1.0":
+  version: 2.1.0
+  resolution: "@serfab/cadre-core@npm:2.1.0"
   dependencies:
     "@libp2p/circuit-relay-v2": "npm:^4.2.13"
     "@libp2p/crypto": "npm:^5.1.23"
@@ -1520,17 +1520,17 @@ __metadata:
     "@optimystic/quereus-plugin-crypto": "npm:^1.31.0"
     "@optimystic/quereus-plugin-optimystic": "npm:^1.31.0"
     "@quereus/quereus": "npm:^5.7.1"
-    "@serfab/quereus-plugin-sereus": "npm:^2.0.0"
+    "@serfab/quereus-plugin-sereus": "npm:^2.1.0"
     debug: "npm:^4.4.3"
     libp2p: "npm:^3.3.11"
     uint8arrays: "npm:^6.1.1"
-  checksum: 10c0/4e973765c7cbec3d0e96caeb26cb045fcd74117a5d400a891d44d909d0cc8fee04cea9eb7e9fe28e98d659b753dce0b9649b299e8eaf776708b1b3435b56d8b1
+  checksum: 10c0/898c73de70b5b67de8c52f30c469e05a3d6ea45ae8f3b2045a613755d54e0909a8ac511d50c8b32645d667173e8f480dab4af4f09b69ab91d6c5ba3b85dd0a2c
   languageName: node
   linkType: hard
 
-"@serfab/quereus-plugin-sereus@npm:2.0.0":
-  version: 2.0.0
-  resolution: "@serfab/quereus-plugin-sereus@npm:2.0.0"
+"@serfab/quereus-plugin-sereus@npm:2.1.0":
+  version: 2.1.0
+  resolution: "@serfab/quereus-plugin-sereus@npm:2.1.0"
   dependencies:
     "@libp2p/circuit-relay-v2": "npm:^4.2.13"
     "@libp2p/interface": "npm:^3.3.0"
@@ -1543,7 +1543,7 @@ __metadata:
     "@optimystic/quereus-plugin-optimystic": "npm:^1.31.0"
     "@quereus/quereus": "npm:^5.7.1"
     debug: "npm:^4.4.3"
-  checksum: 10c0/5009fbc2ff06566062452ee2d0dcf179633aa116fe98cab161a3d9e085c949be6afb4182718186e2c80a69fdf414ef94c0a71a6d0c7ffa781fa2c6a009121bf7
+  checksum: 10c0/47b088f169456e6c597bc5d5d282473bf25f09e10144a51a1ba42e18ecea9c03fea700ac9618a0eaafaaa3b6fe59cf02e19f7a36bad7d5b6d69f5216c2e32ce2
   languageName: node
   linkType: hard
 
@@ -3048,8 +3048,8 @@ __metadata:
     "@optimystic/db-p2p": "npm:1.31.0"
     "@optimystic/db-p2p-storage-fs": "npm:1.31.0"
     "@quereus/quereus": "npm:5.8.0"
-    "@serfab/cadre-client": "file:../../.local-packages/serfab-cadre-client.tgz"
-    "@serfab/cadre-core": "npm:2.0.0"
+    "@serfab/cadre-client": "npm:2.1.0"
+    "@serfab/cadre-core": "npm:2.1.0"
     "@types/node": "npm:^24.0.0"
     esbuild: "npm:^0.28.2"
     libp2p: "npm:3.3.11"

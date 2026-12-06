@@ -25,20 +25,22 @@ export function InvitationReadiness({ invitation }: { invitation: Invitation }) 
   const model = useModel();
   const theme = useTheme();
   const t = useT();
-  const store = useMemo(() => invitation.strandId
-    ? invitationReadinessStore({ invitations: model.cadrons, changes: { invitations: model.changes.cadrons } },
-      invitation.strandId, { newStrand: invitation.newStrand === true })
-    : null, [model, invitation.strandId, invitation.newStrand]);
-  const noop = () => () => {};
-  const readiness = useSyncExternalStore(store?.subscribe ?? noop, () => store?.get() ?? null, () => store?.get() ?? null);
-  if (!readiness) return null;
-  const [icon, color, text] = readiness === 'ready'
+  // sereus 2.1: the machines the invitation names are asked whether they can answer it now.
+  const store = useMemo(() => invitationReadinessStore(
+    { invitations: model.cadrons, changes: { invitations: model.changes.cadrons } }, invitation.token,
+  ), [model, invitation.token]);
+  const readiness = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const { state, missing } = readiness;
+  const still = missing.map(gap => t(`invite.readyGap_${gap}` as never)).join(', ');
+  const [icon, color, text] = state === 'ready'
     ? ['checkmark-circle', theme.success, t('invite.readyYes')]
-    : readiness === 'waiting'
-      ? ['time-outline', theme.textMuted, t('invite.readyWaiting')]
-      : ['alert-circle-outline', theme.textMuted, t('invite.readyNoCadron')];
+    : state === 'waiting'
+      ? ['time-outline', theme.textMuted, still ? t('invite.readyWaitingFor').replace('{{list}}', still) : t('invite.readyWaiting')]
+      : state === 'spent'
+        ? ['close-circle-outline', theme.textMuted, t('invite.readySpent')]
+        : ['alert-circle-outline', theme.textMuted, t('invite.readyNoCadron')];
   return (
-    <View style={styles.row} testID={`invite-readiness-${readiness}`}>
+    <View style={styles.row} testID={`invite-readiness-${state}`}>
       <Ionicons name={icon} size={18} color={color} />
       <Text style={[typography.small, styles.grow, { color: theme.textPrimary }]}>{text}</Text>
     </View>

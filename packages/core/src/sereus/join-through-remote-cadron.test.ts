@@ -38,18 +38,11 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createTestParty, until, type TestParty } from '../testing/node-host.js';
-import { createDurabilityTracker } from '@serfab/cadre-client/sereus';
 
 const CODE_FILE = process.env.REMOTE_NODE_CODE_FILE;
 const RELAY = process.env.RELAY_ADDR ?? '/dns4/relay.sereus.org/tcp/4011/ws/p2p/12D3KooWMD7E7UH4rkCqiFE69n7FNqrKo1Xx3yDUU8JvwtaH39bD';
 const SYNC_MS = Number(process.env.SYNC_MS ?? 300_000);
 const VISIBILITY = process.env.VISIBILITY === 'public' ? 'public' : 'private';
-/**
- * ADMISSION_RETRY=1: Carol's host turns on chat's workaround for gotchoices/sereus#72
- * (`ChatHost.admissionRetry`, cadre-client's `retryStrandAdmission`), as the apps do. Unset, the
- * join shows #72: a closed strand waits for the presenter's 15-minute sweep.
- */
-const ADMISSION_RETRY = process.env.ADMISSION_RETRY === '1';
 /** How long Alice stays online after the invitation is ready to hand out, before stopping (ms). */
 const INVITER_LINGER_MS = Number(process.env.INVITER_LINGER_MS ?? 0);
 
@@ -82,21 +75,21 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
       return plan.ok && plan.value.entries.some(e => e.peerId === cadron.peerId);
     }, "the cadron in Alice's plan", 180_000);
 
-    // A second tracker over Alice's node, for the log: what the app's readiness is reading.
-    const probe = createDurabilityTracker(alice.host as never, { pollMs: 1_000 });
     const inv = value(await alice.model.invitations.create({ grantsInviteRight: false, visibility: VISIBILITY }));
     note(VISIBILITY === 'public' ? 'an open strand' : 'a closed strand');
     const strandId = inv.strandId!;
     note(`invitation into strand ${strandId}; it names ${alice.node.decodeInvitation(inv.token).bootstrap.join(', ')}`);
-    // The app's own "ready to hand out" (`@serfab/cadre-client` readiness): since the durability
-    // workaround (sereus#76), every commit of the new strand and the invitation's control rows held
-    // by the cadre.
+    // The app's own "ready to hand out" (`@serfab/cadre-client` readiness, sereus 2.1): one of the
+    // machines the invitation names reports it can answer a join through it now.
     const tReady = Date.now();
-    await until(() => alice!.model.cadrons.readiness(strandId, { newStrand: inv.newStrand === true }) === 'ready',
-      'the invitation ready to hand out', 600_000);
-    note(`ready to hand out after ${Date.now() - tReady} ms; strand ${JSON.stringify(probe.strand(strandId))}, `
-      + `control ${JSON.stringify(probe.control())}`);
-    probe.stop();
+    let lastMissing = '';
+    await until(() => {
+      const r = alice!.model.cadrons.readiness(inv.token);
+      const missing = r.missing.join(', ');
+      if (r.state === 'waiting' && missing !== lastMissing) { lastMissing = missing; note(`waiting: the cadron still lacks ${missing || '(no answer yet)'}`); }
+      return r.state === 'ready';
+    }, 'the invitation ready to hand out', 600_000);
+    note(`ready to hand out after ${Date.now() - tReady} ms`);
     if (INVITER_LINGER_MS > 0) {
       note(`Alice stays on ${INVITER_LINGER_MS} ms more`);
       await new Promise<void>(r => setTimeout(r, INVITER_LINGER_MS));
@@ -106,8 +99,7 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
     alice = undefined;
     note('Alice is off');
 
-    carol = await createTestParty('carol', { relayAddr: RELAY, dev: true, admissionRetry: ADMISSION_RETRY });
-    if (ADMISSION_RETRY) note('Carol runs the sereus#72 admission workaround');
+    carol = await createTestParty('carol', { relayAddr: RELAY, dev: true });
     await carol.boot();
     await until(() => carol!.node.getMultiaddrs().length > 0, 'Carol reachable through the relay', 120_000);
     note('Carol is up, reachable through the relay; joining');

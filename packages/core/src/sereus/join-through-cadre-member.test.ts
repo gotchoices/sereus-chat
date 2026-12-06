@@ -127,7 +127,7 @@ describe("chat's own invitation, its addresses planned by cadre-client, answered
     note(`in words: ${described.addresses.map(a => `${a.label} ${a.kind} via ${a.via} ${a.host}:${a.port}`).join('; ')}; link ${described.linkLength} chars, QR v${described.qrVersion}`);
 
     const t0 = Date.now();
-    await until(() => alice.model.cadrons.readiness(strandId, { newStrand: true }) === 'ready', 'ready to hand out', 180_000);
+    await until(() => alice.model.cadrons.readiness(inv.token).state === 'ready', 'ready to hand out', 180_000);
     note(`ready to hand out ${Date.now() - t0} ms after the invitation`);
 
     await alice.stop();

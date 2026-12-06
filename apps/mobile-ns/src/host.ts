@@ -177,5 +177,4 @@ export const chatHost: ChatHost = {
   ownerKeyStore,
   // Debug builds: the core's step timings (`[perf]`) in the log.
   dev: __DEV__,
-  admissionRetry: true, // WORKAROUND(gotchoices/sereus#72), as the React Native app
 };

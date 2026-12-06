@@ -7,8 +7,8 @@
  * (`./host.ts`) and returns the model plus `boot`, the start-up sequence the app runs
  * once its data is known to be usable.
  */
-import { FormationRejectedError, type StrandInstance } from '@serfab/cadre-core';
-import { createCadreClient, retryStrandAdmission } from '@serfab/cadre-client/sereus';
+import { FormationRejectedError, StrandSeatUnobtainableError, type StrandInstance, type StrandSeatUnobtainableReason } from '@serfab/cadre-core';
+import { createCadreClient } from '@serfab/cadre-client/sereus';
 import { buildInviteUrl, CHAT_SAPP_ID } from '../protocol/index.js';
 import type {
   Attachment, ChatModel, Delivery, DriveFile, DriveFolder, DriveListing, Invitation, InvitationPreview, Member, Message, Prefs, Reaction,
@@ -40,6 +40,10 @@ const INVITE_EXPIRY_MS = INVITATION_VALIDITY.week;
 /** How long a join keeps asking while the inviter's new conversation is still starting. */
 const JOIN_STARTING_PATIENCE_MS = 60_000;
 const JOIN_STARTING_RETRY_MS = 3000;
+/** No seat yet, but the membership loop keeps working: another party's step can still seat us. */
+const SEAT_STILL_POSSIBLE: ReadonlySet<StrandSeatUnobtainableReason> = new Set<StrandSeatUnobtainableReason>([
+  'not-admitted', 'needs-another-party', 'party-key-unreadable',
+]);
 
 /** Node events after which a strand's database may have appeared or been replaced. */
 /** How long the busy signal leads the work it announces: a frame or two for the screen to draw it. */
@@ -942,9 +946,8 @@ export function createSereusModel(host: ChatHost): SereusModel {
     // AN INVITATION CAN BE NEWER THAN ITS STRAND: since sereus 1.17 a new conversation is
     // published and its invitation minted before the strand has started (sereus#49), and
     // its row may not have reached the inviter's control store yet either. Redeemed in that
-    // window, formation answers `host-strand-unavailable` or `token-unknown`, both leaving
-    // the token unspent, so keep asking for a while rather than tell someone who opened a
-    // fresh link to try again.
+    // window, formation answers a retryable refusal, leaving the token unspent, so keep
+    // asking for a while rather than tell someone who opened a fresh link to try again.
     const deadline = Date.now() + JOIN_STARTING_PATIENCE_MS;
     for (;;) {
       try {
@@ -953,7 +956,10 @@ export function createSereusModel(host: ChatHost): SereusModel {
         });
         break;
       } catch (err) {
-        const starting = err instanceof FormationRejectedError && (err.code === 'host-strand-unavailable' || err.code === 'token-unknown');
+        // Since sereus 2.1 each of the inviter's starting steps has its own retryable code, and
+        // a cadron that had only just become ready has answered a retryable `conflict`; a
+        // retryable refusal leaves the token unspent, so any of them is asked again.
+        const starting = err instanceof FormationRejectedError && err.retryable;
         if (!starting || Date.now() + JOIN_STARTING_RETRY_MS > deadline) {
           // Which refusal it was: several read the same to the user ("their side could not finish").
           const code = err instanceof FormationRejectedError ? err.code : (err instanceof Error ? err.name : 'unknown');
@@ -986,15 +992,6 @@ export function createSereusModel(host: ChatHost): SereusModel {
       avatarUri: null, unreadCount: 0, mentioned: false, muted: 'none', draftPreview: null, archived: false, pending: false,
     }]);
 
-    // WORKAROUND(gotchoices/sereus#72): a refused admission proof is otherwise presented again only
-    // at the presenter's 15-minute sweep, long after the attach below gives up. Runs on its own and
-    // ends once the strand is writable (or after 10 minutes), whatever the attach does.
-    if (host.admissionRetry && memberPrivateKey) {
-      void retryStrandAdmission(node, strandId).done.then(outcome => {
-        if (host.dev) console.info(`[accept] admission retry for ${strandId}: ${outcome}`);
-      });
-    }
-
     const t0 = Date.now();
     const tick = host.dev ? setInterval(() => {
       const inst = node.getStrands().get(strandId);
@@ -1009,6 +1006,14 @@ export function createSereusModel(host: ChatHost): SereusModel {
       await runtime.registerSelf(instance);
       if (host.dev) console.info(`[accept] ✓ attached in ${Date.now() - t0}ms`);
     } catch (err) {
+      // NO SEAT, AND NOTHING THIS DEVICE CAN DO: since sereus 2.1 the membership loop says so
+      // (`StrandSeatUnobtainableError`). The strand stays readable; writes would be refused.
+      // For the reasons the loop keeps working on, someone else's step can still seat us, so
+      // those stay "opening"; the rest are final and the person needs a new invitation.
+      if (err instanceof StrandSeatUnobtainableError && !SEAT_STILL_POSSIBLE.has(err.reason)) {
+        console.warn(`[accept] joined, but no seat: ${strandId} (${err.reason})`);
+        throw explainJoinFailure(err);
+      }
       // The join itself worked: the token is spent and the strand is remembered, so
       // failing here would offer a retry that cannot succeed. Report it opening; the
       // remembered join is attached again in the background and at the next start.

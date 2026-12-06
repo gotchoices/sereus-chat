@@ -92,13 +92,6 @@ export interface ChatHost {
    * report themselves unavailable.
    */
   createExtraNode?: CreateExtraNode;
-  /**
-   * WORKAROUND(gotchoices/sereus#72): after joining a closed strand, restart it until it is
-   * writable (`@serfab/cadre-client/sereus` `retryStrandAdmission`), so a refused admission proof
-   * is presented again in seconds rather than at the presenter's 15-minute sweep. The apps turn it
-   * on; tests leave it off, so they still show #72. Drop it once sereus presents again promptly.
-   */
-  admissionRetry?: boolean;
   /** Development build: step timings and narrated joins in the log. */
   dev?: boolean;
   /** The device's files: attachments and the drive's files (docs/blobs.md, `strand-files.ts`). */

@@ -11,7 +11,10 @@
 import {
   FormationPostApprovalError,
   FormationRejectedError,
-  FormationUnreachableError, describeThrown } from '@serfab/cadre-core';
+  FormationUnreachableError,
+  StrandSeatUnobtainableError,
+  describeThrown,
+  seatUnobtainableRemedy } from '@serfab/cadre-core';
 import type { ChatError, ChatErrorKind, Result } from '../model/index.js';
 import { defaultRetryable, ok } from '../model/index.js';
 
@@ -96,14 +99,18 @@ export function explainJoinFailure(err: unknown): Error {
       case 'token-spent':
         return as('invitation-spent', 'This invitation has already been used or has expired. Ask for a new one.');
       case 'token-unknown':
+      case 'host-strand-unknown':
         return as('invitation-not-ready', 'The invitation is not ready on their side yet. Try again in a moment.');
       case 'approval-refused':
         return as('join-refused', 'The person who invited you did not let this join go through.');
       case 'busy':
       case 'provisioning-timeout':
       case 'host-strand-unavailable':
+      case 'host-strand-not-running':
+      case 'host-party-key-missing':
+      case 'host-strand-invite-refused':
       case 'approval-unavailable':
-        return as('join-host-busy', 'Their side could not finish this join just now. Try again in a moment.');
+        return new ChatFailure('join-host-busy', 'Their side could not finish this join just now. Try again in a moment.', { cause: err, reason: err.code });
       case 'host-strand-must-be-recreated':
         return as('join-host-outdated', 'This conversation was made with an older version and cannot take new members. Ask for a new invitation.');
       default:
@@ -111,6 +118,10 @@ export function explainJoinFailure(err: unknown): Error {
           ? as('join-host-busy', 'The join did not go through this time. Try again in a moment.', true)
           : as('invitation-unusable', 'This invitation cannot be used. Ask for a new one.');
     }
+  }
+  if (err instanceof StrandSeatUnobtainableError) {
+    return new ChatFailure('join-incomplete', `You were let in, but the conversation has no seat for you: ${seatUnobtainableRemedy(err.reason)}`,
+      { cause: err, reason: err.reason });
   }
   if (err instanceof FormationPostApprovalError) {
     return as('join-incomplete', 'You were let in, but this phone could not finish setting up the conversation. Ask for a new invitation.');

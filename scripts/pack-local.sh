@@ -28,7 +28,5 @@ pack() { # <clone-relative package dir> <tarball name>
   echo "    $OUT/$2"
 }
 
-# A package not yet released goes here as `pack <clone-relative dir> <tarball>`, with its entry in
-# use-stack.sh's LOCAL_ONLY. cadre-client: retryStrandAdmission (WORKAROUND gotchoices/sereus#72),
-# on sereus master after 2.0.0.
-pack sereus/packages/cadre-client serfab-cadre-client.tgz
+# Nothing to pack: every stack package is on npm. A package not yet released goes here as
+# `pack <clone-relative dir> <tarball>`, with its entry in use-stack.sh's LOCAL_ONLY.

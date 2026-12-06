@@ -232,7 +232,6 @@ export function createCliHost(opts: HostOptions): CliHost {
     slot: (name, key) => fileSlot(dirs, name, key),
     ownerKeyStore: keyStore,
     dev: opts.dev,
-    admissionRetry: true, // WORKAROUND(gotchoices/sereus#72), as the phone app
     // Attachment bytes (docs/blobs.md): this profile's copies of blobs, under `<profile>/files`.
     files: nodeFileAccess(join(dirs.root, 'files')),
   };

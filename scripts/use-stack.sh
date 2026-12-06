@@ -70,20 +70,18 @@ PACKAGES = collections.OrderedDict([
     ('@optimystic/quereus-plugin-crypto',     ('optimystic/packages/quereus-plugin-crypto',     '1.31.0', True)),
     ('@optimystic/quereus-plugin-optimystic', ('optimystic/packages/quereus-plugin-optimystic', '1.31.0', True)),
     ('@quereus/quereus',                      ('quereus/packages/quereus',                      '5.8.0' , True)),
-    ('@serfab/cadre-core',                    ('sereus/packages/cadre-core',                    '2.0.0', True)),
-    ('@serfab/cadre-rn',                      ('sereus/packages/cadre-rn',                      '2.0.0', False)),
-    ('@serfab/quereus-plugin-sereus',         ('sereus/packages/quereus-plugin-sereus',         '2.0.0', True)),
+    ('@serfab/cadre-core',                    ('sereus/packages/cadre-core',                    '2.1.0', True)),
+    ('@serfab/cadre-rn',                      ('sereus/packages/cadre-rn',                      '2.1.0', False)),
+    ('@serfab/quereus-plugin-sereus',         ('sereus/packages/quereus-plugin-sereus',         '2.1.0', True)),
     ('p2p-fret',                              ('fret/packages/fret',                            '1.3.0',  True)),
-    ('@serfab/cadre-client',                  ('sereus/packages/cadre-client',                  '2.0.0', True)),
+    ('@serfab/cadre-client',                  ('sereus/packages/cadre-client',                  '2.1.0', True)),
 ])
 
 # Not on npm yet: in either mode, a tarball packed from the local clone by scripts/pack-local.sh
 # (a `file:` spec). A tarball, not a portal: installed by copy, the package's peer (cadre-core)
 # resolves from the consumer's node_modules, not the clone's. Drop an entry (and its line in
-# pack-local.sh) once a sereus release includes the package.
-#   @serfab/cadre-client: its WORKAROUND for gotchoices/sereus#72 (`retryStrandAdmission`) is on
-#   sereus master after 2.0.0; back to npm with the next sereus release.
-LOCAL_ONLY = {'@serfab/cadre-client': 'serfab-cadre-client.tgz'}
+# pack-local.sh) once a sereus release includes the package. Empty: everything is on npm.
+LOCAL_ONLY = {}
 SENTINEL = '@serfab/cadre-core'
 
 # Non-ser single-copy pins, written into every resolutions owner: one copy of each in

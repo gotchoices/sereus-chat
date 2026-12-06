@@ -515,7 +515,7 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
           const { entries } = plan();
           return entries.length ? { ...invitation, bootstrap: entries.map(e => e.addr) } : invitation;
         },
-        readiness: () => (isEmpty() ? 'no-cadron' as const : 'ready' as const),
+        readiness: () => ({ state: isEmpty() ? 'no-cadron' as const : 'ready' as const, missing: [] }),
         async describe(token: string, link?: string) {
           const expiration = new Date(Date.now() + 7 * 86_400_000);
           const now = plan();

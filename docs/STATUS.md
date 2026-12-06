@@ -1473,6 +1473,31 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
       - **Found there:** a relay reached over plain TCP had taken a slot; now dropped (cadre-core
         has the same blind spot).
 
+- [x] **Stack 2026-12-06: sereus 2.1.0** (optimystic 1.31.0, quereus 5.8.0 as before). Every
+      stack package from npm: `LOCAL_ONLY` is empty and the cadre-client tarball is gone.
+      - **#72 fixed upstream:** a joiner re-presents its admission proof on a 1 s ladder.
+        `ChatHost.admissionRetry` and its call to `retryStrandAdmission` are removed. The
+        file-transient cadre-member case runs by default again, and passed 7 runs of 7.
+      - **Readiness from sereus (#75 E8):** the invitation screen reads `readiness(token)`
+        (`invitationReadinessStore`): ready, waiting with the cadron's missing steps named
+        (`invite.readyGap_*`), spent, or no cadron. The #76 durability workaround is dropped.
+      - **Joining:**
+        - any retryable formation refusal is asked again within the 60 s window (2.1 names
+          each of the inviter's starting steps, and a just-ready cadron has answered a
+          retryable `conflict`);
+        - a seat the membership loop cannot obtain (`StrandSeatUnobtainableError`, #75 E1)
+          fails the join as `join-incomplete` with its reason, unless someone else's step can
+          still seat us, which stays "opening".
+      - **Against sereus.net's cadre-host 2.1.0** (closed strand, Alice off at "ready"): 6 runs, a fresh hosted node each.
+        - 5 joined with Alice off, in 2–5 s, after "ready" at 13–14 s; the screen's gaps showed
+          the cadron building the strand's database (or fetching the invitation) first.
+        - 1 (before the retry above) was refused `conflict`, "Formation conflict, retry", 1 s
+          after "ready". That run reported ready at 6 s with no gap ever shown, so readiness may
+          have answered early. Not reproduced in 3 later runs; the node's log was lost with it,
+          and cadre-host's node log has no formation detail. Watch for it before reporting.
+      - **Checked:** core 103 passed; stack suite all as expected; serchat builds; both apps
+        typecheck.
+
 - [x] **Stack 2026-12-01: sereus 2.0.0, optimystic 1.31.0, quereus 5.8.0** (p2p-fret 1.3.0,
       libp2p 3.3.11 as before). Every machine of a closed strand has to be on 2.0: a 1.25 machine
       still serves strangers and presents no admission proof, so a 2.0 machine refuses it.

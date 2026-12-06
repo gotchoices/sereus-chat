@@ -95,11 +95,7 @@ describe('two transient members through a relay', () => {
   }, 300_000);
 });
 
-// gotchoices/sereus#72: on sereus 2.0.0, Bob's join into a closed strand whose owner has a cadre
-// member hangs in about 3 runs in 7 (the member answers his admission proof "cannot be judged yet"
-// and his seat is never committed), which would fail the suite at random. Skipped by default until
-// #72 is fixed; CADRE_MEMBER_JOIN=1 runs it.
-describe.skipIf(process.env.CADRE_MEMBER_JOIN !== '1')("Alice's party has a cadre member", () => {
+describe("Alice's party has a cadre member", () => {
   let relay: Awaited<ReturnType<typeof startRelay>>;
   let alice: TestParty, bob: TestParty, strandId: string;
   let member: CadreMember;
