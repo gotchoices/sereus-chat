@@ -31,6 +31,9 @@
  * then send a message: the join and the first sync, both through the cadron alone. Carol runs
  * with `dev`, so the join logs the strand addresses the cadron handed her and its attach progress.
  *
+ * After Carol, Alice opens the app again (the same keys and storage): she must have Carol's
+ * messages from the cadron, reply, and Carol must receive the reply.
+ *
  * Env: RELAY_ADDR (default relay.sereus.org), SYNC_MS (how long Carol may take to send, default
  * 5 minutes), VISIBILITY (`private`, a closed strand, the default; or `public`, an open one),
  * CADRON_RESTART_CMD (a shell command that restarts the cadron and returns once it is back up;
@@ -40,7 +43,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { createTestParty, until, type TestParty } from '../testing/node-host.js';
+import { createTestParty, until, type SavedParty, type TestParty } from '../testing/node-host.js';
 
 const CODE_FILE = process.env.REMOTE_NODE_CODE_FILE;
 const RELAY = process.env.RELAY_ADDR ?? '/dns4/relay.sereus.org/tcp/4011/ws/p2p/12D3KooWMD7E7UH4rkCqiFE69n7FNqrKo1Xx3yDUU8JvwtaH39bD';
@@ -118,6 +121,7 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
     }, 'the invitation ready to hand out', 600_000);
     note(`ready to hand out after ${Date.now() - tReady} ms`);
 
+    const aliceSaved: SavedParty = alice.saved;
     await alice.stop();
     alice = undefined;
     note('Alice is off');
@@ -141,5 +145,42 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
       await sendUntilAccepted(carol, strandId, 'Carol again, after the restart', "Carol's message after the restart");
       note('Carol sent again after the cadron restarted');
     }
-  }, 900_000 + 2 * SYNC_MS + (RESTART_CMD ? 600_000 : 0));
+
+    // Where Carol's own messages stand: `delivered` means another machine (the cadron) holds one.
+    const marks = async () => {
+      const list = await carol!.model.messages.list(strandId);
+      return list.ok ? list.value.filter(m => m.delivery).map(m => `"${m.content}": ${m.delivery!.state}`).join('; ') : list.error.kind;
+    };
+    try {
+      await until(async () => !(await marks()).match(/: (saving|waiting|sending|here)\b/), "Carol's messages delivered", 60_000);
+    } catch { /* noted below */ }
+    note(`Carol's messages: ${await marks()}`);
+
+    // Alice opens the app again: she catches up from the cadron and answers.
+    alice = await createTestParty('alice', { relayAddr: RELAY, from: aliceSaved });
+    await alice.boot();
+    note('Alice is back');
+    const tBack = Date.now();
+    const expected = RESTART_CMD ? ['hello from Carol', 'Carol again, after the restart'] : ['hello from Carol'];
+    let aliceLast = '';
+    await until(async () => {
+      const list = await alice!.model.messages.list(strandId);
+      const inst = alice!.node.getStrands().get(strandId);
+      const state = `status=${inst?.status ?? 'not-tracked'} database=${!!inst?.database} peers=${inst?.connectedPeers ?? '?'} `
+        + `messages=${list.ok ? JSON.stringify(list.value.map(m => m.content)) : list.error.kind}`;
+      if (state !== aliceLast) { note(`Alice's copy: ${state}`); aliceLast = state; }
+      return list.ok && expected.every(text => list.value.some(m => m.content === text));
+    }, "Carol's messages on Alice's phone", SYNC_MS);
+    note(`Alice has Carol's ${expected.length} message(s) ${Date.now() - tBack} ms after reopening`);
+    const tReply = Date.now();
+    await until(async () => (await alice!.model.messages.send(strandId, { content: 'hi Carol, Alice here', replyToId: null })).ok,
+      "Alice's reply", SYNC_MS);
+    note(`Alice replied ${Date.now() - tReply} ms later`);
+    const tSeen = Date.now();
+    await until(async () => {
+      const list = await carol!.model.messages.list(strandId);
+      return list.ok && list.value.some(m => m.content === 'hi Carol, Alice here');
+    }, "Alice's reply on Carol's phone", SYNC_MS);
+    note(`Carol has Alice's reply ${Date.now() - tSeen} ms after it was sent`);
+  }, 900_000 + 5 * SYNC_MS + (RESTART_CMD ? 600_000 : 0));
 });

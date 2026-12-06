@@ -1503,6 +1503,24 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         redial backs off while the cadron is away). cadre-host respawns a dead node within
         about a minute (a reboot: 26–31 s, once 2.5 min for one of the user's nodes), and counts
         a reboot as a respawn attempt: 5 within 10 minutes and it stops trying.
+      - **Alice comes back** (`createTestParty(…, { from })` reopens a party with its keys,
+        storage and node stores). Without a restart: 3 of 3 caught up in 1.5–10 s, and her
+        reply reached Carol in under 1 s.
+      - **Found, to report upstream (2026-12-06):**
+        - *Ready, but the cadron cannot record the redemption* (3 of 13 runs): readiness says
+          answerable on its first answer (~6 s, no gap ever shown); every formation is then
+          refused `conflict`, and the cadron logs `Control write abandoned [formation-usage]
+          … Block … is unavailable`: a control block only the phone held.
+        - *A write after a cadron restart can stay on the sender* (4 of 8 runs with a
+          restart): the cadron's strand node comes back on new random ports; Carol redials the
+          old ones with a doubling wait (21.5, 43, 86 s) and does not reconnect. Her next
+          message commits with no other machine (`here`) and is not forwarded later, so Alice,
+          reopening, never gets it. When Carol reconnected within ~21 s, it was `delivered`
+          and Alice got both.
+        - *cadre-host after a reboot* (fixed locally in sereus, uncommitted): a hosted node's old
+          pid had become a thread of cadre-host itself; `kill(pid, 0)` succeeds for a thread
+          and the startup token file survives the reboot, so the node was taken as running
+          and never respawned (down 9 minutes), and a stop would have signalled that thread.
       - **Not tested: a cadron putting a strand to sleep.** cadre-host nodes run without
         hibernation (cadre-core's default), so a cadron never does.
       - **Checked:** core 103 passed; stack suite all as expected; serchat builds; both apps

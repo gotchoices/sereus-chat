@@ -1,6 +1,6 @@
 /**
  * A `ChatHost` in Node, for the contract suite and integration runs: a real cadre-core
- * node with in-memory block storage and in-memory slots, and an in-process circuit relay
+ * node with in-memory block storage and in-memory slots (kept across a reopen, `from`), and an in-process circuit relay
  * for the relay-only topology phones live in.
  */
 import { nodeFileAccess } from './node-files.js';
@@ -8,6 +8,10 @@ import { CadreNode, InMemoryKeyStore } from '@serfab/cadre-core';
 import { runOwnerGenesis } from '@serfab/cadre-core/edge-node';
 import { memoryNodeStorage, type OpenNodeStorage } from '@optimystic/db-p2p';
 import { FileKVStore } from '@optimystic/db-p2p-storage-fs';
+import { FileBootstrapPeerStore } from '@serfab/cadre-core/bootstrap-peer-store-file';
+import { FileEnrolledMachineStore } from '@serfab/cadre-core/enrolled-machine-store-file';
+import { FileStrandNetworkStateStore } from '@serfab/cadre-core/strand-network-state-file';
+import { FileTrustedOwnerStore } from '@serfab/cadre-core/trusted-owner-store-file';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,6 +62,20 @@ export interface TestParty extends SereusModel {
   host: ChatHost;
   node: CadreNode;
   stop(): Promise<void>;
+  /** What a reopen (`createTestParty(tag, { from })`) carries over: the app's saved state. */
+  saved: SavedParty;
+}
+
+/** A party's state that outlives its node, as an app's storage outlives a relaunch. */
+export interface SavedParty {
+  privateKey: Awaited<ReturnType<typeof generateKeyPair>>;
+  partyId: string;
+  scopes: Map<string, OpenNodeStorage>;
+  slot: ChatHost['slot'];
+  ownerKeyStore: InMemoryKeyStore;
+  filesDir: string;
+  /** The node's own stores (trusted owners, bootstrap peers, machines, strand network state). */
+  nodeDir: string;
 }
 
 /**
@@ -80,18 +98,33 @@ export async function createTestParty(tag: string, opts: {
    * on another network than a server is one that cannot dial the server's interface addresses.
    */
   denyDial?: (addr: { toString(): string }) => boolean;
+  /**
+   * Reopen a stopped party, as an app relaunches: the same identity, owner key, storage, slots
+   * and node stores. Its node's stores are file-backed from the first start for this reason.
+   */
+  from?: SavedParty;
 }): Promise<TestParty> {
-  const scopes = new Map<string, OpenNodeStorage>();
+  const saved: SavedParty = opts.from ?? {
+    privateKey: await generateKeyPair('Ed25519'),
+    partyId: `${tag}-${newId()}`,
+    scopes: new Map(),
+    slot: memorySlots(),
+    ownerKeyStore: new InMemoryKeyStore(),
+    filesDir: mkdtempSync(join(tmpdir(), `chat-files-${tag}-`)),
+    nodeDir: mkdtempSync(join(tmpdir(), `chat-node-${tag}-`)),
+  };
+  const { scopes, partyId, ownerKeyStore } = saved;
   const journals = new Map<string, FileKVStore>();
   const journalRoot = opts.offline ? mkdtempSync(join(tmpdir(), `chat-journal-${tag}-`)) : '';
-  const partyId = `${tag}-${newId()}`;
   let owned = false;
-  // This party's owner key, apart from the machine's identity (sereus 1.17).
-  const ownerKeyStore = new InMemoryKeyStore();
   const relayAddrs = opts.relayAddr ? [opts.relayAddr] : [];
   const node = new CadreNode({
-    privateKey: await generateKeyPair('Ed25519'),
+    privateKey: saved.privateKey,
     controlNetwork: { partyId, bootstrapNodes: [] },
+    trustedOwners: { store: await FileTrustedOwnerStore.open(saved.nodeDir, partyId) },
+    bootstrapPeers: { store: await FileBootstrapPeerStore.open(saved.nodeDir, partyId) },
+    enrolledMachines: { store: await FileEnrolledMachineStore.open(saved.nodeDir, partyId) },
+    strandNetworkState: { store: await FileStrandNetworkStateStore.open(saved.nodeDir, partyId) },
     nodeClass: 'device',
     strandFilter: { mode: 'sAppId', sAppId: CHAT_SAPP_ID },
     storage: {
@@ -154,14 +187,14 @@ export async function createTestParty(tag: string, opts: {
     },
   };
   // Attachment bytes (docs/blobs.md): this party's cached copies in a temp directory of its own.
-  const files = nodeFileAccess(mkdtempSync(join(tmpdir(), `chat-files-${tag}-`)));
-  const host: ChatHost = { node: nodeHost, slot: memorySlots(), ownerKeyStore, backgroundFounding: opts.backgroundFounding,
+  const files = nodeFileAccess(saved.filesDir);
+  const host: ChatHost = { node: nodeHost, slot: saved.slot, ownerKeyStore, backgroundFounding: opts.backgroundFounding,
     files, ...(opts.maxAttachmentBytes ? { maxAttachmentBytes: opts.maxAttachmentBytes } : {}),
     ...(opts.strandStart ? { strandStart: opts.strandStart } : {}),
     ...(opts.dev ? { dev: true } : {}),
   };
   const { model, boot, settle } = createSereusModel(host);
-  return { tag, host, node, model, boot, settle, stop: async () => {
+  return { tag, host, node, model, boot, settle, saved, stop: async () => {
     // Bounded: a file whose only copy never reached anyone (sereus#67) would hold a stop forever.
     await Promise.race([settle(), new Promise<void>(r => setTimeout(() => r(), 15_000))]);
     await node.stop();
