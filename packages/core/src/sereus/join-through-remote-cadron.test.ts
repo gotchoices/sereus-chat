@@ -32,9 +32,12 @@
  * with `dev`, so the join logs the strand addresses the cadron handed her and its attach progress.
  *
  * Env: RELAY_ADDR (default relay.sereus.org), SYNC_MS (how long Carol may take to send, default
- * 5 minutes), VISIBILITY (`private`, a closed strand, the default; or `public`, an open one). Never
- * prints the node code or the invitation.
+ * 5 minutes), VISIBILITY (`private`, a closed strand, the default; or `public`, an open one),
+ * CADRON_RESTART_CMD (a shell command that restarts the cadron and returns once it is back up;
+ * when set, the cadron is restarted after Alice goes and again after Carol's first message, and
+ * Carol must then send a second one). Never prints the node code or the invitation.
  */
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createTestParty, until, type TestParty } from '../testing/node-host.js';
@@ -43,8 +46,7 @@ const CODE_FILE = process.env.REMOTE_NODE_CODE_FILE;
 const RELAY = process.env.RELAY_ADDR ?? '/dns4/relay.sereus.org/tcp/4011/ws/p2p/12D3KooWMD7E7UH4rkCqiFE69n7FNqrKo1Xx3yDUU8JvwtaH39bD';
 const SYNC_MS = Number(process.env.SYNC_MS ?? 300_000);
 const VISIBILITY = process.env.VISIBILITY === 'public' ? 'public' : 'private';
-/** How long Alice stays online after the invitation is ready to hand out, before stopping (ms). */
-const INVITER_LINGER_MS = Number(process.env.INVITER_LINGER_MS ?? 0);
+const RESTART_CMD = process.env.CADRON_RESTART_CMD;
 
 function value<T>(result: { ok: true; value: T } | { ok: false; error: { kind: string; message: string } }): T {
   if (!result.ok) throw new Error(`${result.error.kind}: ${result.error.message}`);
@@ -52,6 +54,31 @@ function value<T>(result: { ok: true; value: T } | { ok: false; error: { kind: s
 }
 const t0 = Date.now();
 const note = (line: string) => process.stderr.write(`[remote cadron +${Math.round((Date.now() - t0) / 1000)}s] ${line}\n`);
+
+/** Restart the cadron through `CADRON_RESTART_CMD`, which returns once it is back. */
+function restartCadron(when: string): void {
+  note(`restarting the cadron ${when}`);
+  const t = Date.now();
+  const run = spawnSync('sh', ['-c', RESTART_CMD!], { encoding: 'utf8', timeout: 300_000 });
+  if (run.status !== 0) throw new Error(`the cadron restart failed (${run.status}): ${run.stderr || run.stdout}`);
+  note(`the cadron is back after ${Date.now() - t} ms${run.stdout.trim() ? `: ${run.stdout.trim()}` : ''}`);
+}
+
+/** Send until accepted, noting Carol's copy as it changes. */
+async function sendUntilAccepted(carol: TestParty, strandId: string, content: string, label: string): Promise<void> {
+  const tSync = Date.now();
+  let last = '';
+  try {
+    await until(async () => {
+      const inst = carol.node.getStrands().get(strandId);
+      const state = `status=${inst?.status ?? 'not-tracked'} database=${!!inst?.database} peers=${inst?.connectedPeers ?? '?'}`;
+      if (state !== last) { note(`Carol's copy: ${state}`); last = state; }
+      return (await carol.model.messages.send(strandId, { content, replyToId: null })).ok;
+    }, label, SYNC_MS);
+  } finally {
+    note(`after ${Date.now() - tSync} ms Carol's copy is ${last}`);
+  }
+}
 
 describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the inviter off', () => {
   let alice: TestParty | undefined, carol: TestParty | undefined;
@@ -90,14 +117,11 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
       return r.state === 'ready';
     }, 'the invitation ready to hand out', 600_000);
     note(`ready to hand out after ${Date.now() - tReady} ms`);
-    if (INVITER_LINGER_MS > 0) {
-      note(`Alice stays on ${INVITER_LINGER_MS} ms more`);
-      await new Promise<void>(r => setTimeout(r, INVITER_LINGER_MS));
-    }
 
     await alice.stop();
     alice = undefined;
     note('Alice is off');
+    if (RESTART_CMD) restartCadron('before Carol joins');
 
     carol = await createTestParty('carol', { relayAddr: RELAY, dev: true });
     await carol.boot();
@@ -109,18 +133,13 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
     expect(joined.ok).toBe(true);
     note(`Carol joined in ${Date.now() - tJoin} ms${joined.ok && joined.value.opening ? ' (still opening)' : ''}`);
 
-    const tSync = Date.now();
-    let last = '';
-    try {
-      await until(async () => {
-        const inst = carol!.node.getStrands().get(strandId);
-        const state = `status=${inst?.status ?? 'not-tracked'} database=${!!inst?.database} peers=${inst?.connectedPeers ?? '?'}`;
-        if (state !== last) { note(`Carol's copy: ${state}`); last = state; }
-        return (await carol!.model.messages.send(strandId, { content: 'hello from Carol', replyToId: null })).ok;
-      }, "Carol's first message", SYNC_MS);
-    } finally {
-      note(`after ${Date.now() - tSync} ms Carol's copy is ${last}`);
-    }
+    await sendUntilAccepted(carol, strandId, 'hello from Carol', "Carol's first message");
     note('Carol sent a message with Alice off: the cadron served the join and the first sync');
-  }, 900_000 + SYNC_MS);
+
+    if (RESTART_CMD) {
+      restartCadron('after Carol\'s first message');
+      await sendUntilAccepted(carol, strandId, 'Carol again, after the restart', "Carol's message after the restart");
+      note('Carol sent again after the cadron restarted');
+    }
+  }, 900_000 + 2 * SYNC_MS + (RESTART_CMD ? 600_000 : 0));
 });

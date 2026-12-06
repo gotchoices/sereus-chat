@@ -1495,6 +1495,16 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
           after "ready". That run reported ready at 6 s with no gap ever shown, so readiness may
           have answered early. Not reproduced in 3 later runs; the node's log was lost with it,
           and cadre-host's node log has no formation detail. Watch for it before reporting.
+      - **The cadron restarted** (`CADRON_RESTART_CMD` in the remote test: restarted after Alice
+        goes, and again after Carol's first message). 4 of 4 passed on sereus.net: two clean
+        stops, one kill -9, and one reboot of the whole machine (each twice per run). Carol
+        joined 4 s after the cadron was back every time, and sent again after the second
+        restart: 21 s after a 22 s outage, 67–87 s after a reboot or a 96 s outage (the phone's
+        redial backs off while the cadron is away). cadre-host respawns a dead node within
+        about a minute (a reboot: 26–31 s, once 2.5 min for one of the user's nodes), and counts
+        a reboot as a respawn attempt: 5 within 10 minutes and it stops trying.
+      - **Not tested: a cadron putting a strand to sleep.** cadre-host nodes run without
+        hibernation (cadre-core's default), so a cadron never does.
       - **Checked:** core 103 passed; stack suite all as expected; serchat builds; both apps
         typecheck.
 
