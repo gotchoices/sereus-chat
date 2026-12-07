@@ -38,10 +38,12 @@
  * 5 minutes), VISIBILITY (`private`, a closed strand, the default; or `public`, an open one),
  * CADRON_RESTART_CMD (a shell command that restarts the cadron and returns once it is back up;
  * when set, the cadron is restarted after Alice goes and again after Carol's first message, and
- * Carol must then send a second one). Never prints the node code or the invitation.
+ * Carol must then send a second one), CONTROL_BLOCKS_FILE (write Alice's control blocks there as she
+ * goes, to name a block a cadron later reports unavailable). Never prints the node code or the invitation.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { controlStorageScope } from '@serfab/cadre-core';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createTestParty, until, type SavedParty, type TestParty } from '../testing/node-host.js';
 
@@ -50,6 +52,8 @@ const RELAY = process.env.RELAY_ADDR ?? '/dns4/relay.sereus.org/tcp/4011/ws/p2p/
 const SYNC_MS = Number(process.env.SYNC_MS ?? 300_000);
 const VISIBILITY = process.env.VISIBILITY === 'public' ? 'public' : 'private';
 const RESTART_CMD = process.env.CADRON_RESTART_CMD;
+/** Where to write Alice's control blocks (id, collection, type, rev) as she goes: maps a block a cadron later lacks. */
+const CONTROL_BLOCKS_FILE = process.env.CONTROL_BLOCKS_FILE;
 
 function value<T>(result: { ok: true; value: T } | { ok: false; error: { kind: string; message: string } }): T {
   if (!result.ok) throw new Error(`${result.error.kind}: ${result.error.message}`);
@@ -122,6 +126,20 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
     note(`ready to hand out after ${Date.now() - tReady} ms`);
 
     const aliceSaved: SavedParty = alice.saved;
+    if (CONTROL_BLOCKS_FILE) {
+      const blocks = aliceSaved.scopes.get(controlStorageScope(aliceSaved.partyId))?.blocks;
+      const lines: string[] = [];
+      if (blocks?.listBlockIds) {
+        for await (const id of blocks.listBlockIds()) {
+          const latest = (await blocks.getMetadata(id))?.latest;
+          const transform = latest ? await blocks.getTransaction(id, latest.actionId) as
+            { insert?: { header?: { type?: string; collectionId?: string } } } | undefined : undefined;
+          lines.push(JSON.stringify({ id, collection: transform?.insert?.header?.collectionId, type: transform?.insert?.header?.type, rev: latest?.rev }));
+        }
+      }
+      writeFileSync(CONTROL_BLOCKS_FILE, lines.join('\n') + '\n');
+      note(`Alice's ${lines.length} control blocks written`);
+    }
     await alice.stop();
     alice = undefined;
     note('Alice is off');
