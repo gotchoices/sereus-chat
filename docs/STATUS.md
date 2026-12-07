@@ -1507,11 +1507,20 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         storage and node stores). Without a restart: 3 of 3 caught up in 1.5–10 s, and her
         reply reached Carol in under 1 s.
       - **Found, to report upstream (2026-12-06):**
-        - *Ready, but the cadron cannot record the redemption* (3 of 13 runs): readiness says
-          answerable on its first answer (~6 s, no gap ever shown); every formation is then
-          refused `conflict`, and the cadron logs `Control write abandoned [formation-usage]
-          … Block … is unavailable`: a control block only the phone held.
-        - *A write after a cadron restart can stay on the sender* (4 of 8 runs with a
+        - *Ready, but the cadron cannot record the redemption* (gotchoices/sereus#79; 4 of 54
+          VPS runs, all on a fast path: answerable at 5.6–6.1 s with no gap): every formation
+          is then refused `conflict`, the cadron logging `Control write abandoned
+          [formation-usage] … Block … is unavailable (named-by-log)`. **Cause (2026-12-07):** the
+          block is `FormationUsage`'s root leaf (TL, rev 1), an empty collection the phone
+          wrote at genesis. A claimed cadron gets the phone's existing control blocks from the
+          phone's under-replication drain, in genesis order, in the background; readiness
+          does not wait for it, and the drain stops when the phone does. In-process (sereus,
+          scratch scenarios, uncommitted) the drain was incomplete at "answerable" in 4 of 4
+          rounds when the conversation was founded before the claim; with the phone gone 3 s
+          after the claim the cadron's own control writes are abandoned the same way, and
+          with 40 s none are.
+        - *A write after a cadron restart can stay on the sender* (PR gotchoices/sereus#78, an
+          in-process scenario failing ~11 runs in 12; 4 of 8 VPS runs with a
           restart): the cadron's strand node comes back on new random ports; Carol redials the
           old ones with a doubling wait (21.5, 43, 86 s) and does not reconnect. Her next
           message commits with no other machine (`here`) and is not forwarded later, so Alice,
