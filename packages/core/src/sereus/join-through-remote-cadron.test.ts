@@ -112,7 +112,7 @@ describe.skipIf(!CODE_FILE)('a join answered by a cadron on a server, the invite
     // The app's own "ready to hand out" (`@serfab/cadre-client` readiness, sereus 2.1): one of the
     // machines the invitation names reports it can answer a join through it now.
     const tReady = Date.now();
-    let lastMissing = '';
+    let lastMissing: string | undefined;
     await until(() => {
       const r = alice!.model.cadrons.readiness(inv.token);
       const missing = r.missing.join(', ');
