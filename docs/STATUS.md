@@ -1530,6 +1530,14 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
           pid had become a thread of cadre-host itself; `kill(pid, 0)` succeeds for a thread
           and the startup token file survives the reboot, so the node was taken as running
           and never respawned (down 9 minutes), and a stop would have signalled that thread.
+      - **After the next sereus release (fixes for #78/#79 expected):** re-run, against a cadron
+        on a VPS, before trusting the story:
+        - `join-through-remote-cadron` about 30 times, the inviter leaving at "ready"
+          (`CONTROL_BLOCKS_FILE` set, so a failure names its block): none refused `conflict`;
+        - with `CADRON_RESTART_CMD` (restart and reboot) about 8 times: every message after a
+          restart `delivered`, and Alice, reopening, gets them all;
+        - sereus's own scenarios: #78's public-mode case passes, and #81 passes every round
+          with `ANSWERABLE_AFTER_CLAIM=1`.
       - **Not tested: a cadron putting a strand to sleep.** cadre-host nodes run without
         hibernation (cadre-core's default), so a cadron never does.
       - **Checked:** core 103 passed; stack suite all as expected; serchat builds; both apps
