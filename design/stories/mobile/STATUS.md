@@ -34,6 +34,7 @@ States: **stub** → **drafted** (written, not reviewed) → **reviewed** (human
 | 41 | [Settings](41-settings.md) | drafted | review |
 | 42 | [Staying connected](42-staying-connected.md) | revised | review — leads with reachability; borrowing a relay and its cost |
 | 43 | [Reminded to check in](43-reminded-to-check-in.md) | revised | review — after first review: power-management caveat at the setting (not asked up front); Alt G finishes a check the user left; interval only, no quiet hours; muting is per strand and does not affect reminders |
+| 44 | [Told when something arrives](44-told-when-something-arrives.md) | drafted | review — a notification service of the user's own, per device; one notice until looked; content-free |
 | 90 | [Voice and video call](90-voice-and-video-call.md) | parked | trim; after messaging |
 
 ## Done

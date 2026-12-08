@@ -78,13 +78,10 @@ on the other person's phone, or on a machine of his that stays awake ([42](42-st
 
 ### Alternative Path F: a notification service of his own
 
-1.1. Bob — or somebody he trusts — runs a service that can actually reach a sleeping phone when
-     something arrives.
-1.2. He can point the app at it. The app never chooses such a service for him and ships none of its
-     own: what he names is the only thing that will ever be told when to wake his phone.
-1.3. With one in place, he can be alerted that something has arrived, which makes the reminder
-     unnecessary; he may keep both. With none named, reminders are all the app offers, and it says
-     so rather than implying more.
+1.1. Bob has a machine of his own that stays awake and a notification service he uses.
+1.2. He can be told when something actually arrives instead ([44](44-told-when-something-arrives.md)),
+     which makes the reminder unnecessary; the reminder setting says so, and he may keep both. With
+     neither, reminders are all the app offers, and it says so rather than implying more.
 
 ## Acceptance Criteria
 
@@ -106,8 +103,8 @@ on the other person's phone, or on a machine of his that stays awake ([42](42-st
 - [ ] Where a phone's power management can stop reminders, the user is told at the setting and shown
       how to exempt the app; that is never asked up front
 - [ ] Declining the permission is explained once, changes nothing else, and is not re-asked unprompted
-- [ ] A notification service of the user's own can be named; the app ships and chooses none, and with
-      none named it promises nothing beyond reminders
+- [ ] With notices set up ([44](44-told-when-something-arrives.md)), the reminder setting says a reminder
+      is unnecessary; with none, it promises nothing beyond reminders
 
 ## Variants
 
@@ -118,17 +115,8 @@ on the other person's phone, or on a machine of his that stays awake ([42](42-st
 
 ## Open
 
-**Bring your own notification service (Alt F).** Deliberately left open. What it must preserve is
-the point of the app: no company in the middle, and nothing told about Bob's phone except by
-something he chose. Candidates, none decided:
-
-- Bob's own always-on machine ([42](42-staying-connected.md)) is the natural thing to notice an
-  arrival first; whatever he names would be how it reaches the phone.
-- On Android, UnifiedPush is an existing open standard for exactly this: the user installs a
-  distributor they choose (self-hosted or a provider they trust) and apps deliver through it.
-- On iPhone, a sleeping phone can be woken only through Apple's service, which needs credentials
-  held by a publisher. Without one, iPhone users may only ever have reminders; that should be said
-  where the setting is, not discovered.
+**Bring your own notification service (Alt F).** Now its own story:
+[44](44-told-when-something-arrives.md).
 
 **What the reminder knows.** By design, nothing: it is set when Bob leaves and fires on time alone,
 so it needs no background work of its own — only the short, visible window after a tap (Alt G). If the app later
