@@ -70,6 +70,7 @@ reliable route from the web.
 |------|---------|
 | `/chat/invite/#{token}` | InvitationAcceptance. The invitation goes after `#`, so it is never sent to the web server; without the app, `/chat/invite/` is a static page that reads it |
 | `/chat/relay?addr={multiaddr}` | Relay offer — **proposes**, never applies (story 42) |
+| `/chat/open` | StrandList: the link in a notice (story 44). Carries nothing (no strand, no person); without the app, `/chat/open/` is a static page saying how to get it |
 
 **Custom scheme — `sereus://`** for QR codes, in-app links and local testing, where there is no
 browser in the way. `chat://` remains as an alias.
@@ -80,6 +81,7 @@ browser in the way. `chat://` remains as an alias.
 | `sereus://strand/{id}` | ChatInterface |
 | `sereus://strand/{id}/drive` | Drive |
 | `sereus://relay?addr={multiaddr}` | Relay offer |
+| `sereus://strands` | StrandList (the `/chat/open` page's "Open" button) |
 | `sereus://screen/{Route}?variant={…}` | Mock builds only |
 
 ### What App Links need

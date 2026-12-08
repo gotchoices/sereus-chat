@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Something new — Sereus Chat</title>
+  <meta name="description" content="Something new has arrived for you in Sereus Chat. Open the app to see it." />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/chat/images/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/chat/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <img class="logo" src="/chat/images/logo.svg" alt="Sereus Chat logo" width="88" height="88" />
+    <h1>Something new has arrived</h1>
+    <p class="tagline">This link opens Sereus&nbsp;Chat, where it is waiting for you.</p>
+  </header>
+
+  <main>
+    <section class="invite-card">
+      <p>
+        You are seeing this page because the link was not opened by the app — on a
+        device without Sereus Chat, or before it was installed. Nothing about your
+        conversations is on this page.
+      </p>
+      <div class="btn-row">
+        <a class="btn-secondary" id="open-app" href="sereus://strands">Open Sereus Chat</a>
+        <a class="apk-btn" href="/chat/chat.apk" download>Get the app (Android) ↓</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Part of the <a href="https://sereus.org/">Sereus</a> project. Proprietary — Sereus Chat.</p>
+  </footer>
+
+  <script>
+    // Reached at /chat/open/ when a notice's link (story 44) was not handed to the app. On
+    // Android "Open" is a Chrome intent:// URL (a custom-scheme link is dropped by the
+    // browser), falling back to this page if the app is not installed.
+    if (/Android/i.test(navigator.userAgent)) {
+      document.getElementById('open-app').setAttribute('href',
+        'intent://strands#Intent;scheme=sereus;package=org.sereus.chat;S.browser_fallback_url=' +
+          encodeURIComponent(location.href) + ';end');
+    }
+  </script>
+</body>
+</html>

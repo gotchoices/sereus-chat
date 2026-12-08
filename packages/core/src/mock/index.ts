@@ -13,13 +13,13 @@
  *   unreachable  creating an invitation fails with `unreachable` (story 02 Alt A): its
  *                own variant because it is neither an error nor an empty state
  */
-import { buildInviteUrl } from '../protocol/index.js';
+import { buildInviteUrl, CHAT_NOTICE } from '../protocol/index.js';
 import type {
   AddPolicy, Attachment, ChatModel, DriveFile, DriveFolder, Invitation, KeepFor, InvitationPreview, Member, Message, Prefs, Profile,
   Result, SearchBatch, StorageUsage, StrandState, StrandSummary,
 } from '../model/index.js';
 import { fail, ok, pageMessages } from '../model/index.js';
-import { cadreFail, cadreOk, describeInvitation, normalizePreferences, planBootstrap, type CadronPreferences } from '@serfab/cadre-client';
+import { cadreFail, cadreOk, createNotifierModel, describeInvitation, normalizePreferences, planBootstrap, type CadronPreferences } from '@serfab/cadre-client';
 
 export type FixtureName =
   | 'Strands' | 'Messages' | 'Members' | 'StrandMedia' | 'StrandState'
@@ -94,6 +94,17 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
   const driveWrite = <T>(strandId: string, value: T): Result<T> => { notifyStrand(strandId); return ok(value); };
 
   const strandsListeners = new Set<() => void>();
+  // Notices (story 44): the real model, in memory, over the mock's machines (the home server when
+  // the cadre is not empty). A test notice is really sent, so the app's test can be tried.
+  const notifierListeners = new Set<() => void>();
+  const notifier = createNotifierModel({
+    notice: CHAT_NOTICE,
+    machines: async () => [
+      { peerId: '12D3KooWMockThisDevice', thisDevice: true, addresses: [], alwaysOn: null, lastSeenAt: null, connected: true },
+      ...(isEmpty() ? [] : [{ peerId: '12D3KooWMockHomeServer', thisDevice: false, addresses: [], alwaysOn: true, lastSeenAt: Date.now() - 60_000, connected: true }]),
+    ],
+    onChange: () => notifierListeners.forEach(fn => fn()),
+  });
   // An invitation's address list once the person changed it (`readdress`), by its token.
   const readdressed = new Map<string, string[]>();
   const strandListeners = new Map<string, Set<() => void>>();
@@ -534,7 +545,13 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
       };
     })(),
 
+    notifier,
+
     changes: {
+      notifier(onChange) {
+        notifierListeners.add(onChange);
+        return () => { notifierListeners.delete(onChange); };
+      },
       cadre(onChange) {
         strandsListeners.add(onChange);
         return () => { strandsListeners.delete(onChange); };

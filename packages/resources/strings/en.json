@@ -164,6 +164,13 @@
       "newer-version": "This code comes from a newer version of the node software. Update the app to use it.",
       "damaged": "This code is incomplete or damaged."
     },
+    "invalid-notifier": {
+      "default": "Those notification settings can't be used.",
+      "not-https": "That is not a web address (it should start with https://).",
+      "missing-field": "Something your service needs is missing.",
+      "unknown-provider": "This app doesn't know that notification service yet.",
+      "unreadable": "Those notification settings can't be read."
+    },
     "invitation-not-ready": "The invitation is not ready on their side yet. Try again in a moment.",
     "invitation-spent": "This invitation has already been used or has expired. Ask for a new one.",
     "invitation-unusable": "This invitation cannot be used. Ask for a new one.",
@@ -189,6 +196,10 @@
     "not-attached": "This conversation is not on this device.",
     "not-found": "That is no longer there.",
     "not-supported": "That is not possible yet.",
+    "notifier-unreachable": {
+      "default": "Your notification service didn't take the notice. Check the address and try again.",
+      "network": "Couldn't reach your notification service. Check your connection and try again."
+    },
     "rejected": "The other members refused this change.",
     "removal-refused": {
       "default": "That machine cannot be removed from here.",
@@ -501,7 +512,11 @@
       "checking": "Checking quiet strands…",
       "starting": "Starting strands…",
       "waking": "Catching up on strands…"
-    }
+    },
+    "noticesOfferTitle": "You could have been told about these",
+    "noticesOfferBody": "A machine of yours stays on. It can let you know through a notification app of yours when something arrives while this device sleeps.",
+    "noticesSetUp": "Set up",
+    "noticesNotNow": "Not now"
   },
   "viewer": {
     "fetching": "Still coming…",

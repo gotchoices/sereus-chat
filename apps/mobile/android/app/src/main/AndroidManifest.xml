@@ -84,6 +84,15 @@
                 android:scheme="https"
                 android:host="sereus.org"
                 android:path="/chat/relay" />
+            <!-- A notice's link (story 44): opens the app to its strand list. -->
+            <data
+                android:scheme="https"
+                android:host="sereus.org"
+                android:path="/chat/open" />
+            <data
+                android:scheme="https"
+                android:host="sereus.org"
+                android:path="/chat/open/" />
         </intent-filter>
       </activity>
     </application>

@@ -9,6 +9,7 @@ import { View, Text, TextInput, SectionList, StyleSheet, RefreshControl, Alert, 
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { matchesStrand, sortStrands, strandListStore, type StrandSort, type StrandSummary } from '@chat/core';
 import { useModel, useStore } from '../data/bind';
+import { cameBackAfterWaiting } from '../data/model';
 import { useErrorText, useT } from '../i18n';
 import { useDataRevision } from '../mock/VariantContext';
 import { ActionSheet, Avatar, ListRow, Badge, EmptyState, Banner, IconButton, SectionHeader } from '../components';
@@ -70,6 +71,23 @@ export default function StrandList() {
   const settling = view.value?.settling ?? view.state === 'loading';
   /** Why start-up failed — a failed boot must not render as an endless spinner. */
   const bootError = view.value?.bootError ?? null;
+  // Story 44 Alt I: back after a long absence to unread messages, with a machine of the person's
+  // up that could have told them — offer notices, once on this device.
+  const unread = strands.some(s => s.unreadCount > 0);
+  useEffect(() => {
+    if (!loaded || !unread || !cameBackAfterWaiting()) return;
+    void (async () => {
+      if (!(await model.notifier.shouldOffer('messages-waited'))) return;
+      const st = await model.notifier.status();
+      if (!st.ok || st.value.machineAwake !== true) return;
+      await model.notifier.offered('messages-waited');
+      Alert.alert(t('strands.noticesOfferTitle'), t('strands.noticesOfferBody'), [
+        { text: t('strands.noticesNotNow'), style: 'cancel' },
+        { text: t('strands.noticesSetUp'), onPress: () => navigation.navigate('CadreManager', { notices: true }) },
+      ]);
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, unread]);
   const [actionError, setActionError] = useState<string | null>(null);
   const error = actionError ?? view.error?.message ?? null;
   const [refreshing, setRefreshing] = useState(false);

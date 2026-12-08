@@ -9,7 +9,7 @@
  */
 import { FormationRejectedError, StrandSeatUnobtainableError, type StrandInstance, type StrandSeatUnobtainableReason } from '@serfab/cadre-core';
 import { createCadreClient } from '@serfab/cadre-client/sereus';
-import { buildInviteUrl, CHAT_SAPP_ID } from '../protocol/index.js';
+import { buildInviteUrl, CHAT_NOTICE, CHAT_SAPP_ID } from '../protocol/index.js';
 import type {
   Attachment, ChatModel, Delivery, DriveFile, DriveFolder, DriveListing, Invitation, InvitationPreview, Member, Message, Prefs, Reaction,
   SearchBatch, StorageUsage, StrandState, StrandSummary, StrandWork, Visibility,
@@ -1031,8 +1031,9 @@ export function createSereusModel(host: ChatHost): SereusModel {
    * `@serfab/cadre-client` (the UI-agnostic package other Sereus apps can use too).
    */
   const cadreClient = createCadreClient(
-    { node: host.node, ownerKeyStore: host.ownerKeyStore, preferences: host.slot('cadronPreferences') },
-    { controlOpMs: CONTROL_OP_TIMEOUT_MS },
+    { node: host.node, ownerKeyStore: host.ownerKeyStore, preferences: host.slot('cadronPreferences'),
+      notifierState: host.slot('notifierState') },
+    { controlOpMs: CONTROL_OP_TIMEOUT_MS, notice: CHAT_NOTICE },
   );
 
   const model: ChatModel = {
@@ -1331,7 +1332,10 @@ export function createSereusModel(host: ChatHost): SereusModel {
 
     cadrons: cadreClient.invitations,
 
+    notifier: cadreClient.notifier,
+
     changes: {
+      notifier: cadreClient.changes.notifier,
       cadre: cadreClient.changes.cadre,
       cadrons: cadreClient.changes.invitations,
       reachability: cadreClient.changes.reachability,

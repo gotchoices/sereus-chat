@@ -25,7 +25,12 @@ export type SlotName =
   | 'draft'
   | 'readCursor'
   /** How invitations name this person's cadrons (`@serfab/cadre-client`'s `CadronPreferences`). */
-  | 'cadronPreferences';
+  | 'cadronPreferences'
+  /**
+   * This device's notifier value (`@serfab/cadre-client`'s notifier): its registration until
+   * cadre-core holds it, presence marks, offers made. Holds the notification service's secret.
+   */
+  | 'notifierState';
 
 /**
  * The node, as the chat model needs it: everything the cadre client needs

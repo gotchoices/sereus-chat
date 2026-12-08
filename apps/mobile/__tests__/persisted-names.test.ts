@@ -26,6 +26,8 @@ describe('persisted names', () => {
       outgoingInvitations: '@sereus.chat/outgoingInvitations',
       preparedStrands: '@sereus.chat/preparedStrands',
       outbox: '@sereus.chat/outbox',
+      cadronPreferences: '@sereus.chat/cadronPreferences',
+      notifierState: '@sereus.chat/notifierState',
       sendMode: '@sereus.chat/sendMode',
       dataFormat: '@sereus.chat/dataFormat',
       themeMode: '@sereus.chat/themeMode',

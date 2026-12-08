@@ -139,16 +139,16 @@
         "design/stories/mobile/editing-messages.md"
       ],
       "depHashes": {
-        "design/specs/project.md": "7ae47075b1e7c142175a2fe26b034b8b0c258175260884d71c597db431c832b5",
+        "design/specs/project.md": "995f36dcbd5ad98de2d7acaddc315589f290bbdb4b1bab5ed3b22eff5fd5033d",
         "design/specs/domain/overview.md": "cce09659fcb204286cdfcfc857b6451a4b8d3de472c3811713462a33655afa1e",
-        "design/specs/domain/ops.md": "f3266b960e8657bb137a870b94d80a1326b3df35309d92f1beb8c88ba98a6914",
+        "design/specs/domain/ops.md": "b2555728717fd829aab7be444a193aa770855aa319144651a1bc7e202b4708fa",
         "design/specs/domain/schema.md": "0f725a5c2ea56e0f3d6f042115af0fc734ad1399f87ca09ca351f4ef0e8e0444",
         "design/specs/domain/interfaces.md": "963f724a3eda7f4437953c421ef5827835d1b05c56487887e2a1d19b3ade09e2",
-        "design/specs/domain/sereus.md": "e38c3a65de30ee7efabdcfd2482181b95e4db2a5ae1871a710ec43157ff9c1a0",
-        "design/specs/mobile/navigation.md": "16d7c6124a52ccf2fc492317d51b38682ba8ce15fc3cae7e605c7b87d8b9702a",
-        "design/specs/mobile/screens/index.md": "beb79978f3ae6f988222c441b970d37bba0c01939098fd7642023a86b108ac89",
-        "design/stories/mobile/STATUS.md": "b456e99699f5eae9691b54418364b16e864160a560c0e508e29c494c4dbaad23",
-        "design/stories/mobile/index.md": "7dece81a052fe17849f48f88b660a6aca16a1d7e9c841431174bd5a1396f7440"
+        "design/specs/domain/sereus.md": "7cdb6a08b9baed9ae356895f7031addd95df60dda7b7c6902aec72877d79c9e0",
+        "design/specs/mobile/navigation.md": "1f8541d108dbfbead70ea449bae35b981c9e31a42b883471fc53ec393d73e2ef",
+        "design/specs/mobile/screens/index.md": "5de99655af155437c7c2a1f7c9fe51ebf8686c587308d4c07cb8765a5bb4bed9",
+        "design/stories/mobile/STATUS.md": "998060cf7ab39296aed3f000878ba2ad0629a696e28be6063bbf169d94a1e4af",
+        "design/stories/mobile/index.md": "6a95223b94cc88848c87c0960d50601e221d147977be7adbed68d9170fc1b25b"
       }
     },
     {
@@ -418,21 +418,21 @@
       ],
       "depHashes": {
         "design/specs/mobile/screens/strand-list.md": "57071cd1ac2f7d75000640334dec68e071810d5c42c8678d9b3481be2da07cd7",
-        "design/specs/mobile/navigation.md": "16d7c6124a52ccf2fc492317d51b38682ba8ce15fc3cae7e605c7b87d8b9702a",
+        "design/specs/mobile/navigation.md": "1f8541d108dbfbead70ea449bae35b981c9e31a42b883471fc53ec393d73e2ef",
         "design/specs/mobile/global/ui.md": "a82cd96a209876379ff302a0fc1731f2fadb000dbd2999f8da436049e8c45c1e",
         "design/specs/mobile/components/index.md": "34c54b2feec681f0ed672df16eed9259298db869ab037529baff70d07d7e8535",
         "design/specs/domain/overview.md": "cce09659fcb204286cdfcfc857b6451a4b8d3de472c3811713462a33655afa1e",
-        "design/specs/domain/ops.md": "f3266b960e8657bb137a870b94d80a1326b3df35309d92f1beb8c88ba98a6914",
+        "design/specs/domain/ops.md": "b2555728717fd829aab7be444a193aa770855aa319144651a1bc7e202b4708fa",
         "design/specs/domain/schema.md": "0f725a5c2ea56e0f3d6f042115af0fc734ad1399f87ca09ca351f4ef0e8e0444",
         "design/stories/mobile/01-first-run.md": "a3d32975b83d83957ace28ccb24aff1e7579c127149086e92cd45ebc93dfed49",
-        "design/stories/mobile/02-start-a-strand.md": "908319726089850bbe2514c1696c2b9718bfbca779fa9dfeb6ba426c61a2220e",
+        "design/stories/mobile/02-start-a-strand.md": "0ab02b1e9907615cdc6e21ebaee0db8ff202d76bcce111906481b247120bbbcf",
         "design/stories/mobile/05-add-someone-to-a-strand.md": "ad8eca36804f4ffea693d4f974cbec68dcdffba93151ad9c7b3051991680ab50",
-        "design/stories/mobile/10-catching-up.md": "575c91293ab570fd7e03cb3606100c89811970fd3e7c8127b31fbd94e8b0ded8",
-        "design/stories/mobile/11-writing-a-message.md": "715c75d0d1a2bb7c61ec815bdeb4501b50545e59c5dccb34ab0c8472c0de09ae",
-        "design/stories/mobile/30-my-strands.md": "49dfb77305c1e4600c8fe1d280a88145621146fe03a9247aae294e1af1aa5450",
+        "design/stories/mobile/10-catching-up.md": "5a249bdf7ff419840afc33d93d73c2fa61dffcff24a893e74263c06d7a793c1d",
+        "design/stories/mobile/11-writing-a-message.md": "e14d350cbbce120f998e7c56f322c717bbf860080090d05ebac537514f68677e",
+        "design/stories/mobile/30-my-strands.md": "25ea8df90a3b5fd90e440adb66d9112f2d6e21243025c005418e7f59588d27fd",
         "design/stories/mobile/33-managing-a-strand.md": "836215252fd95e66f649516df7f6589f1128971a8df9de29ffe7f998890a9210",
-        "design/specs/project.md": "7ae47075b1e7c142175a2fe26b034b8b0c258175260884d71c597db431c832b5",
-        "design/specs/domain/sereus.md": "002d191f2002f807c4ff015640ba2c348f4787df7912682ceaf584dec21aa202"
+        "design/specs/project.md": "995f36dcbd5ad98de2d7acaddc315589f290bbdb4b1bab5ed3b22eff5fd5033d",
+        "design/specs/domain/sereus.md": "7cdb6a08b9baed9ae356895f7031addd95df60dda7b7c6902aec72877d79c9e0"
       }
     },
     {

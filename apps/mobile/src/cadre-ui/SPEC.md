@@ -24,6 +24,8 @@ What the component owns:
 - **Owner key** — its fingerprint, and a guarded backup
 - **My machines** — this device first, then the machines it has claimed;
   add (claim) and remove
+- **Notifications** — notices for this device through a notification service of
+  the person's own (story 44), when the host passes a `notifier` view
 
 What the component does **not** own:
 
@@ -58,6 +60,23 @@ The code carries a one-time claim secret: it is never logged or displayed back.
 
 Status is best-effort and never blocks: the list comes from a bounded read of
 the control network and fills in when it answers.
+
+## Notifications
+
+Given `notifier` (`@serfab/cadre-client`'s `NotifierView`), a section after the machines:
+
+- **Off:** what it is (told when something arrives, through a notification app of yours, only on
+  this device) and *Set up*.
+- **On:** the service described without its secret, when the last notice went, *Change* and
+  *Turn off* (confirmed: other devices are unaffected).
+- Either way, a warning when no machine that stays on is up (or none exists): nothing can be sent.
+- **Set up** (`NotifierSetupModal`), driven by the service descriptors, so a new service needs no new
+  screen: choose a service; for one whose address the app makes, the address with *Open in …*
+  (its subscribe link, Android) and *Copy*, and *Use my own server*; for one that gives the person
+  an address, a field to paste it. What a notice carries is said before saving. *Send a test*
+  (from this device), *Save* (asks to confirm when untested).
+- **Offered once**, after a machine is added (`shouldOffer('machine-added')`). The host may open the
+  setup itself (`openNotifierSetup`), for its own offer.
 
 ## Reusability requirements
 

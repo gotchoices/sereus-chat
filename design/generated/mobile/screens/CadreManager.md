@@ -5,6 +5,7 @@ dependsOn:
   - design/specs/mobile/screens/cadre-manager.md
   - design/specs/mobile/navigation.md
   - design/stories/mobile/42-staying-connected.md
+  - design/stories/mobile/44-told-when-something-arrives.md
 ---
 
 # Consolidation: CadreManager
@@ -48,6 +49,14 @@ Health uses it for guests; chat uses it for **relays**.
 - Add another → the same offer screen the link uses, so the cost is stated on both paths
 - Empty and no cadre node: this is the state a new user is in, and it is why they cannot invite
   anybody ([02](../../../stories/mobile/02-start-a-strand.md)). Say so here, once, without nagging
+
+## Notices (story 44)
+
+- Pass `notifier={{ notifier: model.notifier, changes: { notifier: model.changes.notifier } }}`.
+- Route param `notices: true` (set by the strand list's offer) → `openNotifierSetup`; cleared through
+  `onNotifierSetupHandled`.
+- The component offers once after a successful claim; chat does nothing for that moment.
+- Presence (`model.notifier.present`) is the app's, on foreground and background (`data/model.ts`).
 
 ## Constraints
 

@@ -61,6 +61,10 @@ export type ChatErrorKind =
   | 'not-supported'
   /** A newer version of the app has changed this strand's schema: update the app to open it. Final. */
   | 'app-outdated'
+  /** Notifier settings that cannot be used. `reason`: `unknown-provider`, `not-https`, `missing-field`, `unreadable`. */
+  | 'invalid-notifier'
+  /** A notice could not be delivered to the notification service. `reason`: its HTTP status, or `network`. */
+  | 'notifier-unreachable'
   /** Anything else. */
   | 'unexpected';
 
@@ -71,7 +75,7 @@ const KINDS: Record<ChatErrorKind, true> = {
   'join-refused': true, 'join-host-busy': true, 'join-host-outdated': true, 'join-incomplete': true,
   'invitation-unusable': true, 'not-allowed': true, 'not-found': true, 'invalid-input': true, 'invalid-node-code': true, 'node-unreachable': true,
   'claim-refused': true, 'claim-failed': true, 'removal-refused': true, 'invalid-address': true, 'unsent-messages': true, 'rejected': true, 'not-supported': true,
-  'app-outdated': true, 'unexpected': true,
+  'app-outdated': true, 'invalid-notifier': true, 'notifier-unreachable': true, 'unexpected': true,
 };
 export const CHAT_ERROR_KINDS = Object.keys(KINDS) as readonly ChatErrorKind[];
 
@@ -99,7 +103,7 @@ export function fail<T = never>(kind: ChatErrorKind, message: string, opts: { re
 
 const RETRYABLE: ReadonlySet<ChatErrorKind> = new Set<ChatErrorKind>([
   'unreachable', 'unavailable', 'not-a-member', 'join-inviter-unreachable', 'invitation-not-ready', 'join-host-busy',
-  'node-unreachable', 'claim-failed',
+  'node-unreachable', 'claim-failed', 'notifier-unreachable',
 ]);
 
 export function defaultRetryable(kind: ChatErrorKind): boolean {

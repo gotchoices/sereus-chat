@@ -18,6 +18,7 @@ import type { ProfileModel } from './profile.js';
 import type { ReachabilityModel } from './reachability.js';
 import type { SearchModel } from './search.js';
 import type { StrandsModel } from './strands.js';
+import type { NotifierModel } from '@serfab/cadre-client';
 
 export interface ChatModel {
   strands: StrandsModel;
@@ -38,5 +39,10 @@ export interface ChatModel {
    * an invitation in words (`@serfab/cadre-client`'s invitations model).
    */
   cadrons: CadronsModel;
+  /**
+   * Being told when something arrives, through a notification service of the person's own, per
+   * device (story 44; `@serfab/cadre-client`'s notifier model).
+   */
+  notifier: NotifierModel;
   changes: ChangesModel;
 }

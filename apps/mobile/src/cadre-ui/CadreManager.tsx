@@ -38,10 +38,13 @@ import {
   type CadronPreferences,
   type InvitationsView,
   type NodeCodePreview,
+  type NotifierStatus,
+  type NotifierView,
 } from '@serfab/cadre-client';
 import SecretDisplayModal from './SecretDisplayModal';
 import CadronNameModal from './CadronNameModal';
 import NodeCodeModal from './NodeCodeModal';
+import NotifierSetupModal, { NOTIFIER_STRINGS } from './NotifierSetupModal';
 import {
   CadreThemeContext,
   resolveTheme,
@@ -128,6 +131,21 @@ const STRINGS = {
   invitations: 'INVITATIONS',
   preferred: 'Preferred for invitations',
   addrsPerInvitation: 'Addresses per invitation',
+  notifications: 'NOTIFICATIONS',
+  notifyOffHint: 'Be told when something arrives, through a notification app of yours, while this device sleeps. Only on this device.',
+  notifyOn: 'Notices on for this device',
+  notifySetUp: 'Set up',
+  notifyChange: 'Change',
+  notifyOff: 'Turn off',
+  notifyOffTitle: 'Turn off notices for this device?',
+  notifyOffBody: 'Nothing more will be sent to it. Your other devices are not affected.',
+  notifyLast: (ago: string | null) => (ago ? `Last notice ${ago}` : 'No notice sent yet'),
+  notifyNoMachine: 'No machine of yours that stays awake is up, so no notice can be sent now.',
+  notifyNeedsMachine: 'Notices need a machine of yours that stays on. Add one above.',
+  notifyFailed: (message: string) => `The last notice could not be sent: ${message}`,
+  notifyOfferTitle: 'You can now be told when something arrives',
+  notifyOfferBody: 'This machine stays on, so it can let you know through a notification app of yours while this device sleeps.',
+  notNow: 'Not now',
   addrsHint: (n: number) => `An invitation names ${n === 1 ? 'one address' : `${n} addresses`} of your machines: `
     + 'preferred ones first (the star), then others that stay on. Fewer make a shorter link and a simpler QR code.',
 };
@@ -162,6 +180,14 @@ export interface CadreManagerProps {
    * names can be set.
    */
   invitations?: InvitationsView;
+  /**
+   * Notices for this device (`@serfab/cadre-client`'s notifier view, story 44). Given, the screen
+   * has a Notifications section, and offers to set notices up once, after a machine is added.
+   */
+  notifier?: NotifierView;
+  /** Open the notices setup now (the host's own offer, accepted elsewhere); cleared by `onNotifierSetupHandled`. */
+  openNotifierSetup?: boolean;
+  onNotifierSetupHandled?: () => void;
 }
 
 export default function CadreManager({ theme: themeOverrides, ...props }: CadreManagerProps) {
@@ -173,7 +199,7 @@ export default function CadreManager({ theme: themeOverrides, ...props }: CadreM
   );
 }
 
-function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitations }: Omit<CadreManagerProps, 'theme'>) {
+function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitations, notifier, openNotifierSetup, onNotifierSetupHandled }: Omit<CadreManagerProps, 'theme'>) {
   const theme = useCadreTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const store = useMemo(() => cadreStore(model), [model]);
@@ -222,6 +248,38 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
     });
   }, [changePrefs]);
 
+  const [notify, setNotify] = useState<NotifierStatus | null>(null);
+  const [notifySetup, setNotifySetup] = useState(false);
+  useEffect(() => {
+    if (!notifier) return;
+    const read = () => { void notifier.notifier.status().then(r => { if (r.ok) setNotify(r.value); }); };
+    read();
+    const offNotifier = notifier.changes.notifier(read);
+    const offCadre = model.changes.cadre(read); // whether a machine that stays on is up
+    return () => { offNotifier(); offCadre(); };
+  }, [notifier, model]);
+  useEffect(() => {
+    if (!openNotifierSetup || !notifier) return;
+    setNotifySetup(true);
+    onNotifierSetupHandled?.();
+  }, [openNotifierSetup, notifier, onNotifierSetupHandled]);
+  /** Once, after the first machine that can send notices is added (story 44). */
+  const offerNotices = useCallback(async () => {
+    if (!notifier || !(await notifier.notifier.shouldOffer('machine-added'))) return;
+    await notifier.notifier.offered('machine-added');
+    Alert.alert(STRINGS.notifyOfferTitle, STRINGS.notifyOfferBody, [
+      { text: STRINGS.notNow, style: 'cancel' },
+      { text: STRINGS.notifySetUp, onPress: () => setNotifySetup(true) },
+    ]);
+  }, [notifier]);
+  const turnOff = useCallback(() => {
+    if (!notifier) return;
+    Alert.alert(STRINGS.notifyOffTitle, STRINGS.notifyOffBody, [
+      { text: STRINGS.cancel, style: 'cancel' },
+      { text: STRINGS.notifyOff, style: 'destructive', onPress: () => { void notifier.notifier.clear(); } },
+    ]);
+  }, [notifier]);
+
   const copy = useCallback((text: string) => {
     Clipboard.setString(text);
     Alert.alert(STRINGS.copied);
@@ -238,12 +296,12 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
       const host = suggestedName(preview);
       if (host) rename(preview.peerId, host);
       Alert.alert(STRINGS.added, STRINGS.addedBody(label), [
-        { text: 'OK' },
+        { text: 'OK', onPress: () => { void offerNotices(); } },
         ...(invitations ? [{
           text: STRINGS.addedRename,
           onPress: () => setNaming({ peerId: preview.peerId, thisDevice: false, addresses: preview.addresses, alwaysOn: null, lastSeenAt: null, connected: false, name: host }),
         }] : []),
-      ]);
+      ], { onDismiss: () => { void offerNotices(); } });
       return;
     }
     const { message, retryable } = result.error;
@@ -461,6 +519,45 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
             </TouchableOpacity>
           </View>
         </>
+      )}
+
+      {/* Notices for this device (story 44) */}
+      {notifier && notify && (
+        <>
+          <SectionHeader label={STRINGS.notifications} />
+          <View style={styles.card} testID="cadre-notifier">
+            <Ionicons name={notify.enabled ? 'notifications-outline' : 'notifications-off-outline'} size={20} color={theme.textPrimary} />
+            <View style={styles.grow}>
+              <Text style={styles.cardTitle}>{notify.enabled ? STRINGS.notifyOn : NOTIFIER_STRINGS.title}</Text>
+              <Text style={styles.cardSubtitle}>
+                {notify.enabled
+                  ? `${notify.description ?? ''}\n${STRINGS.notifyLast(notify.lastSentAt ? ago(notify.lastSentAt) : null)}`
+                  : STRINGS.notifyOffHint}
+              </Text>
+              {notify.machineAwake === false && (
+                <Text style={[styles.cardSubtitle, { color: theme.danger }]} testID="cadre-notifier-no-machine">
+                  {(status?.machines.length ?? 0) > 1 ? STRINGS.notifyNoMachine : STRINGS.notifyNeedsMachine}
+                </Text>
+              )}
+              {notify.enabled && notify.lastFailure && (
+                <Text style={[styles.cardSubtitle, { color: theme.danger }]}>{STRINGS.notifyFailed(notify.lastFailure.message)}</Text>
+              )}
+              <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
+                <TouchableOpacity onPress={() => setNotifySetup(true)} hitSlop={HIT_SLOP} testID="cadre-notifier-setup">
+                  <Text style={{ color: theme.accent, fontWeight: '600' }}>{notify.enabled ? STRINGS.notifyChange : STRINGS.notifySetUp}</Text>
+                </TouchableOpacity>
+                {notify.enabled && (
+                  <TouchableOpacity onPress={turnOff} hitSlop={HIT_SLOP} testID="cadre-notifier-off">
+                    <Text style={{ color: theme.danger, fontWeight: '600' }}>{STRINGS.notifyOff}</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          </View>
+        </>
+      )}
+      {notifier && (
+        <NotifierSetupModal visible={notifySetup} notifier={notifier.notifier} onClose={() => setNotifySetup(false)} />
       )}
 
       <CadronNameModal

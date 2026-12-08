@@ -86,7 +86,8 @@ export default function AppNavigator() {
     prefixes: ['https://sereus.org/chat', 'sereus://', 'chat://'],
     config: {
       screens: {
-        StrandList: 'strands',
+        // `open`: the link in a notice (story 44), https://sereus.org/chat/open — the inbox.
+        StrandList: { path: 'strands', alias: ['open'] },
         ChatInterface: 'strand/:strandId',
         StrandDetail: 'strand/:strandId/about',
         StrandMedia: 'strand/:strandId/shared',
@@ -362,6 +363,10 @@ function ThemedCadreManager({ route, navigation }: any) {
   const onScan = React.useCallback(() => navigation.navigate('QrScanner', { mode: 'node' }), [navigation]);
   // The model's `cadrons` in the shape cadre-client's screen takes (its `invitations` view).
   const invitations = React.useMemo(() => ({ invitations: model.cadrons, changes: { invitations: model.changes.cadrons } }), [model]);
+  // Notices for this device (story 44); `notices` opens their setup (the strand list's offer).
+  const notifier = React.useMemo(() => ({ notifier: model.notifier, changes: { notifier: model.changes.notifier } }), [model]);
+  const openNotifierSetup: boolean = !!route?.params?.notices;
+  const onNotifierSetupHandled = React.useCallback(() => navigation.setParams({ notices: undefined }), [navigation]);
   const cadreTheme = React.useMemo(() => ({
     background: theme.background,
     surface: theme.surfaceAlt,
@@ -387,6 +392,9 @@ function ThemedCadreManager({ route, navigation }: any) {
       onNodeCodeHandled={onNodeCodeHandled}
       onScan={onScan}
       invitations={invitations}
+      notifier={notifier}
+      openNotifierSetup={openNotifierSetup}
+      onNotifierSetupHandled={onNotifierSetupHandled}
     />
     <RelaySection />
     </ScrollView>

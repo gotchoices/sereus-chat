@@ -111,6 +111,27 @@ the platform can actually establish; it never guesses.
 | `Storage.usage()` → `{ totalBytes, byStrand[] }` | This device |
 | `Storage.trim(strandId, criteria)` | Local copies only; other members are unaffected |
 
+## Notices (story 44)
+
+Per device, at the person's option: `@serfab/cadre-client`'s notifier model, as `model.notifier`.
+
+- `providers()` — the notification services the app knows (ntfy; any service that gives a web address)
+- `prepare(provider, input)` → settings: for ntfy a fresh address the app makes (a secret); for a web
+  address, the one pasted
+- `handover(settings)` → how to give a made address to the service's app: a link that subscribes it
+  (Android), and the text to copy
+- `test(settings)` — a test notice, sent straight from this device
+- `save(settings)` / `clear()` — register this device, or stop
+- `status()` → on or off, described without its secret, last notice sent, last failure, and whether a
+  machine of the person's that stays on is up to send
+- `present(bool)` — the app came to the front or left it; nothing is sent while the person is here,
+  and one notice waits for the next visit
+- `shouldOffer(moment)` / `offered(moment)` — each offer (`machine-added`, `messages-waited`) once per device
+
+A notice is content-free: "New messages in Sereus Chat" and the link `https://sereus.org/chat/open`.
+Sending is the cadre's (the person's machines that stay on). Until cadre-core holds registrations,
+they stay on the device and only the test is sent.
+
 ## Errors
 
 Every operation may surface the classes in `interfaces.md`. Two matter to nearly every screen:
