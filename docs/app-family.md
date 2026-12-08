@@ -443,9 +443,12 @@ invitation names, with stores any UI binds to. It lives in sereus, `packages/cad
 `ChatModel.cadre`, `ChatModel.reachability` and `ChatModel.cadrons` from it.
 
 It is on npm since sereus 2.0.0 and pinned with the rest of the stack in `scripts/use-stack.sh`.
-For a change not yet released (none today), `use-stack.sh`'s `LOCAL_ONLY` and
-`scripts/pack-local.sh` install a tarball packed from the sereus clone instead (a tarball, not a portal: its peer, cadre-core,
-resolves from each consumer's own `node_modules`, so there is one copy).
+To work on sereus before a release, put the change on a branch in `ser/sereus` and run
+`bash scripts/use-stack.sh overlay cadre-core cadre-client --install` (any stack packages, by
+name): `scripts/pack-local.sh` builds the clone and packs those packages, and every consumer
+installs the tarballs instead (`use-stack.sh status` names the branch and commit;
+`use-stack.sh npm --install` goes back once the release is out). A tarball, not a link: a
+package's peers (cadre-core) resolve from each consumer's own `node_modules`, so there is one copy.
 
 Two layers, decided separately:
 
