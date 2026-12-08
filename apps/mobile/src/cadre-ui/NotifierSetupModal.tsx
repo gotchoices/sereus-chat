@@ -44,7 +44,9 @@ export const NOTIFIER_STRINGS = {
   notInstalled: (name: string) => `${name} did not open. If it is not installed, get it first, then try again — or copy the address into it.`,
   test: 'Send a test',
   testing: 'Sending…',
-  testSent: 'Test sent. Did it appear in your notification app?',
+  testSent: 'Test sent. Did it appear?',
+  testSentBody: (name: string) => `If not, open ${name} and make sure it is allowed to show notifications, then send another.`,
+  allowHint: (name: string) => `Open ${name} once and allow it to show notifications, or nothing it receives will appear.`,
   testFailed: 'The test did not go through',
   save: 'Save',
   saveUntested: 'Save without a test?',
@@ -108,7 +110,7 @@ export default function NotifierSetupModal({ visible, notifier, onClose }: Props
     if (!settings) return;
     setTested('busy');
     const r = await notifier.test(settings);
-    if (r.ok) { setTested('ok'); Alert.alert(NOTIFIER_STRINGS.testSent); } else { setTested('no'); Alert.alert(NOTIFIER_STRINGS.testFailed, r.error.message); }
+    if (r.ok) { setTested('ok'); Alert.alert(NOTIFIER_STRINGS.testSent, provider ? NOTIFIER_STRINGS.testSentBody(provider.name) : undefined); } else { setTested('no'); Alert.alert(NOTIFIER_STRINGS.testFailed, r.error.message); }
   };
 
   const save = async (confirmed = false) => {
@@ -176,6 +178,7 @@ export default function NotifierSetupModal({ visible, notifier, onClose }: Props
                   <View style={styles.address}>
                     <Text style={styles.label}>{NOTIFIER_STRINGS.yourAddress}</Text>
                     <Text style={styles.addressText} selectable testID="notifier-address">{handover.copyText}</Text>
+                    <Text style={styles.allow}>{NOTIFIER_STRINGS.allowHint(provider.name)}</Text>
                     <View style={styles.row}>
                       {handover.subscribeLink && Platform.OS === 'android' && (
                         <TouchableOpacity style={styles.btnPrimary} onPress={openIn} testID="notifier-open-in">
@@ -247,6 +250,7 @@ function makeStyles(theme: CadreManagerTheme) {
     label: { fontSize: 11, fontWeight: '700', color: theme.sectionLabel, marginBottom: 4 },
     addressText: { fontFamily: 'monospace', fontSize: 13, color: theme.textPrimary, marginBottom: 8 },
     row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+    allow: { fontSize: 12, color: theme.textSecondary, marginBottom: 8 },
     input: {
       borderWidth: 1, borderColor: theme.border, borderRadius: 8, padding: 10, fontSize: 13,
       color: theme.textPrimary, backgroundColor: theme.background, marginBottom: 8,

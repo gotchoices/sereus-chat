@@ -72,9 +72,10 @@ Given `notifier` (`@serfab/cadre-client`'s `NotifierView`), a section after the 
 - Either way, a warning when no machine that stays on is up (or none exists): nothing can be sent.
 - **Set up** (`NotifierSetupModal`), driven by the service descriptors, so a new service needs no new
   screen: choose a service; for one whose address the app makes, the address with *Open in …*
-  (its subscribe link, Android) and *Copy*, and *Use my own server*; for one that gives the person
+  (its subscribe link, Android) and *Copy*, a reminder to open that app once and allow it to show
+  notifications (a subscription alone does not), and *Use my own server*; for one that gives the person
   an address, a field to paste it. What a notice carries is said before saving. *Send a test*
-  (from this device), *Save* (asks to confirm when untested).
+  (from this device; its result says to check that permission if nothing appeared), *Save* (asks to confirm when untested).
 - **Offered once**, after a machine is added (`shouldOffer('machine-added')`). The host may open the
   setup itself (`openNotifierSetup`), for its own offer.
 
