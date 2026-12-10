@@ -308,7 +308,8 @@
     "detailsSize": "Link {{chars}} characters · QR code size {{version}}",
     "detailsSizeTooBig": "Link {{chars}} characters · too long for one QR code",
     "qrTapToEnlarge": "Tap the code to enlarge it",
-    "qrClose": "Close"
+    "qrClose": "Close",
+    "readyGap_approval-key": "the key that approves joins"
   },
   "media": {
     "empty": "Photos, files and voice messages will collect here.",

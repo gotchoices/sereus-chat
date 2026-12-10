@@ -1473,6 +1473,24 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
       - **Found there:** a relay reached over plain TCP had taken a slot; now dropped (cadre-core
         has the same blind spot).
 
+- [x] **Stack 2026-12-09: sereus 2.2.0** (optimystic 1.31.0, quereus 5.8.0 as before).
+      - **Upstream fixes for what we reported:** a restarted strand node comes back on the port it
+        used (#78; hosted nodes now serve every strand on one WebSocket port, 21000–21255 under
+        cadre-host); `claimNode` waits until the claimed node holds the control database and says
+        so (`holdsControlDatabase`, #79); cadre-host no longer trusts a saved pid after a reboot
+        (ours), nor counts reboots against a node's respawn budget.
+      - **Chat:** `control-data-unreachable` (the inviter's machine lacks part of its records until
+        the inviter is back) is worded as "their side is missing part of its records…";
+        `consent-already-recorded` is retried like the other retryable refusals; the new readiness
+        gap `approval-key` has its words (`invite.readyGap_approval-key`).
+      - **Checked:** core 101 passed; `join-from-another-network` failed once under the full
+        suite's load (the cadron did not start the strand within 60 s, as once on 2.1.0) and
+        passed 3 of 3 alone; `join-through-cadre-member`, which failed about half the time on
+        sereus master before the release, passed 4 of 4. serchat builds; both apps typecheck.
+      - **Not yet:** the remote test against sereus.net, whose cadre-host is still 2.1.0.
+      - **Notices (story 44)** wait for sereus's notifier release; the work so far is on the
+        `notifier` branches (chat and sereus).
+
 - [x] **Stack 2026-12-06: sereus 2.1.0** (optimystic 1.31.0, quereus 5.8.0 as before). Every
       stack package from npm: `LOCAL_ONLY` is empty and the cadre-client tarball is gone.
       - **#72 fixed upstream:** a joiner re-presents its admission proof on a 1 s ladder.

@@ -111,6 +111,10 @@ export function explainJoinFailure(err: unknown): Error {
       case 'host-strand-invite-refused':
       case 'approval-unavailable':
         return new ChatFailure('join-host-busy', 'Their side could not finish this join just now. Try again in a moment.', { cause: err, reason: err.code });
+      case 'control-data-unreachable':
+        // The inviter's machine lacks part of its own records, which only the inviter's other
+        // devices hold (sereus 2.2): nothing to do but wait until the inviter is back.
+        return new ChatFailure('join-inviter-unreachable', 'Their side is missing part of its records until the person who invited you is back online. Try again when they are.', { cause: err, reason: err.code });
       case 'host-strand-must-be-recreated':
         return as('join-host-outdated', 'This conversation was made with an older version and cannot take new members. Ask for a new invitation.');
       default:

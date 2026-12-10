@@ -1994,21 +1994,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@serfab/cadre-client@npm:2.1.0":
-  version: 2.1.0
-  resolution: "@serfab/cadre-client@npm:2.1.0"
+"@serfab/cadre-client@npm:2.2.0":
+  version: 2.2.0
+  resolution: "@serfab/cadre-client@npm:2.2.0"
   dependencies:
     "@multiformats/multiaddr": "npm:^13.0.3"
     uint8arrays: "npm:^6.1.1"
   peerDependencies:
-    "@serfab/cadre-core": ^2.1.0
-  checksum: 10c0/8761cff936c6d0be24dcece25d9c3eca26b932110b1777c8268bea255c2b38cc0c6ec750f03f07b0b4260626131f347196461e6ebc37315379b8e96772041bfe
+    "@serfab/cadre-core": ^2.2.0
+  checksum: 10c0/3250cc4c4d4b886704875dc02630ee9be4bfbd887e5be94cb24fefae55be5fd228f92bd9bb6746b5713885306131cf0e3569ac8cb2ce597a584f6ba94ed8fa24
   languageName: node
   linkType: hard
 
-"@serfab/cadre-core@npm:2.1.0":
-  version: 2.1.0
-  resolution: "@serfab/cadre-core@npm:2.1.0"
+"@serfab/cadre-core@npm:2.2.0":
+  version: 2.2.0
+  resolution: "@serfab/cadre-core@npm:2.2.0"
   dependencies:
     "@libp2p/circuit-relay-v2": "npm:^4.2.13"
     "@libp2p/crypto": "npm:^5.1.23"
@@ -2016,6 +2016,7 @@ __metadata:
     "@libp2p/peer-id": "npm:^6.0.15"
     "@libp2p/peer-record": "npm:^9.0.16"
     "@libp2p/tcp": "npm:^11.0.28"
+    "@libp2p/utils": "npm:^7.4.1"
     "@libp2p/webrtc": "npm:6.0.33"
     "@libp2p/websockets": "npm:^10.1.21"
     "@multiformats/multiaddr": "npm:^13.0.3"
@@ -2027,17 +2028,17 @@ __metadata:
     "@optimystic/quereus-plugin-crypto": "npm:^1.31.0"
     "@optimystic/quereus-plugin-optimystic": "npm:^1.31.0"
     "@quereus/quereus": "npm:^5.7.1"
-    "@serfab/quereus-plugin-sereus": "npm:^2.1.0"
+    "@serfab/quereus-plugin-sereus": "npm:^2.2.0"
     debug: "npm:^4.4.3"
     libp2p: "npm:^3.3.11"
     uint8arrays: "npm:^6.1.1"
-  checksum: 10c0/898c73de70b5b67de8c52f30c469e05a3d6ea45ae8f3b2045a613755d54e0909a8ac511d50c8b32645d667173e8f480dab4af4f09b69ab91d6c5ba3b85dd0a2c
+  checksum: 10c0/21637eb8c7a1f6b58778e010d523342ce4ecd62b54b08d0fde550816b65bc49f1c9866008591aa37e3e898539e7e1cb47bb6a4b8f67117e3246a3ae85d48c421
   languageName: node
   linkType: hard
 
-"@serfab/quereus-plugin-sereus@npm:2.1.0":
-  version: 2.1.0
-  resolution: "@serfab/quereus-plugin-sereus@npm:2.1.0"
+"@serfab/quereus-plugin-sereus@npm:2.2.0":
+  version: 2.2.0
+  resolution: "@serfab/quereus-plugin-sereus@npm:2.2.0"
   dependencies:
     "@libp2p/circuit-relay-v2": "npm:^4.2.13"
     "@libp2p/interface": "npm:^3.3.0"
@@ -2050,7 +2051,7 @@ __metadata:
     "@optimystic/quereus-plugin-optimystic": "npm:^1.31.0"
     "@quereus/quereus": "npm:^5.7.1"
     debug: "npm:^4.4.3"
-  checksum: 10c0/47b088f169456e6c597bc5d5d282473bf25f09e10144a51a1ba42e18ecea9c03fea700ac9618a0eaafaaa3b6fe59cf02e19f7a36bad7d5b6d69f5216c2e32ce2
+  checksum: 10c0/35442f3ea77f3ed8a00a619197ffddd3c3a1e1d423f2eb8ea7f8771c2db56b768dc5ceb3222e6b7cf98f6d4bd276ad3e8ef5a7ba85d2dd4d02596b13e3111387
   languageName: node
   linkType: hard
 
@@ -4600,8 +4601,8 @@ __metadata:
     "@optimystic/db-p2p": "npm:1.31.0"
     "@optimystic/db-p2p-storage-ns": "npm:1.31.0"
     "@quereus/quereus": "npm:5.8.0"
-    "@serfab/cadre-client": "npm:2.1.0"
-    "@serfab/cadre-core": "npm:2.1.0"
+    "@serfab/cadre-client": "npm:2.2.0"
+    "@serfab/cadre-core": "npm:2.2.0"
     "@types/readable-stream": "npm:^4"
     "@ungap/structured-clone": "npm:^1.3.0"
     "@valor/nativescript-websockets": "patch:@valor/nativescript-websockets@npm%3A2.0.3#~/.yarn/patches/@valor-nativescript-websockets-npm-2.0.3-1d4fb0b2f4.patch"
