@@ -4129,14 +4129,14 @@ __metadata:
 
 "@serfab/cadre-client@file:../../.local-packages/serfab-cadre-client.tgz::locator=mobile%40workspace%3A.":
   version: 2.3.0
-  resolution: "@serfab/cadre-client@file:../../.local-packages/serfab-cadre-client.tgz#../../.local-packages/serfab-cadre-client.tgz::hash=2f70ef&locator=mobile%40workspace%3A."
+  resolution: "@serfab/cadre-client@file:../../.local-packages/serfab-cadre-client.tgz#../../.local-packages/serfab-cadre-client.tgz::hash=69410e&locator=mobile%40workspace%3A."
   dependencies:
     "@multiformats/multiaddr": "npm:^13.0.3"
     "@serfab/cadre-notifier": "npm:^2.3.0"
     uint8arrays: "npm:^6.1.1"
   peerDependencies:
     "@serfab/cadre-core": ^2.3.0
-  checksum: 10c0/23f1229c6d62843858760d75b17cb579f85f0049d51cf4d367ddb419d07ae552197d9f0323757e03c2afe18595ad5817de3fe4d4b0a3839ab8ee2d14994cc832
+  checksum: 10c0/92f707bc2aff8e9baecf81f6a33bbb960c9e18e064be7616aca42f6e27469750f6ab911ca5217ede028449c85b2cd25395b0be65cc4433b69efb77bd5df9e7d0
   languageName: node
   linkType: hard
 
