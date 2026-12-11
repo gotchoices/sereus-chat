@@ -86,6 +86,8 @@ PACKAGES = collections.OrderedDict([
     ('@serfab/quereus-plugin-sereus',         ('sereus/packages/quereus-plugin-sereus',         '2.3.0', True)),
     ('p2p-fret',                              ('fret/packages/fret',                            '1.3.0',  True)),
     ('@serfab/cadre-client',                  ('sereus/packages/cadre-client',                  '2.3.0', True)),
+    # Not on npm until a sereus release includes it: until then, overlay it (with cadre-client).
+    ('@serfab/cadre-notifier',                ('sereus/packages/cadre-notifier',                '2.3.0', True)),
 ])
 
 # Not on npm yet: in either mode, a tarball packed from the local clone by scripts/pack-local.sh

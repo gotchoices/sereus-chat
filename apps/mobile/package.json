@@ -132,6 +132,7 @@
     "@serfab/quereus-plugin-sereus": "2.3.0",
     "p2p-fret": "1.3.0",
     "@serfab/cadre-client": "file:../../.local-packages/serfab-cadre-client.tgz",
+    "@serfab/cadre-notifier": "file:../../.local-packages/serfab-cadre-notifier.tgz",
     "@libp2p/interface": "npm:3.4.0",
     "@libp2p/peer-id": "npm:6.0.19",
     "@libp2p/peer-collections": "npm:7.0.35",

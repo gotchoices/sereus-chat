@@ -1578,13 +1578,14 @@ __metadata:
 
 "@serfab/cadre-client@file:.local-packages/serfab-cadre-client.tgz::locator=sereus-chat%40workspace%3A.":
   version: 2.3.0
-  resolution: "@serfab/cadre-client@file:.local-packages/serfab-cadre-client.tgz#.local-packages/serfab-cadre-client.tgz::hash=2478a0&locator=sereus-chat%40workspace%3A."
+  resolution: "@serfab/cadre-client@file:.local-packages/serfab-cadre-client.tgz#.local-packages/serfab-cadre-client.tgz::hash=2f70ef&locator=sereus-chat%40workspace%3A."
   dependencies:
     "@multiformats/multiaddr": "npm:^13.0.3"
+    "@serfab/cadre-notifier": "npm:^2.3.0"
     uint8arrays: "npm:^6.1.1"
   peerDependencies:
     "@serfab/cadre-core": ^2.3.0
-  checksum: 10c0/bef9d1772397b8e4812488b5274fbc4abc7a56feee9726508c061133e1dde02f5887489d5f2a54c480ef2fceb035fa88a17f344765a1103c4f84617383a9a7cd
+  checksum: 10c0/23f1229c6d62843858760d75b17cb579f85f0049d51cf4d367ddb419d07ae552197d9f0323757e03c2afe18595ad5817de3fe4d4b0a3839ab8ee2d14994cc832
   languageName: node
   linkType: hard
 
@@ -1616,6 +1617,18 @@ __metadata:
     libp2p: "npm:^3.5.4"
     uint8arrays: "npm:^6.1.1"
   checksum: 10c0/6a0afb442dec10f0eadb83fb89f92f0184ef4b9c9fcfe094a8f102781ac7b7529061117e4ffaef60b7c9d80d8335c60f1732275decd2adb0828fa3205cfd977d
+  languageName: node
+  linkType: hard
+
+"@serfab/cadre-notifier@file:.local-packages/serfab-cadre-notifier.tgz::locator=sereus-chat%40workspace%3A.":
+  version: 2.3.0
+  resolution: "@serfab/cadre-notifier@file:.local-packages/serfab-cadre-notifier.tgz#.local-packages/serfab-cadre-notifier.tgz::hash=9458a9&locator=sereus-chat%40workspace%3A."
+  peerDependencies:
+    "@serfab/cadre-core": ^2.3.0
+  peerDependenciesMeta:
+    "@serfab/cadre-core":
+      optional: true
+  checksum: 10c0/25f24210b609d16fd5192c1abd1fcd736482ac0524a80125fdb48177b68a0f670faf56946b6ae51900e5733456d7e9ddbd48f8ea02f0e4cb20820d3f09ab82db
   languageName: node
   linkType: hard
 
