@@ -1473,6 +1473,29 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
       - **Found there:** a relay reached over plain TCP had taken a slot; now dropped (cadre-core
         has the same blind spot).
 
+- [x] **Stack 2026-12-10: sereus 2.3.0, optimystic 1.32.0, quereus 6.1.1, libp2p 3.5.6.** The
+      whole stack moves together: sereus now requires Quereus 6 and Optimystic 1.32, which bring
+      libp2p 3.5. Fixes the two-Quereus install behind sereus#82.
+      - **Single-copy pins:** `@libp2p/interface` 3.4.0, `@libp2p/peer-id` 6.0.19, libp2p 3.5.6,
+        and a new one, `@libp2p/peer-collections` 7.0.35 (an older copy under circuit-relay-v2 does
+        not typecheck against libp2p 3.5's `PeerMap`). One copy each of Quereus, libp2p and the
+        interface types in the root, mobile and mobile-ns installs.
+      - **Checked:** stack suite all as expected; serchat builds; both apps typecheck; core 100
+        passed. `join-from-another-network` fails under the full suite's load and passes 4 of 4
+        alone. `join-through-cadre-member` failed 1 of 4 alone (the cadre member never started
+        the strand within the joiner's 60 s, `host-strand-not-running`), where 2.2.0 passed 4 of
+        4: watch it.
+      - **Against sereus.net's cadre-host 2.3.0** (one Quereus, 6.1.1): the cadron restarted
+        before Carol joins and again after her first message, then Alice reopens: 4 of 4 passed,
+        both of Carol's messages `delivered`, Alice had them about 1 s after reopening and her
+        reply reached Carol in about 1 s; the strand started after every restart. On 2.2.0
+        (two Quereus copies, sereus#82) the same runs failed 5 of 5. Plain closed joins with the
+        inviter leaving at "ready": 4 of 4.
+      - **New in sereus, not used yet:** extensions (a party's private tables, which could hold
+        chat's private names and notes now kept in its own schema in the control database); an
+        always-on machine noticing arrivals by itself (the signal the notifier will use);
+        extension packages on always-on machines.
+
 - [x] **Stack 2026-12-09: sereus 2.2.0** (optimystic 1.31.0, quereus 5.8.0 as before).
       - **Upstream fixes for what we reported:** a restarted strand node comes back on the port it
         used (#78; hosted nodes now serve every strand on one WebSocket port, 21000–21255 under

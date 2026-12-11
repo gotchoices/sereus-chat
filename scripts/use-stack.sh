@@ -73,19 +73,19 @@ SER = os.path.dirname(ROOT)  # the ser/ folder holding the clones
 
 # name : (clone path under ser/, exact version, pinned in resolutions)
 PACKAGES = collections.OrderedDict([
-    ('@optimystic/db-core',                   ('optimystic/packages/db-core',                   '1.31.0', True)),
-    ('@optimystic/db-p2p',                    ('optimystic/packages/db-p2p',                    '1.31.0', True)),
-    ('@optimystic/db-p2p-storage-rn',         ('optimystic/packages/db-p2p-storage-rn',         '1.31.0', True)),
-    ('@optimystic/db-p2p-storage-fs',         ('optimystic/packages/db-p2p-storage-fs',         '1.31.0', True)),
-    ('@optimystic/db-p2p-storage-ns',         ('optimystic/packages/db-p2p-storage-ns',         '1.31.0', True)),
-    ('@optimystic/quereus-plugin-crypto',     ('optimystic/packages/quereus-plugin-crypto',     '1.31.0', True)),
-    ('@optimystic/quereus-plugin-optimystic', ('optimystic/packages/quereus-plugin-optimystic', '1.31.0', True)),
-    ('@quereus/quereus',                      ('quereus/packages/quereus',                      '5.8.0' , True)),
-    ('@serfab/cadre-core',                    ('sereus/packages/cadre-core',                    '2.2.0', True)),
-    ('@serfab/cadre-rn',                      ('sereus/packages/cadre-rn',                      '2.2.0', False)),
-    ('@serfab/quereus-plugin-sereus',         ('sereus/packages/quereus-plugin-sereus',         '2.2.0', True)),
+    ('@optimystic/db-core',                   ('optimystic/packages/db-core',                   '1.32.0', True)),
+    ('@optimystic/db-p2p',                    ('optimystic/packages/db-p2p',                    '1.32.0', True)),
+    ('@optimystic/db-p2p-storage-rn',         ('optimystic/packages/db-p2p-storage-rn',         '1.32.0', True)),
+    ('@optimystic/db-p2p-storage-fs',         ('optimystic/packages/db-p2p-storage-fs',         '1.32.0', True)),
+    ('@optimystic/db-p2p-storage-ns',         ('optimystic/packages/db-p2p-storage-ns',         '1.32.0', True)),
+    ('@optimystic/quereus-plugin-crypto',     ('optimystic/packages/quereus-plugin-crypto',     '1.32.0', True)),
+    ('@optimystic/quereus-plugin-optimystic', ('optimystic/packages/quereus-plugin-optimystic', '1.32.0', True)),
+    ('@quereus/quereus',                      ('quereus/packages/quereus',                      '6.1.1', True)),
+    ('@serfab/cadre-core',                    ('sereus/packages/cadre-core',                    '2.3.0', True)),
+    ('@serfab/cadre-rn',                      ('sereus/packages/cadre-rn',                      '2.3.0', False)),
+    ('@serfab/quereus-plugin-sereus',         ('sereus/packages/quereus-plugin-sereus',         '2.3.0', True)),
     ('p2p-fret',                              ('fret/packages/fret',                            '1.3.0',  True)),
-    ('@serfab/cadre-client',                  ('sereus/packages/cadre-client',                  '2.2.0', True)),
+    ('@serfab/cadre-client',                  ('sereus/packages/cadre-client',                  '2.3.0', True)),
 ])
 
 # Not on npm yet: in either mode, a tarball packed from the local clone by scripts/pack-local.sh
@@ -135,10 +135,12 @@ else:
 # a bundle, for type identity (`instanceof`, transport registration).
 #   name : (local value, npm value)
 COMPAT_PINS = collections.OrderedDict([
-    ('@libp2p/interface',       ('npm:3.3.0',  'npm:3.3.0')),
-    ('@libp2p/peer-id',         ('npm:6.0.15', 'npm:6.0.15')),
+    ('@libp2p/interface',       ('npm:3.4.0',  'npm:3.4.0')),
+    ('@libp2p/peer-id',         ('npm:6.0.19', 'npm:6.0.19')),
+    # libp2p 3.5's: an older copy under circuit-relay-v2 does not typecheck against it (PeerMap).
+    ('@libp2p/peer-collections', ('npm:7.0.35', 'npm:7.0.35')),
     ('@multiformats/multiaddr', ('13.0.3',     '13.0.3')),
-    ('libp2p',                  ('npm:3.3.11', 'npm:3.3.11')),
+    ('libp2p',                  ('npm:3.5.6',  'npm:3.5.6')),
     ('@noble/hashes',           ('npm:2.0.1',  'npm:2.2.0')),
 ])
 
