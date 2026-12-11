@@ -1033,7 +1033,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
   const cadreClient = createCadreClient(
     { node: host.node, ownerKeyStore: host.ownerKeyStore, preferences: host.slot('cadronPreferences'),
       notifierState: host.slot('notifierState') },
-    { controlOpMs: CONTROL_OP_TIMEOUT_MS, notice: CHAT_NOTICE },
+    { controlOpMs: CONTROL_OP_TIMEOUT_MS, notice: CHAT_NOTICE, notifierSAppId: CHAT_SAPP_ID },
   );
 
   const model: ChatModel = {
