@@ -85,7 +85,7 @@ __metadata:
     "@optimystic/db-p2p": "npm:1.32.0"
     "@optimystic/db-p2p-storage-fs": "npm:1.32.0"
     "@quereus/quereus": "npm:6.1.1"
-    "@serfab/cadre-client": "npm:2.3.0"
+    "@serfab/cadre-client": "file:../../.local-packages/serfab-cadre-client.tgz"
     "@serfab/cadre-core": "npm:2.3.0"
     "@types/node": "npm:^24.0.0"
     libp2p: "npm:3.3.11"
@@ -1576,15 +1576,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@serfab/cadre-client@npm:2.3.0":
+"@serfab/cadre-client@file:.local-packages/serfab-cadre-client.tgz::locator=sereus-chat%40workspace%3A.":
   version: 2.3.0
-  resolution: "@serfab/cadre-client@npm:2.3.0"
+  resolution: "@serfab/cadre-client@file:.local-packages/serfab-cadre-client.tgz#.local-packages/serfab-cadre-client.tgz::hash=2478a0&locator=sereus-chat%40workspace%3A."
   dependencies:
     "@multiformats/multiaddr": "npm:^13.0.3"
     uint8arrays: "npm:^6.1.1"
   peerDependencies:
     "@serfab/cadre-core": ^2.3.0
-  checksum: 10c0/b101329349261513ef2bb5939e8b95301f4b51a9ddf27c7561afbdb65cd9c5dd48550892c3cf87aca5e2976f574a4ce3625556463358e51907929f63313e81b7
+  checksum: 10c0/bef9d1772397b8e4812488b5274fbc4abc7a56feee9726508c061133e1dde02f5887489d5f2a54c480ef2fceb035fa88a17f344765a1103c4f84617383a9a7cd
   languageName: node
   linkType: hard
 
@@ -3162,7 +3162,7 @@ __metadata:
     "@optimystic/db-p2p": "npm:1.32.0"
     "@optimystic/db-p2p-storage-fs": "npm:1.32.0"
     "@quereus/quereus": "npm:6.1.1"
-    "@serfab/cadre-client": "npm:2.3.0"
+    "@serfab/cadre-client": "file:../../.local-packages/serfab-cadre-client.tgz"
     "@serfab/cadre-core": "npm:2.3.0"
     "@types/node": "npm:^24.0.0"
     esbuild: "npm:^0.28.2"
