@@ -117,13 +117,15 @@ export function describeChatModelContract(name: string, setup: () => Promise<Con
       unsubscribe();
     });
 
-    it('keeps a draft and a read cursor per strand', async () => {
+    it('keeps a draft and a read position per strand; a read position only moves forward', async () => {
       value(await model.messages.saveDraft(strandId, 'half a thought'));
       expect(value(await model.messages.draft(strandId))).toBe('half a thought');
       value(await model.messages.saveDraft(strandId, ''));
       expect(value(await model.messages.draft(strandId))).toBe('');
-      value(await model.messages.saveReadCursor(strandId, 'm-1'));
-      expect(value(await model.messages.readCursor(strandId))).toBe('m-1');
+      value(await model.messages.markRead(strandId, '2026-01-02 03:04:05.006'));
+      expect(value(await model.messages.readPosition(strandId))).toBe('2026-01-02 03:04:05.006');
+      value(await model.messages.markRead(strandId, '2026-01-01 00:00:00.000'));
+      expect(value(await model.messages.readPosition(strandId)), 'not back').toBe('2026-01-02 03:04:05.006');
     });
 
     it('makes an invitation whose link carries its token', async () => {

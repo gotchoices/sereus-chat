@@ -120,7 +120,14 @@ export interface MessagesModel {
   /** The unsent text for a strand. Device-local: a draft never leaves the device. */
   draft(strandId: string): Promise<Result<string>>;
   saveDraft(strandId: string, text: string): Promise<Result<void>>;
-  /** The last message read in a strand (drives unread counts), or null. Device-local. */
-  readCursor(strandId: string): Promise<Result<string | null>>;
-  saveReadCursor(strandId: string, messageId: string): Promise<Result<void>>;
+  /**
+   * How far the user has read a strand: the Timestamp of the newest message read, or null when
+   * nothing is known. The user's own, the same on all their devices, and seen by nobody else
+   * (story 10). Drives the unread count and the line where the user left off.
+   */
+  readPosition(strandId: string): Promise<Result<string | null>>;
+  /** The user has read up to the message with this Timestamp. Only ever moves forward. */
+  markRead(strandId: string, timestamp: string): Promise<Result<void>>;
+  /** The strand asks for the user again: its newest message from someone else is unread. */
+  markUnread(strandId: string): Promise<Result<void>>;
 }

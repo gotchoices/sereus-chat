@@ -155,7 +155,9 @@ export default function ChatInterface() {
   }, [model, strandId, errorText]);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
-  const [readCursor, setReadCursor] = useState<string | null>(null);
+  // Where the user had read to when the strand opened (story 10): the line stays there while they
+  // read, even as reading moves the mark on.
+  const [readPosition, setReadPosition] = useState<string | null>(null);
   const [atEnd, setAtEnd] = useState(true);
 
   const me = members.find(m => m.isMe);
@@ -165,10 +167,11 @@ export default function ChatInterface() {
     [members],
   );
 
-  // Draft and read cursor are device-local.  Nothing unsent leaves the phone.
+  // The draft is device-local: nothing unsent leaves the phone. The read position is the user's
+  // own on all their devices.
   useEffect(() => {
     void model.messages.draft(strandId).then(r => { if (r.ok && r.value) setDraft(r.value); });
-    void model.messages.readCursor(strandId).then(r => { if (r.ok) setReadCursor(r.value); });
+    void model.messages.readPosition(strandId).then(r => { if (r.ok) setReadPosition(r.value); });
   }, [model, strandId]);
   useEffect(() => { void model.messages.saveDraft(strandId, draft); }, [model, draft, strandId]);
 
@@ -180,7 +183,7 @@ export default function ChatInterface() {
       const prev = shown[i - 1];
       const day = dayOf(m.timestamp);
       if (day !== lastDay) { out.push({ kind: 'day', label: day }); lastDay = day; }
-      if (!unreadPlaced && readCursor && m.id > readCursor && m.memberId !== me?.id) {
+      if (!unreadPlaced && readPosition !== null && m.timestamp > readPosition && m.memberId !== me?.id) {
         out.push({ kind: 'unread' });
         unreadPlaced = true;
       }
@@ -202,7 +205,14 @@ export default function ChatInterface() {
       });
     });
     return out.reverse();
-  }, [shown, readCursor, me?.id, isGroup]);
+  }, [shown, readPosition, me?.id, isGroup]);
+
+  // Seen to the end: read. Only while the newest message is on screen, so nothing the user has
+  // not seen is marked read (story 10).
+  const newest = shown.length ? shown[shown.length - 1] : null;
+  useEffect(() => {
+    if (atEnd && newest) void model.messages.markRead(strandId, newest.timestamp);
+  }, [atEnd, newest, model, strandId]);
 
   const doSend = async () => {
     const text = draft.trim();

@@ -17,6 +17,11 @@
  * STRAND NOTES: the user's own note on a strand (what it is for, who they invited), so a strand
  * nobody has joined yet is not a row of identical "Waiting for someone to join".
  *
+ * READ MARKS (story 10): how far the user has read each strand, the same on all their devices and
+ * seen by nobody else. One row per strand and device, written only by that device (so two devices
+ * never conflict); the row set most recently is where the user has got to, so "mark unread" on
+ * one device holds on the others. `Position` is the Timestamp of the newest message read.
+ *
  * The schema only ever GROWS (Quereus migration.md: a shared basis is additive), so a machine
  * on an older build keeps working beside a newer one.
  */
@@ -36,6 +41,13 @@ const SCHEMA_DDL = `declare schema ${PRIVATE_SCHEMA} {
     StrandId text primary key,
     Text text not null check (length(Text) between 1 and 500),
     UpdatedAt text not null
+  );
+  table ReadMark (
+    StrandId text not null,
+    Device text not null,
+    Position text not null,
+    SetAt integer not null,
+    primary key (StrandId, Device)
   );
 };
 apply schema ${PRIVATE_SCHEMA};`;
@@ -145,4 +157,31 @@ export class PrivateStore {
       await control.execWrite(`delete from ${PRIVATE_SCHEMA}.StrandNote where StrandId = ?`, [strandId], 'clear strand note');
     }
   }
+
+  /** Where the user has read to, per strand: the mark set most recently by any of their devices. */
+  async readMarks(): Promise<Map<string, ReadMark>> {
+    const node = await this.ready();
+    const out = new Map<string, ReadMark>();
+    for await (const r of node.getControlDatabase()!.getDatabase().eval(
+      `select StrandId, Position, SetAt from ${PRIVATE_SCHEMA}.ReadMark`)) {
+      const mark = { position: r.Position as string, setAt: Number(r.SetAt) };
+      const prior = out.get(r.StrandId as string);
+      if (!prior || mark.setAt > prior.setAt) out.set(r.StrandId as string, mark);
+    }
+    return out;
+  }
+
+  /** This device's mark for a strand (`device`: its peer id). */
+  async setReadMark(strandId: string, device: string, mark: ReadMark): Promise<void> {
+    const node = await this.ready();
+    await node.getControlDatabase()!.execWrite(
+      `insert or replace into ${PRIVATE_SCHEMA}.ReadMark (StrandId, Device, Position, SetAt) values (?, ?, ?, ?)`,
+      [strandId, device, mark.position, mark.setAt], 'set read mark');
+  }
+}
+
+/** How far a strand has been read: the newest message's Timestamp, and when that was set. */
+export interface ReadMark {
+  position: string;
+  setAt: number;
 }

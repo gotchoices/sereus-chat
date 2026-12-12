@@ -65,7 +65,8 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
 
   let sent: Record<string, Message[]> = {};
   let drafts: Record<string, string> = {};
-  let readCursors: Record<string, string> = {};
+  /** How far each strand has been read: a message Timestamp. */
+  let readPositions: Record<string, string> = {};
   /** The user's private names: `strandId\nmemberId` → name. */
   const nicknames = new Map<string, string>();
   /** The user's private strand notes: strandId → text. */
@@ -124,7 +125,7 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
     reset() {
       sent = {};
       drafts = {};
-      readCursors = {};
+      readPositions = {};
       nicknames.clear();
       notes.clear();
       drives = new Map();
@@ -201,8 +202,13 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
       async discard() { return fail('not-supported', 'Nothing is waiting to send.'); },
       async draft(strandId) { return ok(drafts[strandId] ?? ''); },
       async saveDraft(strandId, text) { drafts[strandId] = text; return ok(); },
-      async readCursor(strandId) { return ok(readCursors[strandId] ?? null); },
-      async saveReadCursor(strandId, messageId) { readCursors[strandId] = messageId; return ok(); },
+      async readPosition(strandId) { return ok(readPositions[strandId] ?? null); },
+      async markRead(strandId, timestamp) {
+        if (!readPositions[strandId] || readPositions[strandId] < timestamp) readPositions[strandId] = timestamp;
+        return ok();
+      },
+      // The mock's unread counts are its fixtures'; this moves only the line in the conversation.
+      async markUnread(strandId) { readPositions[strandId] = ''; return ok(); },
     },
 
     members: {

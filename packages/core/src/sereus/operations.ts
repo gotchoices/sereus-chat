@@ -59,6 +59,11 @@ function storedNow(): string {
   return new Date().toISOString().replace('T', ' ').replace(/Z$/, '');
 }
 
+/** One millisecond before a stored DATETIME, in the same form (it reads as UTC). */
+export function storedJustBefore(stored: string): string {
+  return new Date(Date.parse(`${stored.replace(' ', 'T')}Z`) - 1).toISOString().replace('T', ' ').replace(/Z$/, '');
+}
+
 function getDb(strand: StrandInstance): Database {
   if (!strand.database) {
     throw new Error(
@@ -123,6 +128,32 @@ export async function upsertMember(
     return writeTx(db, 'insert or ignore into App.Member (Id, Name) values (?, ?) returning StampId() as Tx', [id, name]);
   }
   return writeTx(db, 'update App.Member set Name = ? where Id = ? returning StampId() as Tx', [name, id]);
+}
+
+/** A cap on an unread count: past it the badge says "99+", and the read stops early. */
+export const UNREAD_COUNT_CAP = 100;
+
+/**
+ * How many messages from others are newer than `position` (a Timestamp), up to
+ * {@link UNREAD_COUNT_CAP}.
+ */
+export async function countUnread(strand: StrandInstance, position: string, me: string): Promise<number> {
+  const db = getDb(strand);
+  let n = 0;
+  for await (const _row of db.eval(
+    'select Id from App.Message where Timestamp > ? and MemberId <> ? limit ?',
+    [position, me, UNREAD_COUNT_CAP],
+  )) n++;
+  return n;
+}
+
+/** The Timestamp of the newest message from someone else, or null. */
+export async function newestFromOthers(strand: StrandInstance, me: string): Promise<string | null> {
+  const db = getDb(strand);
+  for await (const row of db.eval(
+    'select Timestamp from App.Message where MemberId <> ? order by Timestamp desc limit 1', [me],
+  )) return row.Timestamp as string;
+  return null;
 }
 
 export async function queryMembers(strand: StrandInstance): Promise<ChatMember[]> {

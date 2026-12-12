@@ -19,8 +19,8 @@ import { appOutdatedOf, attempt, ChatFailure, explainJoinFailure, isTransientWri
 import type { ChatHost } from './host.js';
 import { LocalRecords, OutgoingInvitations, StrandPrefsStore, SummaryCache } from './local-state.js';
 import {
-  addReaction, insertAttachments, insertMessage, newId, queryAttachments, queryMembers, queryMessages,
-  queryReactions, removeMessage, removeReaction, updateMessage, type AttachmentRow,
+  addReaction, countUnread, insertAttachments, insertMessage, newestFromOthers, newId, queryAttachments, queryMembers, queryMessages,
+  queryReactions, removeMessage, removeReaction, storedJustBefore, updateMessage, type AttachmentRow,
 } from './operations.js';
 import { ensureBenchHandler } from './bench.js';
 import { StrandDrive, DriveError, type DriveDb, type DriveFile as DriveFileRow, type DriveFolder as DriveFolderRow } from '@chat/strand-drive';
@@ -29,7 +29,7 @@ import { StrandFiles } from './strand-files.js';
 import { createChatStrand, foundChatStrandInBackground } from './sapp-strands.js';
 import { StrandRuntime } from './strands.js';
 import { DeliveryTracker, type WriteTarget } from './delivery.js';
-import { PrivateStore } from './private-store.js';
+import { PrivateStore, type ReadMark } from './private-store.js';
 
 /** How long the strand list waits on one strand's preview or member read before using its cached row. */
 const LIST_READ_MS = 3000;
@@ -136,6 +136,38 @@ export function createSereusModel(host: ChatHost): SereusModel {
     }
   }
   const nicknameIn = (all: Map<string, string>, strandId: string, memberId: string) => all.get(`${strandId}\n${memberId}`);
+
+  // READ MARKS (story 10): this device's copy at once; the user's other devices' through the
+  // private store, the newest setting winning. A mark is shared a few seconds after the last
+  // move, so scrolling through a conversation is one control write, not one per message.
+  const READ_SHARE_MS = 5_000;
+  const pendingShares = new Map<string, ReturnType<typeof setTimeout>>();
+  async function readMarksOrNone(): Promise<Map<string, ReadMark>> {
+    try { return await withTimeout(privateStore.readMarks(), LIST_READ_MS, 'read marks'); } catch (err) {
+      console.warn('[sereus-model] read marks from the other devices unavailable:', err instanceof Error ? err.message : err);
+      return new Map();
+    }
+  }
+  async function readMarkOf(strandId: string, shared?: Map<string, ReadMark>): Promise<ReadMark | null> {
+    const local = await records.readMark(strandId);
+    const other = (shared ?? await readMarksOrNone()).get(strandId) ?? null;
+    if (!local || !other) return local ?? other;
+    return other.setAt > local.setAt ? other : local;
+  }
+  async function setReadMark(strandId: string, mark: ReadMark, shareNow = false): Promise<void> {
+    await records.saveReadMark(strandId, mark);
+    const share = () => {
+      pendingShares.delete(strandId);
+      const me = runtime.peerId;
+      if (!me) return;
+      void privateStore.setReadMark(strandId, me, mark).catch(err =>
+        console.warn('[sereus-model] read mark not shared:', err instanceof Error ? err.message : err));
+    };
+    const pending = pendingShares.get(strandId);
+    if (pending) clearTimeout(pending);
+    if (shareNow) share(); else pendingShares.set(strandId, setTimeout(share, READ_SHARE_MS));
+    for (const l of privateListeners) l();
+  }
   const strandPrefs = new StrandPrefsStore(host);
   const summaries = new SummaryCache(host);
   const outgoing = new OutgoingInvitations(host);
@@ -673,7 +705,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
     const prefsById = await strandPrefs.all();
     const cached = await summaries.read();
     const me = runtime.peerId ?? '';
-    const [nicknames, notes] = await Promise.all([nicknamesOrNone(), notesOrNone()]);
+    const [nicknames, notes, marks] = await Promise.all([nicknamesOrNone(), notesOrNone(), readMarksOrNone()]);
 
     // EACH STRAND READ IN PARALLEL, AND BOUNDED. A read can wait on a slow member
     // (Optimystic#25); on the S7 one took 61 s. Past LIST_READ_MS a strand's row falls
@@ -686,7 +718,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
         muted: prefsById[id]?.muted ?? 'none', archived: prefsById[id]?.archived ?? false,
       } as const;
       // A timed-out read keeps running; while it does, do not start another.
-      if (listReadsInFlight.has(id) && last) return { ...last, ...local };
+      if (listReadsInFlight.has(id) && last) return { ...last, ...local, unreadCount: last.unreadCount ?? 0 };
       const messagesRead = queryMessages(strand, 1);
       const membersRead = queryMembers(strand);
       listReadsInFlight.add(id);
@@ -722,7 +754,21 @@ export function createSereusModel(host: ChatHost): SereusModel {
         isGroup = last?.isGroup ?? false;
         memberCount = last?.memberCount ?? 1;
       }
-      return { id, title, isGroup, memberCount, lastMessage: preview, ...local, note: notes.get(id) ?? null };
+      // HOW MUCH IS UNREAD (story 10): messages from others past the user's read mark. A strand
+      // with no mark anywhere is marked read where it stands, so nothing old reads as new.
+      let unreadCount = last?.unreadCount ?? 0;
+      const mark = await readMarkOf(id, marks);
+      if (!mark) {
+        // Kept on this device only: seeding every strand at once must not be a control write each.
+        // setAt 0, so any mark one of the user's devices actually set wins over it.
+        if (preview) await records.saveReadMark(id, { position: preview.timestamp, setAt: 0 });
+        unreadCount = 0;
+      } else if (me) {
+        try { unreadCount = await withTimeout(countUnread(strand, mark.position, me), LIST_READ_MS, 'unread count'); } catch (err) {
+          console.warn('[sereus-model] unread count unavailable for', id, err instanceof Error ? err.message : err);
+        }
+      }
+      return { id, title, isGroup, memberCount, lastMessage: preview, ...local, unreadCount, note: notes.get(id) ?? null };
     }));
     const listed = rows.filter((r): r is StrandSummary => r !== null);
 
@@ -736,7 +782,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
       const asleep = (strands.get(known.id)?.status === 'hibernating' && !wakesInFlight.has(known.id))
         || runtime.isDeferred(known.id);
       listed.push({
-        ...known, unreadCount: 0, mentioned: false, draftPreview: null, pending: false,
+        ...known, unreadCount: known.unreadCount ?? 0, mentioned: false, draftPreview: null, pending: false,
         ...(outdatedStrands.has(known.id) ? { needsUpdate: true } : asleep ? { asleep: true } : { opening: true }),
         note: notes.get(known.id) ?? null,
         muted: prefsById[known.id]?.muted ?? 'none', archived: prefsById[known.id]?.archived ?? false,
@@ -1102,8 +1148,19 @@ export function createSereusModel(host: ChatHost): SereusModel {
       }),
       draft: id => attempt(() => records.draft(id)),
       saveDraft: (id, text) => attempt(() => records.saveDraft(id, text)),
-      readCursor: id => attempt(() => records.readCursor(id)),
-      saveReadCursor: (id, messageId) => attempt(() => records.saveReadCursor(id, messageId)),
+      readPosition: id => attempt(async () => (await readMarkOf(id))?.position ?? null),
+      markRead: (id, timestamp) => attempt(async () => {
+        const current = await readMarkOf(id);
+        if (current && current.position >= timestamp) return;
+        await setReadMark(id, { position: timestamp, setAt: Date.now() });
+      }),
+      markUnread: id => attempt(async () => {
+        const strand = await strandFor(id);
+        const newest = await newestFromOthers(strand, requirePeerId());
+        if (!newest) return;
+        // Just before it: that message, and anything after it from others, counts again.
+        await setReadMark(id, { position: storedJustBefore(newest), setAt: Date.now() }, true);
+      }),
     },
 
     members: {

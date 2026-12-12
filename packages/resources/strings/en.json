@@ -516,7 +516,9 @@
     "noticesOfferTitle": "You could have been told about these",
     "noticesOfferBody": "A machine of yours stays on. It can let you know through a notification app of yours when something arrives while this device sleeps.",
     "noticesSetUp": "Set up",
-    "noticesNotNow": "Not now"
+    "noticesNotNow": "Not now",
+    "markUnread": "Mark unread",
+    "markUnreadHint": "Comes back to you as unread; nothing changes for anyone else"
   },
   "viewer": {
     "fetching": "Still coming…",

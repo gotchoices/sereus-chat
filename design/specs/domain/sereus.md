@@ -189,7 +189,8 @@ as though this were all operative and will mislead anyone who reads it alone.
 - Private nicknames are not in sereus, and will not be (2026-11-03); chat keeps them (above).
 - ~~**There is no home for private per-user state.**~~ Resolved 2026-11-03: an app may keep its own
   tables in the control database, in a schema of its own (tested in
-  `test/stack/control-db-app-tables.mjs`). Read position ([10](../../stories/mobile/10-catching-up.md)) can live there; not built yet.
+  `test/stack/control-db-app-tables.mjs`). Read position ([10](../../stories/mobile/10-catching-up.md)) lives there
+  (`ReadMark`, `packages/core/src/sereus/private-store.ts`), built 2026-12-11.
 
 ### Hazards a chat app inherits
 
@@ -306,10 +307,13 @@ Four long-standing questions were answered; these are settled platform facts now
 - **Per-user private state has no home** (sereus#6). Planned, but not in the initial release and its
   shape is undecided. The sanctioned interim is a per-user key in the **strand** database — which
   partitions by owner but does **not hide**: every member replicates it in full.
-  **Consequence for chat: read position stays DEVICE-LOCAL.** Putting it in the strand would expose
-  how far each member has read, which is a read receipt in all but name, and the stories rule that
-  out ("no delivery or read state; a reply is the evidence a message was read"). We accept that it
-  does not follow the user between devices until the real facility lands.
+  Putting read position in the strand would expose how far each member has read, which is a read
+  receipt in all but name, and the stories rule that out ("no delivery or read state; a reply is
+  the evidence a message was read"). **Superseded 2026-11-03:** chat's own tables in the control
+  database are the home (above). Read position is kept there as one row per strand and device,
+  written only by that device, the most recently set row winning, so it follows the user between
+  devices and "mark unread" on one holds on the others; each device keeps a copy so it is there at
+  once and while the cadre cannot be read.
 - **Removal cuts the party off the network** (sereus#4), not just the member list: remaining machines
   refuse connections and streams, stop relaying and dialing, and close open sessions — so whether a
   removed party *could* write stops mattering. Built and proven on a four-machine strand; ships after

@@ -171,7 +171,8 @@ export function chatStore(model: ChatModel, strandId: string): ChatStore {
         pending: l.pending.filter(m => m.id !== temp.id),
         sent: result.ok ? [...l.sent, result.value] : l.sent,
       }));
-      if (result.ok) void model.messages.saveReadCursor(strandId, result.value.id);
+      // Saying something is reading what came before it.
+      if (result.ok) void model.messages.markRead(strandId, result.value.timestamp);
       return result;
     },
 

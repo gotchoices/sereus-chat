@@ -158,6 +158,11 @@ export default function StrandList() {
     if (done.ok) store.reload(); else setActionError(errorText(done.error));
   };
 
+  const applyMarkUnread = async (s: StrandSummary) => {
+    const done = await model.messages.markUnread(s.id);
+    if (done.ok) store.reload(); else setActionError(errorText(done.error));
+  };
+
   const isEmpty = strands.length === 0;
   const nothingNew = !isEmpty && strands.every(s => !s.unreadCount && !s.mentioned);
 
@@ -351,6 +356,12 @@ export default function StrandList() {
             hint: t('strands.hideHint'),
             onPress: () => { void applyHide(rowMenu); },
           },
+          // Story 10: a strand read already can ask for the user again later.
+          ...(rowMenu.unreadCount === 0 && rowMenu.lastMessage ? [{
+            label: t('strands.markUnread'),
+            hint: t('strands.markUnreadHint'),
+            onPress: () => { void applyMarkUnread(rowMenu); },
+          }] : []),
           {
             label: t('strands.openDetails'),
             hint: t('strands.openDetailsHint'),
