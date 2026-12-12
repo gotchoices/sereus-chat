@@ -30,7 +30,7 @@
  */
 import { join } from 'node:path';
 import {
-  captureServer, check, Device, log, logTo, note, NOTIFIER_NODE, RELAY_ADDR, sleep, startCadron, startSerchat, summary, until,
+  captureServer, check, Device, log, logTo, note, NOTIFIER_NODE, setUpDevice, sleep, startCadron, startSerchat, summary, until,
 } from './lib/rig.mjs';
 
 const DEVICE = process.argv[2] ?? '6a61c968';
@@ -47,12 +47,6 @@ const AWAY_MS = 25_000;
 
 const dev = new Device(DEVICE);
 
-/** Claim a node into the device's cadre by its code, through My network (the code is never printed). */
-async function claim(device, code) {
-  if (device.flow('rn-enter-node-code.yaml', { CODE: code }) !== 0) throw new Error('could not enter the node code');
-  for (let i = 0; i < 10 && !device.texts().some((t) => /^add$/i.test(t)); i++) { device.tapId('cadre-node-code-next'); await sleep(3000); }
-  device.tapText('ADD');
-}
 const stamp = Date.now().toString(36);
 const cleanup = [];
 let ok = false;
@@ -97,19 +91,8 @@ try {
   log(`cadrons up (recipient ${recipient.peerId.slice(-8)}, sender ${senderCadron.peerId.slice(-8)}); serchat claimed the sender`);
 
   // ── The device: fresh, its cadron claimed ──
-  // First-run setup; Maestro misses a tap now and then, so once more from a clean app.
-  let setUp = false;
-  for (let i = 0; i < 2 && !setUp; i++) {
-    dev.wipe();
-    setUp = dev.flow('rn-setup.yaml', { NAME: 'Rig', RELAY: encodeURIComponent(RELAY_ADDR) }) === 0;
-  }
-  if (!setUp) throw new Error('setup flow failed twice');
-  await claim(dev, recipient.code());
-  if (!await dev.waitFor((xml) => /Machine added/.test(xml), 180_000)) throw new Error('the device did not claim its cadron');
-  dev.tapText('OK');
+  await setUpDevice(dev, { name: 'Rig', cadron: recipient });
   log('device set up; its cadron claimed');
-  // The offer to set notices up (story 44) follows a claim: decline it here, set up below.
-  if (await dev.waitFor((xml) => /NOT NOW/i.test(xml), 15_000)) dev.tapText('NOT NOW');
 
   // ── Notices on, to the capture server ──
   dev.open('chat://machines');

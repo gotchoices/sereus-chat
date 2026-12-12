@@ -143,9 +143,58 @@ export class Device {
     if (r.status !== 0) log(`flow ${name} failed: ${(r.stdout ?? '').split('\n').filter((l) => /FAILED|Error/.test(l)).slice(-3).join(' | ').replace(/sereus-join:\S+/g, '<code>')}`);
     return r.status;
   }
+  /** Open a strand's conversation and send `text` from the composer. */
+  async say(strandId, text) {
+    this.open(`chat://strand/${strandId}`);
+    if (!await this.waitFor((xml) => /resource-id="composer"/.test(xml) && !/not available/.test(xml), 60_000)) throw new Error(`strand ${strandId.slice(0, 8)} did not open`);
+    this.tapId('composer');
+    await sleep(800);
+    this.type(text);
+    await sleep(800);
+    this.tapId('composer-send');
+    await sleep(500);
+  }
+  /** Open a strand's conversation and wait for `text` in it; the time it appeared, or null. */
+  async sees(strandId, text, ms) {
+    this.open(`chat://strand/${strandId}`);
+    const xml = await this.waitFor((x) => x.includes(text), ms, 2500);
+    return xml ? Date.now() : null;
+  }
+  /** Make an invitation to a new strand on the device; returns its link (never print it). */
+  async makeInvitation() {
+    this.open('chat://invite');
+    if (!await this.waitFor((xml) => /Make an invitation/.test(xml), 60_000)) throw new Error('no invitation screen');
+    this.tapText('Make an invitation');
+    const xml = await this.waitFor((x) => /https:\/\/sereus\.org\/chat\/invite\/[^"\s]+/.test(x), 120_000);
+    if (!xml) throw new Error(`no invitation was made; screen: ${this.texts().slice(0, 6).join(' | ')}`);
+    return xml.match(/https:\/\/sereus\.org\/chat\/invite\/[^"\s]+/)[0].replace(/&amp;/g, '&');
+  }
   /** Wait until the screen shows something matching `test` (a function of the view tree). */
   async waitFor(test, ms, every = 2000) {
     return until(() => { const xml = this.ui(); return test(xml) ? xml : null; }, ms, every);
+  }
+}
+
+// ── A device set up for a scenario ───────────────────────────────────────────────────────────
+
+/**
+ * A fresh app on `dev` (its data wiped), set up with `name` and the relay, with `cadron` claimed
+ * as its machine. The notices offer that follows a claim is declined.
+ */
+export async function setUpDevice(dev, { name, cadron }) {
+  let setUp = false;
+  for (let i = 0; i < 2 && !setUp; i++) {
+    dev.wipe();
+    setUp = dev.flow('rn-setup.yaml', { NAME: name, RELAY: encodeURIComponent(RELAY_ADDR) }) === 0;
+  }
+  if (!setUp) throw new Error('setup flow failed twice');
+  if (cadron) {
+    if (dev.flow('rn-enter-node-code.yaml', { CODE: cadron.code() }) !== 0) throw new Error('could not enter the node code');
+    for (let i = 0; i < 10 && !dev.texts().some((t) => /^add$/i.test(t)); i++) { dev.tapId('cadre-node-code-next'); await sleep(3000); }
+    dev.tapText('ADD');
+    if (!await dev.waitFor((xml) => /Machine added/.test(xml), 180_000)) throw new Error('the device did not claim its cadron');
+    dev.tapText('OK');
+    if (await dev.waitFor((xml) => /NOT NOW/i.test(xml), 15_000)) dev.tapText('NOT NOW');
   }
 }
 
@@ -218,6 +267,7 @@ export async function startCadron({ name, extensions = [], debug = '' }) {
  * `idle` with its development bridge, so the rig can invite and send.
  */
 export async function startSerchat({ name = 'Serchat', cadron = null, port = 9310 } = {}) {
+  if (await fetch(`http://localhost:${port}/`).then(() => true, () => false)) throw new Error(`bridge port ${port} is in use: another run is still going`);
   const home = mkdtempSync(join(tmpdir(), 'rig-serchat-'));
   const run = (args, input) => spawnSync(process.execPath, [SERCHAT, '--home', home, '-p', 'rig', ...args], { encoding: 'utf8', ...(input ? { input } : {}) });
   const set = run(['--wait', '30', 'profile', 'set', `name=${name}`, ';', 'relay', 'add', 'relay.sereus.org']);
@@ -244,6 +294,9 @@ export async function startSerchat({ name = 'Serchat', cadron = null, port = 931
       try { const r = await bridge.call('send', strandId, text); return { ok: true, ms: r?.ms }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; }
     },
     seen: (text) => bridge.call('seen', text),
+    /** Accept an invitation link; returns the strand id. */
+    async accept(link) { const r = await bridge.call('accept', link); return r.strandId; },
+    arm: (strandId) => until(() => bridge.call('arm', strandId), 60_000, 1000),
     async stop() { idle.kill('SIGTERM'); await until(() => idle.exitCode !== null, 20_000, 250); },
   };
 }

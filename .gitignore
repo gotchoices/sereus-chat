@@ -51,3 +51,4 @@ package-lock.json
 
 # Stack packages not on npm yet, packed from their ser/ clones (scripts/pack-local.sh)
 .local-packages/
+test/gui/out/
