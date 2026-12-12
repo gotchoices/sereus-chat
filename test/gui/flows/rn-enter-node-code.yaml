@@ -1,0 +1,22 @@
+# Enter a node code in My network → Add → Paste its code, without submitting it: the caller taps
+# Next and Add itself (Maestro's taps on them do not always register on the S7).
+#   CODE  the node code, passed by the caller, never logged
+appId: org.sereus.chat
+---
+- openLink: chat://machines
+- runFlow:
+    when:
+      visible: "(?i)paste a node code"
+    commands:
+      - tapOn: "(?i)cancel"
+- extendedWaitUntil:
+    visible:
+      id: "cadre-add-my-machines"
+    timeout: 60000
+- tapOn:
+    id: "cadre-add-my-machines"
+- tapOn: "(?i)paste its code"
+- tapOn:
+    id: "cadre-node-code-input"
+- inputText: ${CODE}
+- hideKeyboard
