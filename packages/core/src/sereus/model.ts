@@ -1207,7 +1207,15 @@ export function createSereusModel(host: ChatHost): SereusModel {
     },
 
     invitations: {
-      create: input => attempt(() => createInvitation(input)),
+      // A strand joined or made here starts with nothing read: what others say in it is new to
+      // the user until they open it (story 10). Only strands from before read marks existed are
+      // marked read where they stand when first listed.
+      create: input => attempt(async () => {
+        const invitation = await createInvitation(input);
+        const id = invitation.strandId;
+        if (id && !(await records.readMark(id))) await records.saveReadMark(id, { position: '', setAt: 0 });
+        return invitation;
+      }),
       listOutstanding: () => attempt(async (): Promise<Invitation[]> => {
         const node = host.node.node;
         const control = node?.getControlDatabase();
@@ -1259,7 +1267,11 @@ export function createSereusModel(host: ChatHost): SereusModel {
           status: expiration.getTime() <= Date.now() ? 'expired' : 'live',
         };
       }),
-      accept: token => attempt(() => acceptInvitation(token)),
+      accept: token => attempt(async () => {
+        const accepted = await acceptInvitation(token);
+        if (!(await records.readMark(accepted.strandId))) await records.saveReadMark(accepted.strandId, { position: '', setAt: 0 });
+        return accepted;
+      }),
     },
 
     media: {

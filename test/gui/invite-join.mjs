@@ -57,9 +57,14 @@ try {
   cleanup.push(() => friend.stop());
   await setUpDevice(dev, { name: 'Person', cadron: mine });
   if (process.env.PHONE_LOG) {
-    const { collectLogcat } = await import('./logcat.mjs');
-    const phoneLog = collectLogcat(join(process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk'), 'platform-tools/adb'), DEVICE);
-    cleanup.push(async () => { log(`phone log: ${await phoneLog.stop(process.env.PHONE_LOG)} lines`); });
+    // Streamed, not dumped: a Maestro flow clears the buffer a dump would read.
+    const { spawn } = await import('node:child_process');
+    const { createWriteStream } = await import('node:fs');
+    const adb = join(process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk'), 'platform-tools/adb');
+    const out = createWriteStream(process.env.PHONE_LOG);
+    const cat = spawn(adb, ['-s', DEVICE, 'logcat', '-v', 'time', 'ReactNativeJS:V', '*:S'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    cat.stdout.setEncoding('utf8').on('data', (d) => out.write(d.split('\n').filter((l) => !/sereus-join|https?:\/\/|chat:\/\/invite/.test(l)).join('\n')));
+    cleanup.push(async () => { cat.kill(); out.end(); });
   }
   log('device and friend set up, each with a cadron');
 
