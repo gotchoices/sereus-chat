@@ -136,6 +136,11 @@ export class Device {
   /** Leave the app (the person presses Home). */
   home() { this.adb('shell', 'input', 'keyevent', 'HOME'); }
   wipe() { this.adb('shell', 'pm', 'clear', this.appId); }
+  /** Screen on and the lock screen dismissed (a run that turned the screen off locks it). */
+  awake() {
+    this.adb('shell', 'input', 'keyevent', '224');
+    this.adb('shell', 'wm', 'dismiss-keyguard');
+  }
   install(apk) { return this.adb('install', '-r', apk); }
   /** Run a Maestro flow; returns its exit status. Values are passed with -e and never printed. */
   flow(name, vars = {}) {
@@ -182,6 +187,8 @@ export class Device {
  * as its machine. The notices offer that follows a claim is declined.
  */
 export async function setUpDevice(dev, { name, cadron }) {
+  dev.awake();
+  await sleep(1500);
   let setUp = false;
   for (let i = 0; i < 2 && !setUp; i++) {
     dev.wipe();

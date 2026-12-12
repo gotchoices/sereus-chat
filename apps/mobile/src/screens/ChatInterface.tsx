@@ -209,7 +209,11 @@ export default function ChatInterface() {
 
   // Seen to the end: read. Only while the newest message is on screen, so nothing the user has
   // not seen is marked read (story 10).
-  const newest = shown.length ? shown[shown.length - 1] : null;
+  // By time, not position: the list ends with this device's own sends, which can be older than
+  // what arrived since.
+  // A message still being saved is left out: its time is this device's clock, in another form.
+  const newest = useMemo(() => shown.reduce<Message | null>(
+    (a, m) => (m.delivery?.state === 'saving' || (a && m.timestamp <= a.timestamp) ? a : m), null), [shown]);
   useEffect(() => {
     if (atEnd && newest) void model.messages.markRead(strandId, newest.timestamp);
   }, [atEnd, newest, model, strandId]);

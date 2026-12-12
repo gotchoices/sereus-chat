@@ -3,6 +3,8 @@
  *
  *   node test/gui/writes-away.mjs [device]          default 6a61c968 (the S7)
  *   OFFSETS=15,45,90,180,300   seconds after leaving at which each friend writes
+ *   DOZE=1      after leaving, as a phone in a pocket: on battery, screen off, Doze forced
+ *               (adb; undone at the end)
  *
  * A strand's write needs `ceil(machines × 0.75)` approvals (sereus
  * `docs/cadre/control-replication.md` → "Why a strand's default cluster size is 4"): 3 of 3, but 3
@@ -72,6 +74,18 @@ try {
   const leftAt = Date.now();
   dev.home();
   log('the device left the app');
+  if (process.env.DOZE) {
+    cleanup.push(async () => {
+      dev.adb('shell', 'dumpsys', 'deviceidle', 'unforce');
+      dev.adb('shell', 'dumpsys', 'battery', 'reset');
+      dev.awake();
+    });
+    dev.adb('shell', 'dumpsys', 'battery', 'unplug');
+    dev.adb('shell', 'input', 'keyevent', '223');
+    await sleep(2000);
+    dev.adb('shell', 'dumpsys', 'deviceidle', 'force-idle');
+    log(`as in a pocket: on battery, screen off, Doze (${dev.adb('shell', 'dumpsys', 'deviceidle', 'get', 'deep').trim()})`);
+  }
 
   const results = { four: [], three: [] };
   for (const offset of OFFSETS) {

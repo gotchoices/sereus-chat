@@ -718,7 +718,12 @@ export function createSereusModel(host: ChatHost): SereusModel {
         muted: prefsById[id]?.muted ?? 'none', archived: prefsById[id]?.archived ?? false,
       } as const;
       // A timed-out read keeps running; while it does, do not start another.
-      if (listReadsInFlight.has(id) && last) return { ...last, ...local, unreadCount: last.unreadCount ?? 0 };
+      // Read to (or past) the newest message this row knows of: nothing is unread, whatever an
+      // earlier count said, even while this strand's reads are slow.
+      const mark = await readMarkOf(id, marks);
+      const readUpTo = (row: { lastMessage?: StrandSummary['lastMessage'] } | undefined) =>
+        !!mark && !!row?.lastMessage && row.lastMessage.timestamp <= mark.position;
+      if (listReadsInFlight.has(id) && last) return { ...last, ...local, unreadCount: readUpTo(last) ? 0 : last.unreadCount ?? 0 };
       const messagesRead = queryMessages(strand, 1);
       const membersRead = queryMembers(strand);
       listReadsInFlight.add(id);
@@ -756,8 +761,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
       }
       // HOW MUCH IS UNREAD (story 10): messages from others past the user's read mark. A strand
       // with no mark anywhere is marked read where it stands, so nothing old reads as new.
-      let unreadCount = last?.unreadCount ?? 0;
-      const mark = await readMarkOf(id, marks);
+      let unreadCount = readUpTo({ lastMessage: preview }) ? 0 : last?.unreadCount ?? 0;
       if (!mark) {
         // Kept on this device only: seeding every strand at once must not be a control write each.
         // setAt 0, so any mark one of the user's devices actually set wins over it.
