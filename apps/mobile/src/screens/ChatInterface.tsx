@@ -13,7 +13,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, TextInput, FlatList, Pressable, Image, StyleSheet, Alert, ActivityIndicator,
+  View, Text, TextInput, FlatList, Pressable, Image, StyleSheet, Alert, ActivityIndicator, AppState,
 } from 'react-native';
 import { KeyboardEvents } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -214,9 +214,17 @@ export default function ChatInterface() {
   // A message still being saved is left out: its time is this device's clock, in another form.
   const newest = useMemo(() => shown.reduce<Message | null>(
     (a, m) => (m.delivery?.state === 'saving' || (a && m.timestamp <= a.timestamp) ? a : m), null), [shown]);
+  // And only while this screen is the one in front: a conversation left under another screen
+  // stays mounted, and what arrives there has not been seen.
+  const focused = useIsFocused();
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   useEffect(() => {
-    if (atEnd && newest) void model.messages.markRead(strandId, newest.timestamp);
-  }, [atEnd, newest, model, strandId]);
+    const sub = AppState.addEventListener('change', s => setAppActive(s === 'active'));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (focused && appActive && atEnd && newest) void model.messages.markRead(strandId, newest.timestamp);
+  }, [focused, appActive, atEnd, newest, model, strandId]);
 
   const doSend = async () => {
     const text = draft.trim();
