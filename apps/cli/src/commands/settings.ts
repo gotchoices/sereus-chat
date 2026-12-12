@@ -131,10 +131,22 @@ const relay: Command = {
 
 const network: Command = {
   name: 'network',
-  noArgs: true,
-  summary: 'The machines acting for this profile (its cadre)',
-  usage: '',
-  async run(session) {
+  summary: 'The machines acting for this profile (its cadre); "network add -" claims a node by its code',
+  usage: '[add <node code> | add -]',
+  async run(session, args) {
+    const [action] = args;
+    if (action === 'add') {
+      // `-` reads the code from stdin, so it appears on no command line and in no process list:
+      // a code carries the node's claim secret.
+      const given = need(network, args, 1, 'node code (or - to read it from stdin)');
+      const code = (given === '-' ? await readStdin() : given).trim();
+      const preview = session.unwrap(await session.model.cadre.inspectNodeCode(code));
+      session.out.note(`claiming ${preview.peerId}…`);
+      session.unwrap(await session.model.cadre.claimNode(code));
+      session.out.note(`${preview.peerId} is now one of this profile's machines`);
+      return;
+    }
+    if (action) throw new UsageError(`usage: network ${network.usage}`);
     const cadre = session.unwrap(await session.model.cadre.status());
     session.out.pairs([
       ['running', cadre.running],
@@ -146,6 +158,12 @@ const network: Command = {
     ]);
   },
 };
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
+}
 
 const idle: Command = {
   name: 'idle',
