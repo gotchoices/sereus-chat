@@ -217,9 +217,10 @@ export default function ChatInterface() {
   // And only while this screen is the one in front: a conversation left under another screen
   // stays mounted, and what arrives there has not been seen.
   const focused = useIsFocused();
-  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  // `unknown` at first on Android until the first change: only background and inactive are away.
+  const [appActive, setAppActive] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   useEffect(() => {
-    const sub = AppState.addEventListener('change', s => setAppActive(s === 'active'));
+    const sub = AppState.addEventListener('change', s => setAppActive(s !== 'background' && s !== 'inactive'));
     return () => sub.remove();
   }, []);
   useEffect(() => {
