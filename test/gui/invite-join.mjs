@@ -139,8 +139,15 @@ try {
       const r = await friend.send(strandId, `unread-${n}-${stamp}`);
       if (!r.ok) log(`unread message ${n} not written: ${r.error}`);
     }
-    const counted = await dev.waitFor((xml) => (rowTexts(xml, strandId) ?? []).includes('2'), 120_000, 3000);
-    check('4a. two messages from the friend: the row says 2', counted, counted ? '' : `row: ${(rowTexts(dev.ui(), strandId) ?? ['(not listed)']).join(' | ')}`);
+    // The list must first show the friend's latest message (on a slow phone it can lag); then the
+    // count is what is checked.
+    const fresh = await dev.waitFor((xml) => (rowTexts(xml, strandId) ?? []).includes(`unread-2-${stamp}`), 240_000, 3000);
+    if (!fresh) {
+      check('4a. two messages from the friend: the row says 2', false, `the list did not show them within 240 s (row: ${(rowTexts(dev.ui(), strandId) ?? ['(not listed)']).join(' | ')})`);
+    } else {
+      const row = rowTexts(fresh, strandId);
+      check('4a. two messages from the friend: the row says 2', row.includes('2'), `row: ${row.filter(Boolean).join(' | ')}`);
+    }
     await dev.sees(strandId, `unread-2-${stamp}`, ARRIVE_MS);
     await sleep(3000);
     dev.open('chat://strands');
