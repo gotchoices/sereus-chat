@@ -172,7 +172,8 @@ export function chatStore(model: ChatModel, strandId: string): ChatStore {
         sent: result.ok ? [...l.sent, result.value] : l.sent,
       }));
       // Saying something is reading what came before it.
-      if (result.ok) void model.messages.markRead(strandId, result.value.timestamp);
+      if (result.ok) void model.messages.markRead(strandId, result.value.timestamp).then(r => { if (!r.ok) console.warn('[unread] not marked read after sending:', r.error.message); });
+      else console.info('[unread] send not ok, read mark unchanged:', result.error.message);
       return result;
     },
 

@@ -122,10 +122,10 @@ export function describeChatModelContract(name: string, setup: () => Promise<Con
       expect(value(await model.messages.draft(strandId))).toBe('half a thought');
       value(await model.messages.saveDraft(strandId, ''));
       expect(value(await model.messages.draft(strandId))).toBe('');
-      value(await model.messages.markRead(strandId, '2026-01-02 03:04:05.006'));
-      expect(value(await model.messages.readPosition(strandId))).toBe('2026-01-02 03:04:05.006');
-      value(await model.messages.markRead(strandId, '2026-01-01 00:00:00.000'));
-      expect(value(await model.messages.readPosition(strandId)), 'not back').toBe('2026-01-02 03:04:05.006');
+      value(await model.messages.markRead(strandId, '2026-01-02T03:04:05.006Z'));
+      expect(value(await model.messages.readPosition(strandId))).toBe('2026-01-02T03:04:05.006Z');
+      value(await model.messages.markRead(strandId, '2026-01-01T00:00:00.000Z'));
+      expect(value(await model.messages.readPosition(strandId)), 'not back').toBe('2026-01-02T03:04:05.006Z');
     });
 
     it('makes an invitation whose link carries its token', async () => {

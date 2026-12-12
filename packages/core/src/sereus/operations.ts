@@ -59,9 +59,19 @@ function storedNow(): string {
   return new Date().toISOString().replace('T', ' ').replace(/Z$/, '');
 }
 
-/** One millisecond before a stored DATETIME, in the same form (it reads as UTC). */
+/** A DATETIME in the form reads return (ISO, UTC), whichever form it was given in. */
+export function readForm(stored: string): string {
+  return stored.includes('T') ? stored : new Date(Date.parse(`${stored.replace(' ', 'T')}Z`)).toISOString();
+}
+
+/**
+ * One millisecond before a DATETIME as a read returns it, in the same form. Reads return ISO
+ * (`2026-12-12T08:44:29.293Z`) though writes give `2026-12-12 08:44:29.293`; both read as UTC.
+ */
 export function storedJustBefore(stored: string): string {
-  return new Date(Date.parse(`${stored.replace(' ', 'T')}Z`) - 1).toISOString().replace('T', ' ').replace(/Z$/, '');
+  const iso = stored.includes('T') ? stored : `${stored.replace(' ', 'T')}Z`;
+  const before = new Date(Date.parse(iso) - 1).toISOString();
+  return stored.includes('T') ? before : before.replace('T', ' ').replace(/Z$/, '');
 }
 
 function getDb(strand: StrandInstance): Database {
@@ -145,6 +155,15 @@ export async function countUnread(strand: StrandInstance, position: string, me: 
     [position, me, UNREAD_COUNT_CAP],
   )) n++;
   return n;
+}
+
+/** The Timestamp of this device's newest message, or null. */
+export async function newestFromMe(strand: StrandInstance, me: string): Promise<string | null> {
+  const db = getDb(strand);
+  for await (const row of db.eval(
+    'select Timestamp from App.Message where MemberId = ? order by Timestamp desc limit 1', [me],
+  )) return row.Timestamp as string;
+  return null;
 }
 
 /** The Timestamp of the newest message from someone else, or null. */
