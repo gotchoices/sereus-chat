@@ -796,8 +796,12 @@ export function createSereusModel(host: ChatHost): SereusModel {
       // Hibernated on purpose (`awaken` left it, or the app was away): asleep, not opening.
       const asleep = (strands.get(known.id)?.status === 'hibernating' && !wakesInFlight.has(known.id))
         || runtime.isDeferred(known.id);
+      // Not open, so not counted again: what was counted, unless read since to (or past) the
+      // newest message known.
+      const knownMark = await readMarkOf(known.id, marks);
+      const knownCount = knownMark && known.lastMessage && timeOf(known.lastMessage.timestamp) <= timeOf(knownMark.position) ? 0 : known.unreadCount ?? 0;
       listed.push({
-        ...known, unreadCount: known.unreadCount ?? 0, mentioned: false, draftPreview: null, pending: false,
+        ...known, unreadCount: knownCount, mentioned: false, draftPreview: null, pending: false,
         ...(outdatedStrands.has(known.id) ? { needsUpdate: true } : asleep ? { asleep: true } : { opening: true }),
         note: notes.get(known.id) ?? null,
         muted: prefsById[known.id]?.muted ?? 'none', archived: prefsById[known.id]?.archived ?? false,
