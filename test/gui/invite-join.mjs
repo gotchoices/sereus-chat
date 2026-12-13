@@ -62,9 +62,16 @@ try {
     const { createWriteStream } = await import('node:fs');
     const adb = join(process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk'), 'platform-tools/adb');
     const out = createWriteStream(process.env.PHONE_LOG);
-    const cat = spawn(adb, ['-s', DEVICE, 'logcat', '-v', 'time', 'ReactNativeJS:V', '*:S'], { stdio: ['ignore', 'pipe', 'ignore'] });
-    cat.stdout.setEncoding('utf8').on('data', (d) => out.write(d.split('\n').filter((l) => !/sereus-join|https?:\/\/|chat:\/\/invite/.test(l)).join('\n')));
-    cleanup.push(async () => { cat.kill(); out.end(); });
+    // A stream ends when a Maestro flow clears the buffer: start it again until the run ends.
+    let cat = null;
+    let stopped = false;
+    const stream = () => {
+      cat = spawn(adb, ['-s', DEVICE, 'logcat', '-v', 'time', 'ReactNativeJS:V', '*:S'], { stdio: ['ignore', 'pipe', 'ignore'] });
+      cat.stdout.setEncoding('utf8').on('data', (d) => out.write(d.split('\n').filter((l) => !/sereus-join|https?:\/\/|chat:\/\/invite/.test(l)).join('\n')));
+      cat.on('exit', () => { if (!stopped) setTimeout(stream, 500); });
+    };
+    stream();
+    cleanup.push(async () => { stopped = true; cat?.kill(); out.end(); });
   }
   log('device and friend set up, each with a cadron');
 

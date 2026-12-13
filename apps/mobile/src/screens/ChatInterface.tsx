@@ -230,8 +230,11 @@ export default function ChatInterface() {
     return () => sub.remove();
   }, []);
   useEffect(() => {
-    if (focused && appActive && atEnd && newest) void model.messages.markRead(strandId, newest.timestamp);
-  }, [focused, appActive, atEnd, newest, model, strandId]);
+    if (focused && appActive && atEnd && newest) {
+      console.info('[unread] at the end of', strandId.slice(0, 8), 'newest', newest.timestamp, 'of', shown.slice(-4).map(m => `${m.timestamp}${m.delivery?.state ? `/${m.delivery.state}` : ''}`).join(', '));
+      void model.messages.markRead(strandId, newest.timestamp);
+    }
+  }, [focused, appActive, atEnd, newest, model, strandId, shown]);
 
   const doSend = async () => {
     const text = draft.trim();

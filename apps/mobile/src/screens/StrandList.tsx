@@ -6,7 +6,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, SectionList, StyleSheet, RefreshControl, Alert, Pressable, ActivityIndicator } from 'react-native';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import { matchesStrand, sortStrands, strandListStore, type StrandSort, type StrandSummary } from '@chat/core';
 import { useModel, useStore } from '../data/bind';
 import { cameBackAfterWaiting } from '../data/model';
@@ -59,6 +59,9 @@ export default function StrandList() {
   const store = useMemo(() => strandListStore(model), [model]);
   const view = useStore(store, useIsFocused());
   useEffect(() => { if (rev) store.reload(); }, [rev, store]);
+  // Back from a conversation: read again. What changed while this screen was covered (a strand
+  // read to the end, story 10) signalled while nothing here was listening.
+  useFocusEffect(useCallback(() => { store.reload(); }, [store]));
   /**
    * Has the first read finished? Until it has, an empty list means "not asked
    * yet", not "nothing here" — and those must not look the same. Story 01's
