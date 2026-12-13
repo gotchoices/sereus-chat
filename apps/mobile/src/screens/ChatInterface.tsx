@@ -218,8 +218,11 @@ export default function ChatInterface() {
   // By time, not position: the list ends with this device's own sends, which can be older than
   // what arrived since.
   // A message still being saved is left out: its time is this device's clock, in another form.
+  // Only others' messages move the mark: it is compared with times their clocks wrote, never
+  // this device's (clocks differ by seconds, and a reply stamped "earlier" than one's own last
+  // message would read as already read).
   const newest = useMemo(() => shown.reduce<Message | null>(
-    (a, m) => (m.delivery?.state === 'saving' || (a && isoTime(m.timestamp) <= isoTime(a.timestamp)) ? a : m), null), [shown]);
+    (a, m) => (m.memberId === me?.id || m.delivery?.state === 'saving' || (a && isoTime(m.timestamp) <= isoTime(a.timestamp)) ? a : m), null), [shown, me?.id]);
   // And only while this screen is the one in front: a conversation left under another screen
   // stays mounted, and what arrives there has not been seen.
   const focused = useIsFocused();

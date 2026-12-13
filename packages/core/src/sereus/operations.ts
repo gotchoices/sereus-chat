@@ -163,15 +163,6 @@ export async function countUnread(strand: StrandInstance, position: string, me: 
   return n;
 }
 
-/** The Timestamp of this device's newest message, or null. */
-export async function newestFromMe(strand: StrandInstance, me: string): Promise<string | null> {
-  const db = getDb(strand);
-  for await (const row of db.eval(
-    'select Timestamp from App.Message where MemberId = ? order by Timestamp desc limit 1', [me],
-  )) return row.Timestamp as string;
-  return null;
-}
-
 /** The Timestamp of the newest message from someone else, or null. */
 export async function newestFromOthers(strand: StrandInstance, me: string): Promise<string | null> {
   const db = getDb(strand);
