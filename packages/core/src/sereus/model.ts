@@ -723,7 +723,11 @@ export function createSereusModel(host: ChatHost): SereusModel {
       const mark = await readMarkOf(id, marks);
       const readUpTo = (row: { lastMessage?: StrandSummary['lastMessage'] } | undefined) =>
         !!mark && !!row?.lastMessage && timeOf(row.lastMessage.timestamp) <= timeOf(mark.position);
-      if (listReadsInFlight.has(id) && last) return { ...last, ...local, unreadCount: readUpTo(last) ? 0 : last.unreadCount ?? 0 };
+      if (listReadsInFlight.has(id) && last) {
+        const count = readUpTo(last) ? 0 : last.unreadCount ?? 0;
+        if (count) console.info('[unread] list (a read still running)', id.slice(0, 8), 'mark', mark?.position ?? 'none', 'newest known', last.lastMessage?.timestamp ?? 'none', 'count', count);
+        return { ...last, ...local, unreadCount: count };
+      }
       const messagesRead = queryMessages(strand, 1);
       const membersRead = queryMembers(strand);
       listReadsInFlight.add(id);
