@@ -19,7 +19,7 @@ import { appOutdatedOf, attempt, ChatFailure, explainJoinFailure, isTransientWri
 import type { ChatHost } from './host.js';
 import { LocalRecords, OutgoingInvitations, StrandPrefsStore, SummaryCache } from './local-state.js';
 import {
-  addReaction, countUnread, insertAttachments, insertMessage, newestFromMe, newestFromOthers, newId, readForm, queryAttachments, queryMembers, queryMessages,
+  addReaction, countUnread, insertAttachments, insertMessage, newestFromMe, newestFromOthers, newId, readForm, timeOf, queryAttachments, queryMembers, queryMessages,
   queryReactions, removeMessage, removeReaction, storedJustBefore, updateMessage, type AttachmentRow,
 } from './operations.js';
 import { ensureBenchHandler } from './bench.js';
@@ -722,7 +722,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
       // earlier count said, even while this strand's reads are slow.
       const mark = await readMarkOf(id, marks);
       const readUpTo = (row: { lastMessage?: StrandSummary['lastMessage'] } | undefined) =>
-        !!mark && !!row?.lastMessage && row.lastMessage.timestamp <= mark.position;
+        !!mark && !!row?.lastMessage && timeOf(row.lastMessage.timestamp) <= timeOf(mark.position);
       if (listReadsInFlight.has(id) && last) return { ...last, ...local, unreadCount: readUpTo(last) ? 0 : last.unreadCount ?? 0 };
       const messagesRead = queryMessages(strand, 1);
       const membersRead = queryMembers(strand);
@@ -774,7 +774,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
         if (seed) {
           console.info('[unread] no read mark for', id.slice(0, 8), '- marked read at', seed);
           await records.saveReadMark(id, { position: seed, setAt: 0 });
-          if (me && preview && preview.timestamp > seed) {
+          if (me && preview && timeOf(preview.timestamp) > timeOf(seed)) {
             try { unreadCount = await withTimeout(countUnread(strand, seed, me), LIST_READ_MS, 'unread count'); } catch { unreadCount = 0; }
           } else unreadCount = 0;
         } else unreadCount = 0;
@@ -783,6 +783,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
           console.warn('[sereus-model] unread count unavailable for', id, err instanceof Error ? err.message : err);
         }
       }
+      if (unreadCount !== (last?.unreadCount ?? 0)) console.info('[unread] list', id.slice(0, 8), 'mark', mark?.position ?? 'none', 'newest', preview?.timestamp ?? 'none', 'count', unreadCount);
       return { id, title, isGroup, memberCount, lastMessage: preview, ...local, unreadCount, note: notes.get(id) ?? null };
     }));
     const listed = rows.filter((r): r is StrandSummary => r !== null);
@@ -1165,10 +1166,12 @@ export function createSereusModel(host: ChatHost): SereusModel {
       saveDraft: (id, text) => attempt(() => records.saveDraft(id, text)),
       readPosition: id => attempt(async () => (await readMarkOf(id))?.position ?? null),
       markRead: (id, given) => attempt(async () => {
-        // Compared as text with what reads return, so kept in that form.
+        // Kept in the form reads return. Only this device's copy is checked: waiting on the other
+        // devices' marks would delay the list seeing it, and only ever moving forward is all
+        // this check is for.
         const timestamp = readForm(given);
-        const current = await readMarkOf(id);
-        if (current && current.position >= timestamp) return;
+        const current = await records.readMark(id);
+        if (current && timeOf(current.position) >= timeOf(timestamp)) return;
         console.info('[unread] read', id.slice(0, 8), 'to', timestamp, 'from', current?.position ?? 'none');
         await setReadMark(id, { position: timestamp, setAt: Date.now() });
       }),

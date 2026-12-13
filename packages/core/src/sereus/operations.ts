@@ -59,6 +59,12 @@ function storedNow(): string {
   return new Date().toISOString().replace('T', ' ').replace(/Z$/, '');
 }
 
+/** A DATETIME as epoch ms, whichever form it is in (`… 07:20:39.737`, `…T07:20:39.23Z`). */
+export function timeOf(stored: string): number {
+  if (!stored) return Number.NEGATIVE_INFINITY; // '' is "nothing read"
+  return Date.parse(stored.includes('T') ? stored : `${stored.replace(' ', 'T')}Z`);
+}
+
 /** A DATETIME in the form reads return (ISO, UTC), whichever form it was given in. */
 export function readForm(stored: string): string {
   return stored.includes('T') ? stored : new Date(Date.parse(`${stored.replace(' ', 'T')}Z`)).toISOString();

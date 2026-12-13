@@ -34,10 +34,10 @@ import { durabilityLabel } from '../components/DurabilityMark';
 const EMPTY_MESSAGES: Message[] = [];
 const EMPTY_MEMBERS: Member[] = [];
 /**
- * A message time as ISO UTC, so times compare as text: a read returns `…T06:17:40.123Z`, while
- * what this device wrote can come back as `… 06:18:02.512`, which as text sorts before it.
+ * A message time in ms. Times come in two forms (a read returns `…T06:17:40.23Z`, what this
+ * device wrote comes back as `… 06:18:02.512`) and with varying digits, so never compare text.
  */
-const isoTime = (t: string) => (t.includes('T') ? t : `${t.replace(' ', 'T')}Z`);
+const isoTime = (t: string) => (t ? Date.parse(t.includes('T') ? t : `${t.replace(' ', 'T')}Z`) : Number.NEGATIVE_INFINITY);
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
