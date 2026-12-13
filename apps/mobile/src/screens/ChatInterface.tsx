@@ -33,6 +33,12 @@ import { durabilityLabel } from '../components/DurabilityMark';
 
 const EMPTY_MESSAGES: Message[] = [];
 const EMPTY_MEMBERS: Member[] = [];
+/**
+ * A message time as ISO UTC, so times compare as text: a read returns `…T06:17:40.123Z`, while
+ * what this device wrote can come back as `… 06:18:02.512`, which as text sorts before it.
+ */
+const isoTime = (t: string) => (t.includes('T') ? t : `${t.replace(' ', 'T')}Z`);
+
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
 const dayOf = (iso: string) => new Date(iso).toDateString();
@@ -183,7 +189,7 @@ export default function ChatInterface() {
       const prev = shown[i - 1];
       const day = dayOf(m.timestamp);
       if (day !== lastDay) { out.push({ kind: 'day', label: day }); lastDay = day; }
-      if (!unreadPlaced && readPosition !== null && m.timestamp > readPosition && m.memberId !== me?.id) {
+      if (!unreadPlaced && readPosition !== null && isoTime(m.timestamp) > isoTime(readPosition) && m.memberId !== me?.id) {
         out.push({ kind: 'unread' });
         unreadPlaced = true;
       }
@@ -213,7 +219,7 @@ export default function ChatInterface() {
   // what arrived since.
   // A message still being saved is left out: its time is this device's clock, in another form.
   const newest = useMemo(() => shown.reduce<Message | null>(
-    (a, m) => (m.delivery?.state === 'saving' || (a && m.timestamp <= a.timestamp) ? a : m), null), [shown]);
+    (a, m) => (m.delivery?.state === 'saving' || (a && isoTime(m.timestamp) <= isoTime(a.timestamp)) ? a : m), null), [shown]);
   // And only while this screen is the one in front: a conversation left under another screen
   // stays mounted, and what arrives there has not been seen.
   const focused = useIsFocused();
