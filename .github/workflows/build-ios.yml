@@ -1,0 +1,87 @@
+name: Build iOS (unsigned simulator build)
+
+# Answers one question on every change: does the app still compile for iPhone?
+# It runs the existing `build_simulator` fastlane lane (Debug, iOS Simulator,
+# CODE_SIGNING_ALLOWED=NO). It holds no signing secrets, needs no Apple account
+# and publishes nothing; signed builds stay with `build_ipa` / `beta`, run by a
+# person. Standard GitHub-hosted macOS runners are free for public repositories.
+
+on:
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'yarn.lock'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: Simulator build (no signing)
+    # macos-15-intel is what this was proven on (about 75 minutes, nothing cached).
+    # macos-15 (Apple silicon) should be several times faster, but on 2026-12-14 its
+    # free pool dropped queued jobs for lack of capacity; switch when it is dependable.
+    runs-on: macos-15-intel
+    timeout-minutes: 100
+    env:
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable corepack (yarn 4, from packageManager)
+        run: corepack enable
+
+      - name: Tool versions
+        run: |
+          node --version
+          yarn --version
+          xcodebuild -version
+
+      # packages/* are workspace members of the root; apps/mobile is not, and
+      # has its own lockfile (docs/app-family.md).
+      - name: Install workspace dependencies
+        run: yarn install --immutable
+
+      - name: Install mobile dependencies
+        working-directory: apps/mobile
+        run: yarn install --immutable
+
+      - name: Build @chat/resources and @chat/core
+        working-directory: apps/mobile
+        run: yarn core:build
+
+      # Gemfile.lock was resolved on the macOS system Ruby (2.6.10, Bundler
+      # 1.17.2) and pins gems that refuse Ruby >= 3.2, so use that same Ruby
+      # here instead of ruby/setup-ruby.
+      - name: Install gems with the system Ruby
+        working-directory: apps/mobile
+        run: |
+          export PATH="/usr/bin:$PATH"
+          ruby --version
+          bundle --version
+          bundle install --path vendor/bundle --jobs 3
+
+      - name: Install pods
+        working-directory: apps/mobile/ios
+        run: |
+          export PATH="/usr/bin:$PATH"
+          bundle exec pod install
+
+      - name: fastlane build_simulator
+        working-directory: apps/mobile/ios
+        run: |
+          export PATH="/usr/bin:$PATH"
+          bundle exec fastlane build_simulator
