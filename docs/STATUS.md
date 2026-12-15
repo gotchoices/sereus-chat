@@ -1473,6 +1473,30 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
       - **Found there:** a relay reached over plain TCP had taken a slot; now dropped (cadre-core
         has the same blind spot).
 
+- [ ] **Next stack moves (planned 2026-12-15), in this order:**
+      1. **Back to npm.** sereus#90 (cadre-notifier; the device side of notices in cadre-client;
+         cadre-host loading the notifier) is open. Until it is in a release, chat overlays
+         cadre-client and cadre-notifier from the ser/sereus `notifier` branch
+         (`scripts/use-stack.sh overlay cadre-notifier cadre-client`), and a cadre-host machine runs
+         the tarballs `scripts/pack-cadron.sh` makes (`docs/cadron-notifier-upgrade.md`). sereus
+         2.4.0 (2026-12-14: Optimystic 1.33.0, Quereus 6.2.0 only) does not include it. After
+         the release: every `@serfab/*` entry in `use-stack.sh` to the new version, then
+         `use-stack.sh npm --install`, tests and `test/gui/regress.mjs`; then the cadre-host
+         machine to the npm release; then merge this line (`sereus-blobs` → `notifier`) to `main`.
+         A pull request from this line before then fails the iOS check: its `package.json` names
+         git-ignored tarballs.
+      2. **React Native 0.82.1 → 0.89.** Surveyed 2026-12-15:
+         - minSdk stays 24 (the S7, API 26, keeps working);
+         - reanimated 4.8 and worklets 0.14 need React Native 0.87–0.89;
+         - major bumps: async-storage 3, keychain 11, document picker 12, vision-camera 5,
+           get-random-values 2, webrtc 155;
+         - `react-native-vector-icons` is superseded by `@react-native-vector-icons/*`.
+
+         cadre-rn 2.4.0 pins `react-native-webrtc ^124` and `react-native-get-random-values ^1`
+         (sereus#91): whether webrtc 124 builds on 0.89 is the first thing to find out. The glog
+         hook in `apps/mobile/ios/Podfile` (from PR #1, for nitro on React Native ≤ 0.83) goes
+         then.
+
 - [x] **Stack 2026-12-10: sereus 2.3.0, optimystic 1.32.0, quereus 6.1.1, libp2p 3.5.6.** The
       whole stack moves together: sereus now requires Quereus 6 and Optimystic 1.32, which bring
       libp2p 3.5. Fixes the two-Quereus install behind sereus#82.
