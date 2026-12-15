@@ -30,5 +30,25 @@ target 'mobile' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # react-native-nitro-modules 0.37 on React Native <= 0.83 (static libraries)
+    # fails in the NitroModules pod with "import of module 'glog.glog.log_severity'
+    # appears within namespace 'google'" (margelo/nitro#1573): glog includes
+    # log_severity.h inside `namespace google`, so its headers must be textual.
+    # React Native 0.84+ ships a textual glog modulemap; drop this hook then.
+    glog_modulemap = File.join(installer.sandbox.public_headers.root, 'glog', 'glog.modulemap')
+    if File.exist?(glog_modulemap)
+      File.delete(glog_modulemap)
+      File.write(glog_modulemap, <<~MODULEMAP)
+        module glog {
+          textual header "glog/log_severity.h"
+          textual header "glog/logging.h"
+          textual header "glog/raw_logging.h"
+          textual header "glog/stl_logging.h"
+          textual header "glog/vlog_is_on.h"
+          export *
+        }
+      MODULEMAP
+    end
   end
 end
