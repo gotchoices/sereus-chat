@@ -73,21 +73,20 @@ SER = os.path.dirname(ROOT)  # the ser/ folder holding the clones
 
 # name : (clone path under ser/, exact version, pinned in resolutions)
 PACKAGES = collections.OrderedDict([
-    ('@optimystic/db-core',                   ('optimystic/packages/db-core',                   '1.32.0', True)),
-    ('@optimystic/db-p2p',                    ('optimystic/packages/db-p2p',                    '1.32.0', True)),
-    ('@optimystic/db-p2p-storage-rn',         ('optimystic/packages/db-p2p-storage-rn',         '1.32.0', True)),
-    ('@optimystic/db-p2p-storage-fs',         ('optimystic/packages/db-p2p-storage-fs',         '1.32.0', True)),
-    ('@optimystic/db-p2p-storage-ns',         ('optimystic/packages/db-p2p-storage-ns',         '1.32.0', True)),
-    ('@optimystic/quereus-plugin-crypto',     ('optimystic/packages/quereus-plugin-crypto',     '1.32.0', True)),
-    ('@optimystic/quereus-plugin-optimystic', ('optimystic/packages/quereus-plugin-optimystic', '1.32.0', True)),
-    ('@quereus/quereus',                      ('quereus/packages/quereus',                      '6.1.1', True)),
-    ('@serfab/cadre-core',                    ('sereus/packages/cadre-core',                    '2.3.0', True)),
-    ('@serfab/cadre-rn',                      ('sereus/packages/cadre-rn',                      '2.3.0', False)),
-    ('@serfab/quereus-plugin-sereus',         ('sereus/packages/quereus-plugin-sereus',         '2.3.0', True)),
+    ('@optimystic/db-core',                   ('optimystic/packages/db-core',                   '1.34.0', True)),
+    ('@optimystic/db-p2p',                    ('optimystic/packages/db-p2p',                    '1.34.0', True)),
+    ('@optimystic/db-p2p-storage-rn',         ('optimystic/packages/db-p2p-storage-rn',         '1.34.0', True)),
+    ('@optimystic/db-p2p-storage-fs',         ('optimystic/packages/db-p2p-storage-fs',         '1.34.0', True)),
+    ('@optimystic/db-p2p-storage-ns',         ('optimystic/packages/db-p2p-storage-ns',         '1.34.0', True)),
+    ('@optimystic/quereus-plugin-crypto',     ('optimystic/packages/quereus-plugin-crypto',     '1.34.0', True)),
+    ('@optimystic/quereus-plugin-optimystic', ('optimystic/packages/quereus-plugin-optimystic', '1.34.0', True)),
+    ('@quereus/quereus',                      ('quereus/packages/quereus',                      '6.3.0', True)),
+    ('@serfab/cadre-core',                    ('sereus/packages/cadre-core',                    '2.5.0', True)),
+    ('@serfab/cadre-rn',                      ('sereus/packages/cadre-rn',                      '2.5.0', False)),
+    ('@serfab/quereus-plugin-sereus',         ('sereus/packages/quereus-plugin-sereus',         '2.5.0', True)),
     ('p2p-fret',                              ('fret/packages/fret',                            '1.3.0',  True)),
-    ('@serfab/cadre-client',                  ('sereus/packages/cadre-client',                  '2.3.0', True)),
-    # Not on npm until a sereus release includes it: until then, overlay it (with cadre-client).
-    ('@serfab/cadre-notifier',                ('sereus/packages/cadre-notifier',                '2.3.0', True)),
+    ('@serfab/cadre-client',                  ('sereus/packages/cadre-client',                  '2.5.0', True)),
+    ('@serfab/cadre-notifier',                ('sereus/packages/cadre-notifier',                '2.5.0', True)),
 ])
 
 # Not on npm yet: in either mode, a tarball packed from the local clone by scripts/pack-local.sh
