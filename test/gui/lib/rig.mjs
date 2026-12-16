@@ -82,7 +82,14 @@ export class Device {
   adb(...args) { return spawnSync(ADB, ['-s', this.serial, ...args], { encoding: 'utf8', env: ENV }).stdout ?? ''; }
   /** The screen's view tree, as uiautomator dumps it. */
   ui() {
-    this.adb('shell', 'uiautomator', 'dump', '/sdcard/rig-ui.xml');
+    for (let i = 0; i < 3; i++) {
+      this.adb('shell', 'uiautomator', 'dump', '/sdcard/rig-ui.xml');
+      const xml = this.adb('shell', 'cat', '/sdcard/rig-ui.xml');
+      // Samsung's USB-connection dialog ("Attention") comes up when the cable reconnects; it is
+      // the phone's, not the app's: dismiss it and look again.
+      if (!xml.includes('package="com.samsung.android.MtpApplication"')) return xml;
+      this.adb('shell', 'input', 'keyevent', '4');
+    }
     return this.adb('shell', 'cat', '/sdcard/rig-ui.xml');
   }
   /** Visible texts, links and codes dropped. */

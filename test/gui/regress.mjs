@@ -43,7 +43,7 @@ for (const name of chosen) {
   const t0 = Date.now();
   console.log(`\n════ ${name} ════`);
   const file = createWriteStream(join(out, `${name}.log`));
-  const child = spawn(process.execPath, [join(here, SCENARIOS[name]), device], { stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+  const child = spawn(process.execPath, [join(here, SCENARIOS[name]), device], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LOG: join(out, `${name}.run.log`) } });
   let text = '';
   for (const s of [child.stdout, child.stderr]) {
     s.setEncoding('utf8').on('data', (d) => { text += d; file.write(d); process.stdout.write(d); });

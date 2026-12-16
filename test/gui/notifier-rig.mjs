@@ -81,6 +81,13 @@ try {
     debug: 'sereus:cadre:node-extension-host',
   });
   cleanup.push(() => recipient.stop());
+  // The cadron's own account (its presence reports and decisions), beside the run's log.
+  if (process.env.LOG) {
+    cleanup.push(async () => {
+      const { writeFileSync } = await import('node:fs');
+      writeFileSync(`${process.env.LOG}.recipient`, recipient.lines.map((l) => `${new Date(l.at).toISOString()} ${l.text}`).join('\n'));
+    });
+  }
   const senderCadron = await startCadron({ name: 'sender' });
   cleanup.push(() => senderCadron.stop());
   const friend = await startSerchat({ name: 'Friend', cadron: senderCadron });
@@ -121,7 +128,12 @@ try {
   if (!saved || !/Notifications are on/.test(saved)) throw new Error(`saving the notifier settings failed; screen: ${dev.texts(saved ?? undefined).slice(0, 8).join(' | ')}`);
   dev.tapText('OK');
   log('notices on (a web address: a fresh ntfy.sh topic)');
-  if (!await until(async () => (await recipient.extensionState('notifier')) === 'active', 60_000, 2000)) log('the cadron\'s notifier is not active yet');
+  // The cadron starts the package once the party's new extension row reaches it through the
+  // control database (its activation pass also retries every 60 s): a precondition, timed.
+  const savedAt = Date.now();
+  const activeAt = await until(async () => ((await recipient.extensionState('notifier')) === 'active' ? Date.now() : null), 300_000, 2000);
+  note('cadron notifier active', activeAt ? `${((activeAt - savedAt) / 1000).toFixed(1)} s after notices were turned on` : 'not within 300 s');
+  if (!activeAt) throw new Error('the cadron\'s notifier did not become active');
   // Again, now through the cadron: Change, the same address, Send a test, Back.
   dev.open('chat://machines');
   await dev.waitFor((xml) => /My network/.test(xml), 30_000);
