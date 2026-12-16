@@ -9,8 +9,8 @@
  *
  * The cast, all but the device on this machine:
  *   - the device: the person, with a fresh cadre whose cadron ("recipient") runs the notifier
- *     package from the ser/sereus clone; notices go to a "web address" service, which is the
- *     rig's capture server, so every notice is seen with its time and nothing depends on ntfy;
+ *     package from the ser/sereus clone; notices go to a "web address" service: a fresh ntfy.sh
+ *     topic, read back over HTTPS, so every notice is seen with its time;
  *   - serchat: the friend, with a cadron of its own ("sender"), so the strand has four machines
  *     and the friend's writes do not need the device.
  *
@@ -30,7 +30,7 @@
  */
 import { join } from 'node:path';
 import {
-  captureServer, check, Device, log, logTo, note, NOTIFIER_NODE, setUpDevice, sleep, startCadron, startSerchat, summary, until,
+  check, Device, log, logTo, note, NOTIFIER_NODE, ntfyCapture, setUpDevice, sleep, startCadron, startSerchat, summary, until,
 } from './lib/rig.mjs';
 
 const DEVICE = process.argv[2] ?? '6a61c968';
@@ -71,13 +71,10 @@ try {
   if (process.env.APK) { log('installing the app'); dev.install(process.env.APK); }
 
   // ── The cast ──
-  const cap = await captureServer();
+  // Notices go to a fresh ntfy.sh topic, read back over HTTPS (sereus 2.5 sends only to public
+  // https hosts, so a local capture server cannot stand in).
+  const cap = await ntfyCapture();
   cleanup.push(() => cap.close());
-  // The device reaches the capture server at its own 127.0.0.1 (a test before notices are on is
-  // sent from the device itself).
-  const capPort = cap.url.match(/:(\d+)\//)[1];
-  dev.adb('reverse', `tcp:${capPort}`, `tcp:${capPort}`);
-  cleanup.push(async () => { dev.adb('reverse', '--remove', `tcp:${capPort}`); });
   const recipient = await startCadron({
     name: 'recipient',
     extensions: [{ module: NOTIFIER_NODE, options: { graceMs: 500 } }],
@@ -123,7 +120,7 @@ try {
   const saved = await dev.waitFor((xml) => /Notifications are on|could not|cannot|reached/i.test(xml), 120_000);
   if (!saved || !/Notifications are on/.test(saved)) throw new Error(`saving the notifier settings failed; screen: ${dev.texts(saved ?? undefined).slice(0, 8).join(' | ')}`);
   dev.tapText('OK');
-  log('notices on (a web address: the capture server)');
+  log('notices on (a web address: a fresh ntfy.sh topic)');
   if (!await until(async () => (await recipient.extensionState('notifier')) === 'active', 60_000, 2000)) log('the cadron\'s notifier is not active yet');
   // Again, now through the cadron: Change, the same address, Send a test, Back.
   dev.open('chat://machines');

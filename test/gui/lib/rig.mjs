@@ -338,5 +338,43 @@ export async function captureServer() {
   };
 }
 
+/**
+ * A fresh ntfy.sh topic standing in for a person's notification service, read back over HTTPS.
+ * The device registers `url` as a "web address" (the cadron POSTs the notice's JSON there and ntfy
+ * keeps it as the message). sereus 2.5 sends notices only to public https hosts, so a local
+ * capture server cannot stand in. The topic is random and used once; it is not printed.
+ */
+export async function ntfyCapture() {
+  const topic = `rig-${[...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  const notices = [];
+  const seen = new Set();
+  const since = Math.floor(Date.now() / 1000) - 5;
+  let stopped = false;
+  const poll = async () => {
+    while (!stopped) {
+      try {
+        const res = await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=${since}`);
+        for (const line of (await res.text()).split('\n')) {
+          if (!line.trim()) continue;
+          const m = JSON.parse(line);
+          if (m.event !== 'message' || seen.has(m.id)) continue;
+          seen.add(m.id);
+          let json = null;
+          try { json = JSON.parse(m.message); } catch { json = { message: m.message }; }
+          notices.push({ at: Date.now(), json });
+        }
+      } catch { /* try again */ }
+      await sleep(1500);
+    }
+  };
+  void poll();
+  return {
+    notices,
+    url: `https://ntfy.sh/${topic}`,
+    since: (at) => notices.filter((n) => n.at >= at),
+    close: async () => { stopped = true; },
+  };
+}
+
 export function readIf(path) { return existsSync(path) ? readFileSync(path, 'utf8') : ''; }
 export function writeNote(path, text) { writeFileSync(path, text); }
