@@ -5,7 +5,9 @@
  *   node test/gui/notifier-rig.mjs [device]          default 6a61c968 (the S7)
  *   APK=<path>   install it first (the app's data is wiped either way)
  *   QUICK=1      only the core checks (2–4 below)
- *   LOG=<path>   also write the run's lines there
+ *   LOG=<path>   also write the run's lines there (and the recipient cadron's, as <path>.recipient)
+ *   REPEAT_6=<n> run check 6 (bring the app forward, leave, a message) n times
+ *   CADRON_DEBUG=<namespaces>  the recipient cadron's DEBUG (default: extension host, strand activity)
  *
  * The cast, all but the device on this machine:
  *   - the device: the person, with a fresh cadre whose cadron ("recipient") runs the notifier
@@ -78,7 +80,7 @@ try {
   const recipient = await startCadron({
     name: 'recipient',
     extensions: [{ module: NOTIFIER_NODE, options: { graceMs: 500 } }],
-    debug: 'sereus:cadre:node-extension-host',
+    debug: process.env.CADRON_DEBUG ?? 'sereus:cadre:node-extension-host,sereus:cadre:strand-activity',
   });
   cleanup.push(() => recipient.stop());
   // The cadron's own account (its presence reports and decisions), beside the run's log.
@@ -163,7 +165,9 @@ try {
   const expectNotice = async (name) => {
     const s = await send(name);
     const got = await until(() => noticesSince(cap, s.at)[0], NOTICE_MS);
-    return check(name, s.ok && got, !s.ok ? 'the message was not written' : got ? `${((got.at - s.at) / 1000).toFixed(1)} s after the message` : `none within ${NOTICE_MS / 1000} s`);
+    // A missing notice the cadron tried to send says why (a service refusing it, say).
+    const failed = got ? [] : recipient.seen(/notice to .* failed: /, s.at).map((l) => l.text.replace(/^.*failed: /, ''));
+    return check(name, s.ok && got, !s.ok ? 'the message was not written' : got ? `${((got.at - s.at) / 1000).toFixed(1)} s after the message` : `none within ${NOTICE_MS / 1000} s${failed.length ? `; the cadron's send failed: ${failed[0]}` : ''}`);
   };
   const expectQuiet = async (name) => {
     const s = await send(name);
@@ -197,12 +201,14 @@ try {
     await sleep(3000);
     await expectQuiet('5. within seconds of leaving: no notice (taken as the person\'s own)');
 
-    // ── 6. away, later: a notice ──
-    dev.front();
-    await sleep(8000);
-    dev.home();
-    await sleep(AWAY_MS);
-    await expectNotice('6. away again: a notice');
+    // ── 6. away, later: a notice (REPEAT_6=n runs the cycle n times, to catch an intermittent miss) ──
+    for (let i = 0; i < Number(process.env.REPEAT_6 ?? 1); i++) {
+      dev.front();
+      await sleep(8000);
+      dev.home();
+      await sleep(AWAY_MS);
+      await expectNotice(`6${process.env.REPEAT_6 ? `.${i + 1}` : ''}. away again: a notice`);
+    }
 
     // ── 7. turned off: none ──
     dev.front();

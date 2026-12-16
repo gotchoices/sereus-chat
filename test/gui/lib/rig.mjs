@@ -350,36 +350,50 @@ export async function captureServer() {
  * The device registers `url` as a "web address" (the cadron POSTs the notice's JSON there and ntfy
  * keeps it as the message). sereus 2.5 sends notices only to public https hosts, so a local
  * capture server cannot stand in. The topic is random and used once; it is not printed.
+ * ntfy.sh limits requests per address (the cadron's sends come from this machine too): this
+ * subscribes once rather than polling, and a run's own sends are few.
  */
 export async function ntfyCapture() {
   const topic = `rig-${[...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
   const notices = [];
   const seen = new Set();
-  const since = Math.floor(Date.now() / 1000) - 5;
   let stopped = false;
-  const poll = async () => {
+  let abort = new AbortController();
+  // One long-lived subscription (ntfy's streaming JSON), not polling: ntfy.sh limits requests per
+  // address, and polling from this machine used up the allowance the cadron's sends share (429).
+  const subscribe = async () => {
     while (!stopped) {
       try {
-        const res = await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=${since}`);
-        for (const line of (await res.text()).split('\n')) {
-          if (!line.trim()) continue;
-          const m = JSON.parse(line);
-          if (m.event !== 'message' || seen.has(m.id)) continue;
-          seen.add(m.id);
-          let json = null;
-          try { json = JSON.parse(m.message); } catch { json = { message: m.message }; }
-          notices.push({ at: Date.now(), json });
+        const res = await fetch(`https://ntfy.sh/${topic}/json`, { signal: abort.signal });
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for await (const chunk of res.body) {
+          buffer += decoder.decode(chunk, { stream: true });
+          let nl;
+          while ((nl = buffer.indexOf('\n')) >= 0) {
+            const line = buffer.slice(0, nl);
+            buffer = buffer.slice(nl + 1);
+            if (!line.trim()) continue;
+            const m = JSON.parse(line);
+            if (m.event !== 'message' || seen.has(m.id)) continue;
+            seen.add(m.id);
+            let json = null;
+            try { json = JSON.parse(m.message); } catch { json = { message: m.message }; }
+            notices.push({ at: Date.now(), json });
+          }
         }
-      } catch { /* try again */ }
-      await sleep(1500);
+      } catch { /* reconnect */ }
+      if (!stopped) await sleep(5000);
     }
   };
-  void poll();
+  void subscribe();
+  // Wait until the subscription is open, so the first notice is not missed.
+  await sleep(3000);
   return {
     notices,
     url: `https://ntfy.sh/${topic}`,
     since: (at) => notices.filter((n) => n.at >= at),
-    close: async () => { stopped = true; },
+    close: async () => { stopped = true; abort.abort(); },
   };
 }
 
