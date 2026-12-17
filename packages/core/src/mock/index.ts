@@ -159,6 +159,7 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
         notifyAll();
         return ok();
       },
+      privateSaving: () => false,
       async setMuted() { return ok(); },
       async setArchived() { return ok(); },
       async state() {
@@ -577,6 +578,7 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
       // Nothing the mock writes ever changes where it stands.
       delivery() { return () => {}; },
       busy() { return () => {}; },
+      privateSaving() { return () => {}; },
       strand(strandId, onChange) {
         let set = strandListeners.get(strandId);
         if (!set) strandListeners.set(strandId, (set = new Set()));

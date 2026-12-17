@@ -25,3 +25,4 @@ export type { IconButtonProps } from './IconButton';
 export { SectionHeader } from './SectionHeader';
 export type { SectionHeaderProps } from './SectionHeader';
 export { StrandWorkLine } from './StrandWorkLine';
+export { PrivateSavingLine } from './PrivateSavingLine';

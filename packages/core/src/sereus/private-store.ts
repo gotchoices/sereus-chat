@@ -1,14 +1,13 @@
 /**
- * private-store.ts — chat's PRIVATE data: tables in the cadre's control database, which reaches
- * only this party's own machines (never a strand, so no other member ever holds a copy or sees
- * it change).
+ * private-store.ts — chat's PRIVATE data: the `chatprivate` extension, tables a party keeps for
+ * itself on its control network, so they reach only this party's own machines (never a strand:
+ * no other member ever holds a copy or sees it change). sereus `docs/cadre/extensions.md`.
  *
- * Kept in a schema of chat's own, `private_org_sereus_chat` (purpose, then the sApp id), never
- * inside `CadreControl`: every start applies `CadreControl` as a diff that drops tables it does
- * not declare. Writes go through `ControlDatabase.execWrite`, which serializes them with
- * cadre-core's own control writes on the one shared `Database`. Each machine applies the schema
- * itself once its node is up (a machine that has not applies reads "Table not found").
- * Tested in test/stack/control-db-app-tables.mjs; done with upstream's agreement (sereus#24).
+ * Until 2026-12 these tables lived in a schema of chat's own inside the control database
+ * (`private_org_sereus_chat`, written with `ControlDatabase.execWrite`). An extension is the
+ * sanctioned home now, and its write queue says when a change has left this device
+ * ({@link PrivateStore.saving}), which `execWrite` never did. The old tables are copied in once,
+ * by the first machine that opens the extension (`Meta.copied`).
  *
  * NICKNAMES (story 30): the user's own name for a member of a strand, keyed by strand and member,
  * so it holds however members are identified. The app never decides that two members are the
@@ -22,21 +21,28 @@
  * never conflict); the row set most recently is where the user has got to, so "mark unread" on
  * one device holds on the others. `Position` is the Timestamp of the newest message read.
  *
- * The schema only ever GROWS (Quereus migration.md: a shared basis is additive), so a machine
- * on an older build keeps working beside a newer one.
+ * Installing the extension is the party's consent and needs an owner key: a device without one
+ * reads and writes once an owner device has installed it. While the party's other machines are
+ * all unreachable, the first install or open is refused (`alone`): the store throws, and callers
+ * treat it as "not readable now".
  */
-import type { CadreNode } from '@serfab/cadre-core';
+import { EXTENSION_SCHEMA_VERSION_TAG, type CadreNode, type ExtensionDefinition, type ExtensionHandle } from '@serfab/cadre-core';
 import type { NodeHost } from './host.js';
 
-export const PRIVATE_SCHEMA = 'private_org_sereus_chat';
+/** The schema chat used before the extension, still on every control database it was applied to. */
+const OLD_SCHEMA = 'private_org_sereus_chat';
+export const PRIVATE_EXTENSION_ID = 'chatprivate';
 
-const SCHEMA_DDL = `declare schema ${PRIVATE_SCHEMA} {
+export const PRIVATE_EXTENSION: ExtensionDefinition = {
+  id: PRIVATE_EXTENSION_ID,
+  schemaVersion: 1,
+  schema: `declare schema ${PRIVATE_EXTENSION_ID} {
   table Nickname (
     StrandId text not null,
     MemberId text not null,
     Name text not null check (length(Name) between 1 and 100),
     primary key (StrandId, MemberId)
-  );
+  ) with tags ("${EXTENSION_SCHEMA_VERSION_TAG}" = 1);
   table StrandNote (
     StrandId text primary key,
     Text text not null check (length(Text) between 1 and 500),
@@ -49,39 +55,105 @@ const SCHEMA_DDL = `declare schema ${PRIVATE_SCHEMA} {
     SetAt integer not null,
     primary key (StrandId, Device)
   );
+  table Meta (
+    Key text primary key,
+    Value text not null
+  );
+}`,
 };
-apply schema ${PRIVATE_SCHEMA};`;
 
+const T = (table: string) => `${PRIVATE_EXTENSION_ID}.${table}`;
 const key = (strandId: string, memberId: string) => `${strandId}\n${memberId}`;
 
 export class PrivateStore {
-  /** The node the schema was last applied on (a rebuilt node applies it again). */
-  private appliedOn: CadreNode | null = null;
-  private applying: Promise<void> | null = null;
+  /** The open extension on the node it was opened on (a rebuilt node opens it again). */
+  private opened: { node: CadreNode; handle: ExtensionHandle; unwatch: () => void } | null = null;
+  private opening: Promise<ExtensionHandle> | null = null;
+  private readonly savingListeners = new Set<() => void>();
+  private lastSaving = false;
 
   constructor(private readonly node: NodeHost) {}
 
-  /** Apply the private schema on this node, once. A no-op diff after the first time. */
-  private async ready(): Promise<CadreNode> {
+  /** The extension, opened (and installed the first time, by an owner device) on this node. */
+  private async handle(): Promise<ExtensionHandle> {
     await this.node.ensureStarted();
     const node = this.node.node;
     if (!node) throw new Error('Cadre is not running.');
-    if (this.appliedOn !== node) {
-      const t0 = Date.now();
-      this.applying ??= node.getControlDatabase()!.execWrite(SCHEMA_DDL, undefined, 'chat private schema')
-        .then(() => { this.appliedOn = node; console.info(`[private-store] schema applied in ${Date.now() - t0} ms`); })
-        .finally(() => { this.applying = null; });
-      await this.applying;
+    if (this.opened?.node === node) return this.opened.handle;
+    this.opening ??= (async () => {
+      let handle: ExtensionHandle;
+      try {
+        handle = await node.openExtension(PRIVATE_EXTENSION);
+      } catch (err) {
+        if ((err as Error)?.name !== 'ExtensionNotInstalledError') throw err;
+        handle = await node.installExtension(PRIVATE_EXTENSION);
+      }
+      this.opened?.unwatch();
+      const unwatch = handle.offline.onQueueState(() => this.reportSaving());
+      this.opened = { node, handle, unwatch };
+      await this.copyOld(node, handle).catch((err: unknown) =>
+        console.warn('[private-store] earlier names and notes not copied yet:', err instanceof Error ? err.message : err));
+      return handle;
+    })().finally(() => { this.opening = null; });
+    return this.opening;
+  }
+
+  /**
+   * Once per party: the names, notes and read marks kept in the control database before the
+   * extension. Whichever machine opens first copies them and records it in `Meta`; a later one
+   * finds the record and does nothing.
+   */
+  private async copyOld(node: CadreNode, handle: ExtensionHandle): Promise<void> {
+    const db = handle.database;
+    for await (const _row of db.eval(`select Value from ${T('Meta')} where Key = 'copied'`)) return;
+    const control = node.getControlDatabase()?.getDatabase();
+    let copied = 0;
+    if (control) {
+      const copy = async (select: string, insert: string, cols: string[]) => {
+        try {
+          for await (const r of control.eval(select)) {
+            await db.exec(insert, cols.map((c) => r[c] as string | number));
+            copied++;
+          }
+        } catch { /* the old table was never applied on this party */ }
+      };
+      await copy(`select StrandId, MemberId, Name from ${OLD_SCHEMA}.Nickname`,
+        `insert or ignore into ${T('Nickname')} (StrandId, MemberId, Name) values (?, ?, ?)`, ['StrandId', 'MemberId', 'Name']);
+      await copy(`select StrandId, Text, UpdatedAt from ${OLD_SCHEMA}.StrandNote`,
+        `insert or ignore into ${T('StrandNote')} (StrandId, Text, UpdatedAt) values (?, ?, ?)`, ['StrandId', 'Text', 'UpdatedAt']);
+      await copy(`select StrandId, Device, Position, SetAt from ${OLD_SCHEMA}.ReadMark`,
+        `insert or ignore into ${T('ReadMark')} (StrandId, Device, Position, SetAt) values (?, ?, ?, ?)`, ['StrandId', 'Device', 'Position', 'SetAt']);
     }
-    return node;
+    await db.exec(`insert or replace into ${T('Meta')} (Key, Value) values ('copied', ?)`, [new Date().toISOString()]);
+    console.info(`[private-store] ${copied} earlier row(s) copied into the ${PRIVATE_EXTENSION_ID} extension`);
+  }
+
+  /**
+   * Changes made here (names, notes, read marks) that have not yet reached the user's other
+   * machines: the extension's write queue holds them until they do.
+   */
+  saving(): boolean {
+    return (this.opened?.handle.offline.queueState().depth ?? 0) > 0;
+  }
+
+  /** Told when {@link saving} changes. */
+  onSaving(listener: () => void): () => void {
+    this.savingListeners.add(listener);
+    return () => { this.savingListeners.delete(listener); };
+  }
+
+  private reportSaving(): void {
+    const now = this.saving();
+    if (now === this.lastSaving) return;
+    this.lastSaving = now;
+    for (const l of this.savingListeners) l();
   }
 
   /** Every nickname: `strandId\nmemberId` → name. */
   async nicknames(): Promise<Map<string, string>> {
-    const node = await this.ready();
+    const db = (await this.handle()).database;
     const out = new Map<string, string>();
-    for await (const r of node.getControlDatabase()!.getDatabase().eval(
-      `select StrandId, MemberId, Name from ${PRIVATE_SCHEMA}.Nickname`)) {
+    for await (const r of db.eval(`select StrandId, MemberId, Name from ${T('Nickname')}`)) {
       out.set(key(r.StrandId as string, r.MemberId as string), r.Name as string);
     }
     return out;
@@ -111,35 +183,28 @@ export class PrivateStore {
    * changed (or removed) on every member that carries it, not only this one (story 30).
    */
   async setNickname(strandId: string, memberId: string, name: string | null, everywhere = false): Promise<void> {
-    const node = await this.ready();
-    const control = node.getControlDatabase()!;
+    const db = (await this.handle()).database;
     const trimmed = name?.trim() ?? '';
-    const t0 = Date.now();
     const previous = everywhere ? (await this.nicknames()).get(key(strandId, memberId)) : undefined;
     if (previous !== undefined) {
-      await control.execWrite(trimmed
-        ? `update ${PRIVATE_SCHEMA}.Nickname set Name = ? where Name = ?`
-        : `delete from ${PRIVATE_SCHEMA}.Nickname where Name = ?`,
-        trimmed ? [trimmed, previous] : [previous], 'rename nickname everywhere');
-      console.info(`[private-store] nickname "${previous}" ${trimmed ? 'renamed' : 'cleared'} everywhere in ${Date.now() - t0} ms`);
+      await db.exec(trimmed
+        ? `update ${T('Nickname')} set Name = ? where Name = ?`
+        : `delete from ${T('Nickname')} where Name = ?`,
+        trimmed ? [trimmed, previous] : [previous]);
       return;
     }
     if (trimmed) {
-      await control.execWrite(`insert or replace into ${PRIVATE_SCHEMA}.Nickname (StrandId, MemberId, Name) values (?, ?, ?)`,
-        [strandId, memberId, trimmed], 'set nickname');
+      await db.exec(`insert or replace into ${T('Nickname')} (StrandId, MemberId, Name) values (?, ?, ?)`, [strandId, memberId, trimmed]);
     } else {
-      await control.execWrite(`delete from ${PRIVATE_SCHEMA}.Nickname where StrandId = ? and MemberId = ?`,
-        [strandId, memberId], 'clear nickname');
+      await db.exec(`delete from ${T('Nickname')} where StrandId = ? and MemberId = ?`, [strandId, memberId]);
     }
-    // A control-database write, which every machine of the party takes part in: timed for the log.
-    console.info(`[private-store] nickname ${trimmed ? 'set' : 'cleared'} in ${Date.now() - t0} ms`);
   }
 
   /** Every strand note: strandId → text. */
   async notes(): Promise<Map<string, string>> {
-    const node = await this.ready();
+    const db = (await this.handle()).database;
     const out = new Map<string, string>();
-    for await (const r of node.getControlDatabase()!.getDatabase().eval(`select StrandId, Text from ${PRIVATE_SCHEMA}.StrandNote`)) {
+    for await (const r of db.eval(`select StrandId, Text from ${T('StrandNote')}`)) {
       out.set(r.StrandId as string, r.Text as string);
     }
     return out;
@@ -147,23 +212,21 @@ export class PrivateStore {
 
   /** Set a strand's note, or (`null` or blank) remove it. */
   async setNote(strandId: string, text: string | null): Promise<void> {
-    const node = await this.ready();
-    const control = node.getControlDatabase()!;
+    const db = (await this.handle()).database;
     const trimmed = text?.trim() ?? '';
     if (trimmed) {
-      await control.execWrite(`insert or replace into ${PRIVATE_SCHEMA}.StrandNote (StrandId, Text, UpdatedAt) values (?, ?, ?)`,
-        [strandId, trimmed.slice(0, 500), new Date().toISOString()], 'set strand note');
+      await db.exec(`insert or replace into ${T('StrandNote')} (StrandId, Text, UpdatedAt) values (?, ?, ?)`,
+        [strandId, trimmed.slice(0, 500), new Date().toISOString()]);
     } else {
-      await control.execWrite(`delete from ${PRIVATE_SCHEMA}.StrandNote where StrandId = ?`, [strandId], 'clear strand note');
+      await db.exec(`delete from ${T('StrandNote')} where StrandId = ?`, [strandId]);
     }
   }
 
   /** Where the user has read to, per strand: the mark set most recently by any of their devices. */
   async readMarks(): Promise<Map<string, ReadMark>> {
-    const node = await this.ready();
+    const db = (await this.handle()).database;
     const out = new Map<string, ReadMark>();
-    for await (const r of node.getControlDatabase()!.getDatabase().eval(
-      `select StrandId, Position, SetAt from ${PRIVATE_SCHEMA}.ReadMark`)) {
+    for await (const r of db.eval(`select StrandId, Position, SetAt from ${T('ReadMark')}`)) {
       const mark = { position: r.Position as string, setAt: Number(r.SetAt) };
       const prior = out.get(r.StrandId as string);
       if (!prior || mark.setAt > prior.setAt) out.set(r.StrandId as string, mark);
@@ -173,10 +236,9 @@ export class PrivateStore {
 
   /** This device's mark for a strand (`device`: its peer id). */
   async setReadMark(strandId: string, device: string, mark: ReadMark): Promise<void> {
-    const node = await this.ready();
-    await node.getControlDatabase()!.execWrite(
-      `insert or replace into ${PRIVATE_SCHEMA}.ReadMark (StrandId, Device, Position, SetAt) values (?, ?, ?, ?)`,
-      [strandId, device, mark.position, mark.setAt], 'set read mark');
+    const db = (await this.handle()).database;
+    await db.exec(`insert or replace into ${T('ReadMark')} (StrandId, Device, Position, SetAt) values (?, ?, ?, ?)`,
+      [strandId, device, mark.position, mark.setAt]);
   }
 }
 

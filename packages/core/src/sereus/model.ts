@@ -1122,6 +1122,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
         await privateStore.setNote(id, text);
         for (const listener of [...privateListeners]) listener();
       }),
+      privateSaving: () => privateStore.saving(),
       setMuted: (id, muted) => attempt(() => strandPrefs.patch(id, { muted })),
       setArchived: (id, archived) => attempt(() => strandPrefs.patch(id, { archived })),
       state: id => attempt(async (): Promise<StrandState> => {
@@ -1432,6 +1433,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
       cadre: cadreClient.changes.cadre,
       cadrons: cadreClient.changes.invitations,
       reachability: cadreClient.changes.reachability,
+      privateSaving: onChange => privateStore.onSaving(onChange),
       busy(onChange) {
         busyListeners.add(onChange);
         return () => { busyListeners.delete(onChange); };

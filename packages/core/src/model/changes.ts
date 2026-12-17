@@ -18,6 +18,8 @@ export interface ChangesModel {
   cadrons(onChange: () => void): () => void;
   /** This device's notifier registration changed, a test was sent, or an offer was made. */
   notifier(onChange: () => void): () => void;
+  /** `strands.privateSaving()` changed. */
+  privateSaving(onChange: () => void): () => void;
   /** `strands.busy()` changed. */
   busy(onChange: () => void): () => void;
 }

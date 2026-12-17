@@ -4,10 +4,10 @@
  * for the relay-only topology phones live in.
  */
 import { nodeFileAccess } from './node-files.js';
-import { CadreNode, InMemoryKeyStore } from '@serfab/cadre-core';
+import { CadreNode, controlStorageScope, InMemoryKeyStore } from '@serfab/cadre-core';
 import { runOwnerGenesis } from '@serfab/cadre-core/edge-node';
 import { memoryNodeStorage, type OpenNodeStorage } from '@optimystic/db-p2p';
-import { FileKVStore } from '@optimystic/db-p2p-storage-fs';
+import { FileKVStore, fileNodeStorage } from '@optimystic/db-p2p-storage-fs';
 import { FileBootstrapPeerStore } from '@serfab/cadre-core/bootstrap-peer-store-file';
 import { FileEnrolledMachineStore } from '@serfab/cadre-core/enrolled-machine-store-file';
 import { FileStrandNetworkStateStore } from '@serfab/cadre-core/strand-network-state-file';
@@ -128,10 +128,17 @@ export async function createTestParty(tag: string, opts: {
     nodeClass: 'device',
     strandFilter: { mode: 'sAppId', sAppId: CHAT_SAPP_ID },
     storage: {
-      // Memoized per scope, so a strand that stops and starts again reads what it wrote.
+      // Memoized per scope, so a strand that stops and starts again reads what it wrote. The
+      // control scope is on disk: an extension (chat's private tables, the notifier) journals its
+      // write queue there, and refuses a store that a crash would lose.
       open: async (scope: string) => {
         let storage = scopes.get(scope);
-        if (!storage) scopes.set(scope, (storage = memoryNodeStorage()));
+        if (!storage) {
+          storage = scope === controlStorageScope(partyId)
+            ? fileNodeStorage(join(saved.nodeDir, 'control-blocks'))
+            : memoryNodeStorage();
+          scopes.set(scope, storage);
+        }
         return storage;
       },
     },

@@ -13,7 +13,7 @@ import type { StrandState, Member, Attachment, Invitation } from '@chat/core';
 import { useModel } from '../data/bind';
 import { useErrorText, useT } from '../i18n';
 import { useDataRevision } from '../mock/VariantContext';
-import { ActionSheet, Avatar, ListRow, Banner, PrivateTextSheet, SectionHeader, StrandStatus } from '../components';
+import { ActionSheet, Avatar, ListRow, Banner, PrivateSavingLine, PrivateTextSheet, SectionHeader, StrandStatus } from '../components';
 import type { ActionSheetOption } from '../components';
 import { useTheme, typography, spacing } from '../theme';
 
@@ -228,6 +228,7 @@ export default function StrandDetail() {
         : !error ? <ActivityIndicator style={styles.loading} color={theme.textMuted} /> : null}
 
       <SectionHeader label={t('strand.noteSection')} />
+      <PrivateSavingLine />
       <ListRow
         testID="strand-note"
         title={note ?? t('strand.noteAdd')}

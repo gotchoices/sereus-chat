@@ -120,6 +120,11 @@ export interface StrandsModel {
   note(strandId: string): Promise<Result<string | null>>;
   /** Set (or, with null or blank, remove) the user's private note on a strand. Reaches nobody else. */
   setNote(strandId: string, text: string | null): Promise<Result<void>>;
+  /**
+   * Changes to the user's private data made here (names, notes, how far they have read) that have
+   * not yet reached their other machines. Synchronous; `changes.privateSaving` says when it changes.
+   */
+  privateSaving(): boolean;
   /** Device-local (story 33): never reaches the other members. */
   setMuted(strandId: string, muted: Muted): Promise<Result<void>>;
   /** Device-local (story 33): never reaches the other members. */

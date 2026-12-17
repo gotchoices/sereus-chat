@@ -471,7 +471,8 @@
     "startStrand": "Start a strand with them",
     "thisConversation": "This conversation",
     "whatThisIs": "What this is",
-    "you": "you"
+    "you": "you",
+    "privateSaving": "Saving to your machines…"
   },
   "strands": {
     "archived": "Archived",
