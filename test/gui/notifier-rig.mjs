@@ -44,6 +44,8 @@ const NOTICE_MS = 30_000;
 const QUIET_MS = 30_000;
 /** How soon the cadron must hear the device come back. */
 const PRESENCE_MS = 15_000;
+/** How long after turning off before nothing more may be sent (the deletion is a queued write). */
+const TURN_OFF_SETTLE_MS = Number(process.env.TURN_OFF_SETTLE_MS ?? 240_000);
 /** After leaving, longer than the cadron's own-write window (15 s). */
 const AWAY_MS = 25_000;
 
@@ -218,11 +220,13 @@ try {
     await sleep(1500);
     dev.tapText('Turn off');
     await dev.waitFor((xml) => /cadre-notifier-setup/.test(xml) && !/cadre-notifier-off/.test(xml), 60_000);
-    // The tables reach the cadron after the write: give it time.
-    await sleep(15_000);
+    // Turning off is a queued write to the cadre's tables, and the cadron sends until the deletion
+    // reaches it: accepted (sereus docs/cadre/notifier.md, limits). On the S7 that took over 2
+    // minutes, so the check waits TURN_OFF_SETTLE_MS before asking that nothing more is sent.
+    await sleep(TURN_OFF_SETTLE_MS);
     dev.home();
     await sleep(AWAY_MS);
-    await expectQuiet('7. turned off: no notice');
+    await expectQuiet(`7. turned off (${TURN_OFF_SETTLE_MS / 1000} s ago): no notice`);
   }
 
   const refused = sends.filter((s) => !s.ok);
