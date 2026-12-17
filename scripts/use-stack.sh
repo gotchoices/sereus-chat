@@ -203,7 +203,15 @@ for rel, kind in consumers():
             continue
         for name in PACKAGES:
             if name in b:
-                b[name] = spec_for(rel, name, MODE)
+                spec = spec_for(rel, name, MODE)
+                old = str(b[name])
+                # A yarn patch (apps/mobile/.yarn/patches) is kept while its version is the one
+                # being installed; a new version drops it, said aloud so the patch is re-checked.
+                if old.startswith('patch:') and MODE != 'local':
+                    if f"@npm%3A{spec}#" in old:
+                        continue
+                    print(f"{rel}: {name} {spec} drops its patch ({old.split('#')[-1]}); remove the patch file if the release carries the fix")
+                b[name] = spec
     peers = p.get('peerDependencies')
     if peers and MODE in ('npm', 'overlay'):
         for name in PACKAGES:

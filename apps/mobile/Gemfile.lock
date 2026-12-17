@@ -301,6 +301,7 @@ DEPENDENCIES
   fastlane
   logger
   mutex_m
+  nkf
   xcodeproj (< 1.26.0)
 
 RUBY VERSION

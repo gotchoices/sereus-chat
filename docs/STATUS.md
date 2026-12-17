@@ -1500,6 +1500,30 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
          hook in `apps/mobile/ios/Podfile` (from PR #1, for nitro on React Native ≤ 0.83) goes
          then.
 
+      **Branch `rn-0.89` (2026-12-17):** React Native 0.89.0, React 19.3, reanimated 4.8.1,
+      worklets 0.14.1, CLI 21.1.2; Android SDK 37, NDK 28.2, Kotlin 2.3.21, Gradle 9.4.1; iOS
+      starts in a `SceneDelegate` (the 0.89 template). webrtc 124 builds and works on both.
+      - **Bumped where the build demanded it:** safe-area-context 5.11.1 and screens 4.31.0
+        (Android APIs 0.89 removed), svg 15.16.2 (iOS image observer API).
+      - **Root `android/build.gradle` raises any library's compileSdk to ours:** 0.89's fbjni needs
+        36 or later; image-picker 8.3.0 fixes 35.
+      - **Patches (`apps/mobile/.yarn/patches/`), each worth reporting upstream.** A patch is pinned
+        to its package's version: bumping the package (`yarn up`, or `use-stack.sh` for cadre-rn,
+        which says so aloud) drops it, and the build or the regression suite then shows whether
+        the new release still needs it.
+        - `@serfab/cadre-rn`: 0.89's own `Event` has a getter-only `type`, and `progress-events`
+          (libp2p's dial progress) assigns it, so every dial failed ("could not reach the person
+          who invited you"). The polyfill adds a setter. Goes when cadre-rn carries the fix.
+        - `rn-leveldb` (iOS): `RCTCxxBridge` is gone; the runtime comes from the module's bridge.
+        - `react-native-quick-base64`, `react-native-svg` (Android): pre-generated codegen calls
+          the deprecated `invokeJavaMethod` overload, an error under `-Werror`.
+        - `react-native-vision-camera` 4.7.3 (iOS): two Swift overrides lose their `!`
+          (5.x is a rewrite of the scanner API).
+      - **Checked:** the regression suite on the S7 (all pass, on svg 15.15.1); joining by link and
+        making an invitation on svg 15.16.2 by hand; iOS simulator join-and-talk (Release).
+      - **Left:** the suite on the final build, a device build on iOS, the remaining major bumps
+        above (none needed to build), and dropping the glog hook.
+
 - [x] **Stack 2026-12-10: sereus 2.3.0, optimystic 1.32.0, quereus 6.1.1, libp2p 3.5.6.** The
       whole stack moves together: sereus now requires Quereus 6 and Optimystic 1.32, which bring
       libp2p 3.5. Fixes the two-Quereus install behind sereus#82.
