@@ -1,19 +1,13 @@
 name: Build iOS (unsigned simulator build)
 
-# Answers one question on every change: does the app still compile for iPhone?
-# It runs the existing `build_simulator` fastlane lane (Debug, iOS Simulator,
-# CODE_SIGNING_ALLOWED=NO). It holds no signing secrets, needs no Apple account
+# Answers one question when asked: does the app still compile for iPhone?
+# Run by hand (Actions → Build iOS → Run workflow), at milestones; nothing
+# triggers it automatically. It runs the existing `build_simulator` fastlane
+# lane (Debug, iOS Simulator, CODE_SIGNING_ALLOWED=NO). It holds no signing secrets, needs no Apple account
 # and publishes nothing; signed builds stay with `build_ipa` / `beta`, run by a
 # person. Standard GitHub-hosted macOS runners are free for public repositories.
 
 on:
-  pull_request:
-    paths:
-      - 'apps/mobile/**'
-      - 'packages/**'
-      - 'package.json'
-      - 'yarn.lock'
-      - '.github/workflows/build-ios.yml'
   workflow_dispatch:
 
 permissions:

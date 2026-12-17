@@ -1507,7 +1507,10 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         (Android APIs 0.89 removed), svg 15.16.2 (iOS image observer API).
       - **Root `android/build.gradle` raises any library's compileSdk to ours:** 0.89's fbjni needs
         36 or later; image-picker 8.3.0 fixes 35.
-      - **Patches (`apps/mobile/.yarn/patches/`), each worth reporting upstream:**
+      - **Patches (`apps/mobile/.yarn/patches/`), each worth reporting upstream.** A patch is pinned
+        to its package's version: bumping the package (`yarn up`, or `use-stack.sh` for cadre-rn,
+        which says so aloud) drops it, and the build or the regression suite then shows whether
+        the new release still needs it.
         - `@serfab/cadre-rn`: 0.89's own `Event` has a getter-only `type`, and `progress-events`
           (libp2p's dial progress) assigns it, so every dial failed ("could not reach the person
           who invited you"). The polyfill adds a setter. Goes when cadre-rn carries the fix.
