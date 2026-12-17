@@ -178,7 +178,7 @@ export class Device {
     if (!await this.waitFor((xml) => /Make an invitation/.test(xml), 60_000)) throw new Error('no invitation screen');
     this.tapText('Make an invitation');
     const xml = await this.waitFor((x) => /https:\/\/sereus\.org\/chat\/invite\/[^"\s]+/.test(x), 120_000);
-    if (!xml) throw new Error(`no invitation was made; screen: ${this.texts().slice(0, 6).join(' | ')}`);
+    if (!xml) throw new Error(`no invitation was made; screen: ${this.texts().join(' | ')}`);
     return xml.match(/https:\/\/sereus\.org\/chat\/invite\/[^"\s]+/)[0].replace(/&amp;/g, '&');
   }
   /** Wait until the screen shows something matching `test` (a function of the view tree). */
