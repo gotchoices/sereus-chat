@@ -7,43 +7,53 @@
  * (`./host.ts`) and returns the model plus `boot`, the start-up sequence the app runs
  * once its data is known to be usable.
  */
-import { FormationRejectedError, readOwnerPrivateKey, type StrandInstance } from '@serfab/cadre-core';
-import { buildInviteUrl, CHAT_SAPP_ID } from '../protocol/index.js';
+import { FormationRejectedError, StrandSeatUnobtainableError, type StrandInstance, type StrandSeatUnobtainableReason } from '@serfab/cadre-core';
+import { createCadreClient } from '@serfab/cadre-client/sereus';
+import { buildInviteUrl, CHAT_NOTICE, CHAT_SAPP_ID } from '../protocol/index.js';
 import type {
-  Attachment, ChatModel, Delivery, Invitation, InvitationPreview, Member, Message, Prefs, Reaction,
-  SearchBatch, StorageUsage, StrandState, StrandSummary, Visibility,
+  Attachment, ChatModel, Delivery, DriveFile, DriveFolder, DriveListing, Invitation, InvitationPreview, Member, Message, Prefs, Reaction,
+  SearchBatch, StorageUsage, StrandState, StrandSummary, StrandWork, Visibility,
 } from '../model/index.js';
 import { fail, INVITATION_VALIDITY, ok, pageMessages } from '../model/index.js';
-import { attempt, ChatFailure, explainJoinFailure, isTransientWriteFailure, withTimeout } from './errors.js';
+import { appOutdatedOf, attempt, ChatFailure, explainJoinFailure, isTransientWriteFailure, withTimeout } from './errors.js';
 import type { ChatHost } from './host.js';
 import { LocalRecords, OutgoingInvitations, StrandPrefsStore, SummaryCache } from './local-state.js';
 import {
-  addReaction, insertAttachments, insertMessage, newId, queryAttachments, queryMembers, queryMessages,
-  queryReactions, removeMessage, removeReaction, updateMessage, type AttachmentRow,
+  addReaction, countUnread, insertAttachments, insertMessage, newestFromOthers, newId, readForm, timeOf, queryAttachments, queryMembers, queryMessages,
+  queryReactions, removeMessage, removeReaction, storedJustBefore, updateMessage, type AttachmentRow,
 } from './operations.js';
-import { BlobNotHereError, CHUNK_SIZE, putBlob, readBlob } from './blob-store.js';
+import { ensureBenchHandler } from './bench.js';
+import { StrandDrive, DriveError, type DriveDb, type DriveFile as DriveFileRow, type DriveFolder as DriveFolderRow } from '@chat/strand-drive';
+import { DRIVE_PREFIX } from '../protocol/sapp.js';
+import { StrandFiles } from './strand-files.js';
 import { createChatStrand, foundChatStrandInBackground } from './sapp-strands.js';
-import { classifyClaimFailure, nodeReach, readNodeCode } from './node-code.js';
-import { ownerFingerprint, type CadreMachine, type CadreStatus } from '../model/index.js';
 import { StrandRuntime } from './strands.js';
 import { DeliveryTracker, type WriteTarget } from './delivery.js';
-import { PrivateStore } from './private-store.js';
+import { PrivateStore, type ReadMark } from './private-store.js';
 
 /** How long the strand list waits on one strand's preview or member read before using its cached row. */
 const LIST_READ_MS = 3000;
 /** How long to wait on a one-off control-network write before failing fast. */
 const CONTROL_OP_TIMEOUT_MS = 15_000;
-/** Bound on a claim: `claimNode` dials each address in turn (~115 s worst case when none answers). */
-const CLAIM_TIMEOUT_MS = 150_000;
-/** Bound on the control reads behind the machine list; with no cohort they can hang. */
-const CONTROL_READ_MS = 6000;
 /** How long an invitation stays good when the caller does not say: story 02's private-strand default. */
 const INVITE_EXPIRY_MS = INVITATION_VALIDITY.week;
 /** How long a join keeps asking while the inviter's new conversation is still starting. */
 const JOIN_STARTING_PATIENCE_MS = 60_000;
 const JOIN_STARTING_RETRY_MS = 3000;
+/** No seat yet, but the membership loop keeps working: another party's step can still seat us. */
+const SEAT_STILL_POSSIBLE: ReadonlySet<StrandSeatUnobtainableReason> = new Set<StrandSeatUnobtainableReason>([
+  'not-admitted', 'needs-another-party', 'party-key-unreadable',
+]);
 
 /** Node events after which a strand's database may have appeared or been replaced. */
+/** How long the busy signal leads the work it announces: a frame or two for the screen to draw it. */
+const BUSY_PAINT_MS = 150;
+/** A rotation visit holds a sleeping strand up this long before reading it… */
+const VISIT_WINDOW_MS = 15_000;
+/** …gives its read this long… */
+const VISIT_READ_MS = 10_000;
+/** …and a strand that keeps turning up nothing is visited at least this often. */
+const VISIT_MAX_EVERY_MS = 30 * 60 * 1000;
 const STRAND_UP_EVENTS = ['strand:started', 'strand:writable', 'strand:waking'] as const;
 /** Node events after which a strand's database is gone. */
 const STRAND_DOWN_EVENTS = ['strand:hibernating', 'strand:stopped'] as const;
@@ -58,7 +68,8 @@ export interface SereusModel {
   boot(): Promise<void>;
   /**
    * Resolves when work started in the background has settled (with `backgroundFounding`, a
-   * new conversation still starting). A short-lived host awaits it before stopping.
+   * new conversation still starting), and every file put here is held by another member too.
+   * A short-lived host awaits it, bounded, before stopping.
    */
   settle(): Promise<void>;
 }
@@ -84,9 +95,9 @@ async function retryAfterRestart<T>(write: () => Promise<T>, perf: (...a: unknow
 }
 
 /**
- * An attachment as the app sees it. With a blob (0.4.0 on), `held` is this device's cached copy,
- * if it has one: held means `local`, not yet means `fetching` (never absent). A row from before
- * 0.4.0 carries only the sender's own path, which means something on that device alone.
+ * An attachment as the app sees it. `held` is this device's viewable copy, if it has one: held
+ * means `local`, not yet means `fetching` (never absent). A row without a file (sent by a device
+ * that keeps no files) has nothing to fetch.
  */
 function toAttachment(a: AttachmentRow, held?: string | null): Attachment {
   const common = {
@@ -94,7 +105,7 @@ function toAttachment(a: AttachmentRow, held?: string | null): Attachment {
     mimeType: a.MimeType, name: a.Name, byteSize: a.ByteSize ?? null, durationMs: a.DurationMs ?? null,
   };
   if (a.Blob) return { ...common, uri: held ?? null, blob: a.Blob, locality: held ? 'local' : 'fetching' };
-  return { ...common, uri: a.Uri, locality: a.Uri ? 'local' : 'fetching' };
+  return { ...common, uri: null, locality: 'unreachable' };
 }
 
 /** The most an attachment may be by default (story 20: the user's own limit). */
@@ -125,6 +136,38 @@ export function createSereusModel(host: ChatHost): SereusModel {
     }
   }
   const nicknameIn = (all: Map<string, string>, strandId: string, memberId: string) => all.get(`${strandId}\n${memberId}`);
+
+  // READ MARKS (story 10): this device's copy at once; the user's other devices' through the
+  // private store, the newest setting winning. A mark is shared a few seconds after the last
+  // move, so scrolling through a conversation is one control write, not one per message.
+  const READ_SHARE_MS = 5_000;
+  const pendingShares = new Map<string, ReturnType<typeof setTimeout>>();
+  async function readMarksOrNone(): Promise<Map<string, ReadMark>> {
+    try { return await withTimeout(privateStore.readMarks(), LIST_READ_MS, 'read marks'); } catch (err) {
+      console.warn('[sereus-model] read marks from the other devices unavailable:', err instanceof Error ? err.message : err);
+      return new Map();
+    }
+  }
+  async function readMarkOf(strandId: string, shared?: Map<string, ReadMark>): Promise<ReadMark | null> {
+    const local = await records.readMark(strandId);
+    const other = (shared ?? await readMarksOrNone()).get(strandId) ?? null;
+    if (!local || !other) return local ?? other;
+    return other.setAt > local.setAt ? other : local;
+  }
+  async function setReadMark(strandId: string, mark: ReadMark, shareNow = false): Promise<void> {
+    await records.saveReadMark(strandId, mark);
+    const share = () => {
+      pendingShares.delete(strandId);
+      const me = runtime.peerId;
+      if (!me) return;
+      void privateStore.setReadMark(strandId, me, mark).catch(err =>
+        console.warn('[sereus-model] read mark not shared:', err instanceof Error ? err.message : err));
+    };
+    const pending = pendingShares.get(strandId);
+    if (pending) clearTimeout(pending);
+    if (shareNow) share(); else pendingShares.set(strandId, setTimeout(share, READ_SHARE_MS));
+    for (const l of privateListeners) l();
+  }
   const strandPrefs = new StrandPrefsStore(host);
   const summaries = new SummaryCache(host);
   const outgoing = new OutgoingInvitations(host);
@@ -133,9 +176,44 @@ export function createSereusModel(host: ChatHost): SereusModel {
   delivery.wire();
   void delivery.load();
 
+  // Development builds answer the raw-throughput bench on every strand node (`bench.ts`), so
+  // a test can time plain bytes against the same peer that attachments go to.
+  if (host.dev) {
+    host.node.on('strand:started', ({ strandId }) => {
+      const strand = host.node.node?.getStrands().get(strandId);
+      if (strand) void ensureBenchHandler(strand).catch(err => console.warn('[bench] handler not registered:', err instanceof Error ? err.message : err));
+    });
+  }
+
+  /**
+   * Files (attachments, the drive's files): bytes in the strand node's blob service, named by a
+   * row's `blobref` column (`strand-files.ts`). Without a host that keeps files, none move.
+   */
+  const strandFiles = host.files ? new StrandFiles(host.files, (...a: unknown[]) => perf(...a)) : null;
+
+  /**
+   * STRANDS A NEWER APP HAS MOVED ON (sereus 1.24). A strand records the highest app schema
+   * version any member applied and refuses an app below it: the node stops the strand and reports
+   * `strand:error` with an `AppSchemaOutdatedError`, once, and does not relaunch it. Listed as
+   * needing an update, and refused with `app-outdated` when opened.
+   */
+  const outdatedStrands = new Set<string>();
+  host.node.on('strand:error', ({ strandId, error }) => {
+    const outdated = appOutdatedOf(error);
+    if (!outdated) return;
+    outdatedStrands.add(strandId);
+    console.warn(`[sereus-model] strand ${strandId.slice(0, 8)} needs a newer app: schema ${outdated.strandSchemaVersion ?? '?'} here ${outdated.appSchemaVersion ?? '?'}`);
+    for (const listener of [...privateListeners]) listener();
+  });
+
+  /** Attachments being fetched in the background, so one fetch per attachment at a time. */
+  const prefetching = new Set<string>();
+
   /** Development-build step timings for the message path, tagged `[perf]`. */
   const perf = (...a: unknown[]) => { if (host.dev) console.info('[perf]', ...a); };
   const seenMessageIds = new Map<string, Set<string>>();
+  const seenAttachments = new Set<string>();
+  const seenLocalFiles = new Set<string>();
   /** Strands whose list reads are still running (see `strands.list`). */
   const listReadsInFlight = new Set<string>();
 
@@ -170,11 +248,16 @@ export function createSereusModel(host: ChatHost): SereusModel {
    */
   async function strandFor(strandId: string): Promise<StrandInstance> {
     if (!strandId) throw new ChatFailure('not-attached', 'No strand was named.');
+    if (outdatedStrands.has(strandId)) {
+      throw new ChatFailure('app-outdated', 'A newer version of the app has changed this strand. Update the app to open it.', { retryable: false });
+    }
     const node = requireNode();
     const pending = opening.get(strandId);
     if (pending && !node.getStrands().get(strandId)?.database) {
       await withTimeout(pending, OPENING_WAIT_MS, 'opening the conversation').catch(() => { /* reported below */ });
     }
+    // Left down at start-up as quiet (`StrandRuntime` start-up queue): start it now.
+    if (!node.getStrands().has(strandId)) await runtime.attachDeferred(strandId);
     const strand = node.getStrands().get(strandId);
     if (!strand) throw new ChatFailure('not-attached', `Strand ${strandId} is not attached on this device.`);
     // Hibernating, or already being woken (`starting` with no database yet — the app's
@@ -185,8 +268,12 @@ export function createSereusModel(host: ChatHost): SereusModel {
     return strand;
   }
 
-  /** An attached strand, without waking it (inviting into an existing conversation). */
-  function attachedStrand(strandId: string): StrandInstance {
+  /**
+   * An attached strand, without waking it (inviting into an existing conversation). One left
+   * down at start-up as quiet is started first: it was never attached.
+   */
+  async function attachedStrand(strandId: string): Promise<StrandInstance> {
+    if (!requireNode().getStrands().has(strandId)) await runtime.attachDeferred(strandId);
     const strand = requireNode().getStrands().get(strandId);
     if (!strand) throw new ChatFailure('not-attached', `Strand ${strandId} is not attached on this device.`);
     return strand;
@@ -272,23 +359,41 @@ export function createSereusModel(host: ChatHost): SereusModel {
     return Promise.all(rows.map(async a => {
       if (!a.Blob || !files) return toAttachment(a);
       const path = files.cachePath(a.Blob, a.Name);
-      return toAttachment(a, (await files.exists(path).catch(() => false)) ? path : null);
+      const here = await files.exists(path).catch(() => false);
+      return toAttachment(a, here ? path : null);
     }));
   }
 
   /**
-   * Store each attachment's file as a blob in the strand (docs/blobs.md) and keep this device's
-   * copy where any member's would be. Sizes are checked first, so nothing is written for a send
-   * that one file over the limit refuses. Without `host.files` the attachments pass as they are.
+   * Fetch attachments that have arrived as records but not as files, in the background, so a file
+   * spreads to the members who are online while its sender still is. Later lists retry what
+   * is not reachable yet.
+   */
+  function prefetchFiles(strandId: string, attachments: Attachment[]): void {
+    if (!strandFiles) return;
+    const max = host.maxAttachmentBytes ?? DEFAULT_MAX_ATTACHMENT_BYTES;
+    for (const a of attachments) {
+      const ref = (a as Attachment & { blob?: string | null }).blob;
+      if (!ref || a.locality === 'local' || (a.byteSize ?? 0) > max || prefetching.has(a.id)) continue;
+      prefetching.add(a.id);
+      void fetchAttachment(strandId, a.id)
+        .catch(() => {})
+        .finally(() => prefetching.delete(a.id));
+    }
+  }
+
+  /**
+   * Put each attachment's file into the strand (`strand-files.ts`), keeping this device's viewable
+   * copy where any member's would be. Sizes are checked first, so nothing moves for a send that one
+   * file over the limit refuses. Without a host that keeps files the attachments pass as they are.
    */
   async function storeAttachmentFiles(strand: StrandInstance, attachments: Attachment[]): Promise<Array<Attachment & { blob?: string | null }>> {
-    const files = host.files;
-    const toStore = files ? attachments.filter(a => a.uri && !a.blob) : [];
-    if (!files || !toStore.length) return attachments;
+    const toStore = strandFiles ? attachments.filter(a => a.uri && !a.blob) : [];
+    if (!strandFiles || !toStore.length) return attachments;
     const max = host.maxAttachmentBytes ?? DEFAULT_MAX_ATTACHMENT_BYTES;
     const sizes = new Map<Attachment, number>();
     for (const a of toStore) {
-      const size = await files.size(a.uri!);
+      const size = await strandFiles.size(a.uri!);
       if (size > max) {
         const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
         throw new ChatFailure('too-large', `${a.name ?? 'That file'} is ${mb(size)} MB; the limit is ${mb(max)} MB.`, { retryable: false });
@@ -298,46 +403,98 @@ export function createSereusModel(host: ChatHost): SereusModel {
     const out: Array<Attachment & { blob?: string | null }> = [];
     for (const a of attachments) {
       if (!sizes.has(a)) { out.push(a); continue; }
-      const { ref, size } = await putBlob(strand, files.read(a.uri!, CHUNK_SIZE));
-      const cached = files.cachePath(ref, a.name);
-      if (!(await files.exists(cached))) await files.write(cached, files.read(a.uri!, CHUNK_SIZE));
+      const { ref, size } = await strandFiles.put(strand, a.uri!, a.name);
       // The sender's own path is its device's business: the strand carries the ref.
       out.push({ ...a, uri: null, blob: ref, byteSize: size });
     }
     return out;
   }
 
+  /** Fetches under way, by strand and attachment: a second caller (a view and the background) shares one. */
+  const attachmentFetches = new Map<string, Promise<{ uri: string }>>();
+
   /** An attachment's bytes, assembled from the strand into this device's cached copy. */
-  async function fetchAttachment(strandId: string, attachmentId: string): Promise<{ uri: string }> {
-    const files = host.files;
-    if (!files) throw new ChatFailure('not-supported', 'This app cannot keep files.');
+  function fetchAttachment(strandId: string, attachmentId: string): Promise<{ uri: string }> {
+    const key = `${strandId} ${attachmentId}`;
+    let p = attachmentFetches.get(key);
+    if (!p) {
+      p = fetchAttachmentOnce(strandId, attachmentId).finally(() => attachmentFetches.delete(key));
+      attachmentFetches.set(key, p);
+    }
+    return p;
+  }
+
+  async function fetchAttachmentOnce(strandId: string, attachmentId: string): Promise<{ uri: string }> {
+    if (!strandFiles) throw new ChatFailure('not-supported', 'This app cannot keep files.');
     const strand = await strandFor(strandId);
     const row = (await queryAttachments(strand)).find(r => r.Id === attachmentId);
     if (!row) throw new ChatFailure('unavailable', 'That attachment has not arrived yet.', { retryable: true, reason: 'still-arriving' });
-    if (!row.Blob) {
-      if (row.Uri && await files.exists(row.Uri).catch(() => false)) return { uri: row.Uri };
-      throw new ChatFailure('unavailable', 'This attachment was sent without its file (by an older version of the app).', { retryable: false });
-    }
-    const path = files.cachePath(row.Blob, row.Name);
-    if (await files.exists(path).catch(() => false)) return { uri: path };
+    if (!row.Blob) throw new ChatFailure('unavailable', 'This attachment was sent without its file.', { retryable: false });
     const t0 = Date.now();
+    const already = await strandFiles.here(row.Blob, row.Name);
+    if (already) return { uri: already };
+    const uri = await strandFiles.bring(strand, row.Blob, row.Name);
+    perf('fetch', attachmentId.slice(0, 8), 'whole in', Date.now() - t0, 'ms');
+    // Lists showing it as "still arriving" re-read.
+    for (const listener of [...privateListeners]) listener();
+    return { uri };
+  }
+
+  // ------------------------------------------------------------------ the strand drive (story 23)
+
+  /** The strand's drive: rows in its database (`@chat/strand-drive`), files as blobs. */
+  function driveFor(strandId: string): StrandDrive {
+    return new StrandDrive({
+      db: async () => {
+        const d = (await strandFor(strandId)).database?.getDatabase();
+        if (!d) throw new ChatFailure('unavailable', 'The strand is not open here yet.', { retryable: true });
+        return d as unknown as DriveDb;
+      },
+      me: () => runtime.peerId ?? '',
+      schema: 'App',
+      prefix: DRIVE_PREFIX,
+      newId,
+    });
+  }
+
+  /** A drive rule, or a missing row, as the model's error kinds. */
+  async function inDrive<T>(op: () => Promise<T>): Promise<T> {
     try {
-      await files.write(path, readBlob(strand, row.Blob));
-      perf('fetch', attachmentId.slice(0, 8), 'whole in', Date.now() - t0, 'ms');
+      return await op();
     } catch (err) {
-      if (err instanceof BlobNotHereError) {
-        perf('fetch', attachmentId.slice(0, 8), 'still arriving:', err.missing === 'manifest' ? 'no manifest yet' : err.message);
-        throw new ChatFailure('unavailable', 'Still arriving: not every part of this file is here yet.', { retryable: true, reason: 'still-arriving' });
+      if (err instanceof DriveError) {
+        throw new ChatFailure(err.kind === 'invalid' ? 'invalid-input' : err.kind, err.message, { retryable: false });
       }
       throw err;
     }
-    // Lists showing it as "still arriving" re-read.
-    for (const listener of [...privateListeners]) listener();
-    return { uri: path };
   }
+
+  async function driveNames(strandId: string): Promise<(id: string) => string> {
+    const strand = await strandFor(strandId);
+    const nicknames = await nicknamesOrNone();
+    const names = new Map((await queryMembers(strand)).map(r => [r.Id, nicknameIn(nicknames, strandId, r.Id) || r.Name]));
+    return id => names.get(id) ?? id.slice(-6);
+  }
+
+  async function toDriveFile(strandId: string, f: DriveFileRow, nameOf: (id: string) => string): Promise<DriveFile> {
+    const files = host.files;
+    const path = files?.cachePath(f.blob, f.name);
+    const here = path ? await files!.exists(path).catch(() => false) : false;
+    return {
+      id: f.id, folderId: f.folderId, name: f.name, size: f.size, mimeType: f.mimeType,
+      addedBy: f.addedBy, addedByName: nameOf(f.addedBy), addedAt: f.addedAt, expiresAt: f.expiresAt,
+      fingerprint: f.fingerprint, mine: f.mine, here, uri: here ? path! : null,
+    };
+  }
+
+  const toDriveFolder = (f: DriveFolderRow, nameOf: (id: string) => string): DriveFolder => ({
+    id: f.id, parentId: f.parentId, name: f.name, createdBy: f.createdBy, createdByName: nameOf(f.createdBy),
+    createdAt: f.createdAt, addPolicy: f.addPolicy, mine: f.mine, canAdd: f.canAdd,
+  });
 
   async function listMessages(strandId: string): Promise<Message[]> {
     const t0 = Date.now();
+    lastViewedStrand = strandId;
     const strand = await strandFor(strandId);
     const [rows, reactions, atts] = await Promise.all([
       queryMessages(strand),
@@ -353,7 +510,19 @@ export function createSereusModel(host: ChatHost): SereusModel {
       perf('listMessages', rows.length, 'rows in', Date.now() - t0, 'ms');
     }
     const attByMessage = new Map<string, Attachment[]>();
-    for (const a of await withLocality(atts)) {
+    const located = await withLocality(atts);
+    prefetchFiles(strandId, located);
+    if (host.dev) {
+      // When each attachment's row, then its file, first shows here, against the message's send time.
+      const sentAt = new Map(rows.map(r => [r.Id, Date.parse(r.Timestamp)]));
+      const ago = (a: Attachment) => `${((Date.now() - (sentAt.get(a.messageId!) ?? Date.now())) / 1000).toFixed(1)} s after it was sent`;
+      for (const a of located) {
+        const key = `${strandId}\n${a.id}`;
+        if (!seenAttachments.has(key)) { seenAttachments.add(key); perf('attachment row', a.id.slice(0, 8), a.locality, ago(a)); }
+        if (a.locality === 'local' && !seenLocalFiles.has(key)) { seenLocalFiles.add(key); perf('file here', a.id.slice(0, 8), ago(a)); }
+      }
+    }
+    for (const a of located) {
       const list = attByMessage.get(a.messageId!) ?? [];
       list.push(a);
       attByMessage.set(a.messageId!, list);
@@ -386,6 +555,144 @@ export function createSereusModel(host: ChatHost): SereusModel {
     return mark ? { delivery: mark } : {};
   }
 
+  /** The strand whose messages were read last: the one on screen, as far as the core can tell. */
+  let lastViewedStrand: string | null = null;
+  /** Strands `awaken` is waking now, so the list says "connecting" rather than "asleep". */
+  const wakesInFlight = new Set<string>();
+  let awakening: Promise<{ woken: string[]; asleep: string[] }> | null = null;
+
+  /**
+   * AFTER A RETURN, NOT EVERY STRAND AT ONCE. Each strand is its own node; on the S7, waking 11
+   * back to back blocked the JavaScript thread for a minute, one timer 42 s late
+   * (docs/STATUS.md, 2026-11-17). So: the strand on screen, then the most recently active,
+   * one at a time with a pause; the rest stay asleep until opened (`strandFor` wakes them).
+   */
+  async function awaken(first: string | null): Promise<{ woken: string[]; asleep: string[] }> {
+    const node = host.node.node;
+    if (!node) return { woken: [], asleep: [] };
+    const sleeping = [...node.getStrands()].filter(([, s]) => s.status === 'hibernating').map(([id]) => id);
+    if (!sleeping.length) return { woken: [], asleep: [] };
+    const cached = await summaries.read();
+    const lastAt = (id: string) => Date.parse(cached[id]?.lastMessage?.timestamp ?? '') || 0;
+    const byRecent = [...sleeping].sort((x, y) => lastAt(y) - lastAt(x));
+    const now = Date.now();
+    // The host's policy (`ChatHost.strandStart`); without one, every strand.
+    const policy = host.strandStart;
+    const chosen = byRecent.filter((id, i) => !policy || i < policy.recentCount || now - lastAt(id) < policy.recentMs);
+    const order = first && sleeping.includes(first) ? [first, ...chosen.filter(id => id !== first)] : chosen;
+    const woken: string[] = [];
+    for (const [i, id] of order.entries()) {
+      if (node.getStrands().get(id)?.status !== 'hibernating') continue;
+      if (i > 0 && policy?.gapMs) await new Promise<void>(r => setTimeout(() => r(), policy.gapMs));
+      wakesInFlight.add(id);
+      const t0 = Date.now();
+      try {
+        await busyWhile('waking', () => node.wakeStrand(id));
+        woken.push(id);
+        perf('awaken', id.slice(0, 8), 'in', Date.now() - t0, 'ms');
+      } catch (err) {
+        console.warn('[sereus-model] waking', id.slice(0, 8), 'failed:', err instanceof Error ? err.message : err);
+      } finally {
+        wakesInFlight.delete(id);
+      }
+    }
+    return { woken, asleep: sleeping.filter(id => !woken.includes(id)) };
+  }
+
+  // ── Strand work the user may notice ─────────────────────────────────────────────
+  //
+  // On a slow phone, starting or waking a strand blocks the JavaScript thread for seconds. The
+  // app shows why (`strands.busy`) with a native spinner, which keeps turning while JavaScript is
+  // blocked: so the signal goes out, and the work waits a moment for the screen to draw it.
+  const busyCounts = new Map<StrandWork, number>();
+  const busyListeners = new Set<() => void>();
+  const currentBusy = (): StrandWork | null =>
+    (['starting', 'waking', 'checking'] as const).find(k => (busyCounts.get(k) ?? 0) > 0) ?? null;
+  async function busyWhile<T>(kind: StrandWork, run: () => Promise<T>): Promise<T> {
+    busyCounts.set(kind, (busyCounts.get(kind) ?? 0) + 1);
+    busyListeners.forEach(fn => fn());
+    try {
+      await new Promise<void>(r => setTimeout(() => r(), BUSY_PAINT_MS));
+      return await run();
+    } finally {
+      busyCounts.set(kind, (busyCounts.get(kind) ?? 1) - 1);
+      busyListeners.forEach(fn => fn());
+    }
+  }
+  runtime.busyWhile = run => busyWhile('starting', run);
+  /** When the user last touched or typed (`strands.interacted`). */
+  let interactedAt = 0;
+
+  // ── The rotation: sleeping strands visited one at a time while the app is in front ──
+  //
+  // A sleeping strand hears nothing, and in a two-member strand the other member's writes wait
+  // in their outbox until this device takes part (every write needs both). So, while the app is
+  // in front, one sleeping strand at a time is woken for a short window, read, and put back to
+  // sleep unless something new arrived. A STAND-IN for gotchoices/sereus#66 (asking one's own
+  // cadre what changed, then waking only those strands); docs/STATUS.md tracks it.
+  const visitedAt = new Map<string, number>();
+  /** How long until a strand is due again: doubles each visit that finds nothing. */
+  const visitEvery = new Map<string, number>();
+  let rotation: ReturnType<typeof setInterval> | null = null;
+  let visiting = false;
+
+  function rotate(on: boolean): void {
+    const ms = host.strandStart?.rotateMs;
+    if (!on || !ms) {
+      if (rotation) clearInterval(rotation as never);
+      rotation = null;
+      return;
+    }
+    if (rotation) return;
+    rotation = setInterval(() => { void visitOne(ms); }, ms);
+  }
+
+  async function visitOne(baseMs: number): Promise<void> {
+    const node = host.node.node;
+    if (visiting || awakening || runtime.starting() || !node) return;
+    const now = Date.now();
+    // Not while the user is using the app: a visit can pause it for a few seconds.
+    if (now - interactedAt < (host.strandStart?.idleMs ?? 0)) return;
+    const sleeping = [
+      ...runtime.deferredIds(),
+      ...[...node.getStrands()].filter(([id, s]) => s.status === 'hibernating' && !wakesInFlight.has(id)).map(([id]) => id),
+    ];
+    const due = sleeping
+      .filter(id => now - (visitedAt.get(id) ?? 0) >= (visitEvery.get(id) ?? baseMs))
+      .sort((x, y) => (visitedAt.get(x) ?? 0) - (visitedAt.get(y) ?? 0));
+    const id = due[0];
+    if (!id) return;
+    visiting = true;
+    wakesInFlight.add(id);
+    const t0 = Date.now();
+    try {
+      const before = Date.parse((await summaries.read())[id]?.lastMessage?.timestamp ?? '') || 0;
+      await busyWhile('checking', async () => { if (!(await runtime.attachDeferred(id))) await node.wakeStrand(id); });
+      // Long enough for the other members to reach this node and land what they queued.
+      await new Promise<void>(r => setTimeout(() => r(), VISIT_WINDOW_MS));
+      const strand = node.getStrands().get(id);
+      if (!strand?.database) return;
+      const latest = await withTimeout(queryMessages(strand, 1), VISIT_READ_MS, 'a visit read');
+      const after = Date.parse(latest[latest.length - 1]?.Timestamp ?? '') || 0;
+      visitedAt.set(id, Date.now());
+      if (after > before || lastViewedStrand === id) {
+        // Something new (or the user opened it meanwhile): it stays up; the list re-reads it.
+        visitEvery.delete(id);
+        perf('visit', id.slice(0, 8), 'news: stays awake,', Date.now() - t0, 'ms');
+      } else {
+        visitEvery.set(id, Math.min((visitEvery.get(id) ?? baseMs) * 2, VISIT_MAX_EVERY_MS));
+        await busyWhile('checking', () => node.hibernateStrand(id));
+        perf('visit', id.slice(0, 8), 'nothing new: asleep again,', Date.now() - t0, 'ms');
+      }
+    } catch (err) {
+      visitedAt.set(id, Date.now());
+      console.warn('[sereus-model] visiting', id.slice(0, 8), 'failed:', err instanceof Error ? err.message : err);
+    } finally {
+      wakesInFlight.delete(id);
+      visiting = false;
+    }
+  }
+
   async function listStrands(): Promise<StrandSummary[]> {
     // Bring the node up in the BACKGROUND — never block the list on it, so an empty or
     // partial list renders at once and fills in as strands open.
@@ -398,7 +705,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
     const prefsById = await strandPrefs.all();
     const cached = await summaries.read();
     const me = runtime.peerId ?? '';
-    const [nicknames, notes] = await Promise.all([nicknamesOrNone(), notesOrNone()]);
+    const [nicknames, notes, marks] = await Promise.all([nicknamesOrNone(), notesOrNone(), readMarksOrNone()]);
 
     // EACH STRAND READ IN PARALLEL, AND BOUNDED. A read can wait on a slow member
     // (Optimystic#25); on the S7 one took 61 s. Past LIST_READ_MS a strand's row falls
@@ -411,7 +718,16 @@ export function createSereusModel(host: ChatHost): SereusModel {
         muted: prefsById[id]?.muted ?? 'none', archived: prefsById[id]?.archived ?? false,
       } as const;
       // A timed-out read keeps running; while it does, do not start another.
-      if (listReadsInFlight.has(id) && last) return { ...last, ...local };
+      // Read to (or past) the newest message this row knows of: nothing is unread, whatever an
+      // earlier count said, even while this strand's reads are slow.
+      const mark = await readMarkOf(id, marks);
+      const readUpTo = (row: { lastMessage?: StrandSummary['lastMessage'] } | undefined) =>
+        !!mark && !!row?.lastMessage && timeOf(row.lastMessage.timestamp) <= timeOf(mark.position);
+      if (listReadsInFlight.has(id) && last) {
+        const count = readUpTo(last) ? 0 : last.unreadCount ?? 0;
+        if (count) console.info('[unread] list (a read still running)', id.slice(0, 8), 'mark', mark?.position ?? 'none', 'newest known', last.lastMessage?.timestamp ?? 'none', 'count', count);
+        return { ...last, ...local, unreadCount: count };
+      }
       const messagesRead = queryMessages(strand, 1);
       const membersRead = queryMembers(strand);
       listReadsInFlight.add(id);
@@ -447,7 +763,27 @@ export function createSereusModel(host: ChatHost): SereusModel {
         isGroup = last?.isGroup ?? false;
         memberCount = last?.memberCount ?? 1;
       }
-      return { id, title, isGroup, memberCount, lastMessage: preview, ...local, note: notes.get(id) ?? null };
+      // HOW MUCH IS UNREAD (story 10): messages from others past the user's read mark. A strand
+      // with no mark anywhere is marked read where it stands, so nothing old reads as new.
+      let unreadCount = readUpTo({ lastMessage: preview }) ? 0 : last?.unreadCount ?? 0;
+      if (!mark) {
+        // No mark anywhere yet (a strand from before read marks): read up to the newest message
+        // from others, so nothing old reads as new. Kept on this device only (seeding every
+        // strand at once must not be a control write each); setAt 0, so a mark actually set wins.
+        let seed: string | null = null;
+        if (me) {
+          try { seed = await withTimeout(newestFromOthers(strand, me), LIST_READ_MS, 'newest from others'); } catch { seed = preview?.timestamp ?? null; }
+        }
+        console.info('[unread] no read mark for', id.slice(0, 8), '- marked read at', seed ?? '(nothing from others)');
+        await records.saveReadMark(id, { position: seed ?? '', setAt: 0 });
+        unreadCount = 0;
+      } else if (me) {
+        try { unreadCount = await withTimeout(countUnread(strand, mark.position, me), LIST_READ_MS, 'unread count'); } catch (err) {
+          console.warn('[sereus-model] unread count unavailable for', id, err instanceof Error ? err.message : err);
+        }
+      }
+      if (unreadCount !== (last?.unreadCount ?? 0)) console.info('[unread] list', id.slice(0, 8), 'mark', mark?.position ?? 'none', 'newest', preview?.timestamp ?? 'none', 'count', unreadCount);
+      return { id, title, isGroup, memberCount, lastMessage: preview, ...local, unreadCount, note: notes.get(id) ?? null };
     }));
     const listed = rows.filter((r): r is StrandSummary => r !== null);
 
@@ -457,8 +793,16 @@ export function createSereusModel(host: ChatHost): SereusModel {
     const open = new Set(listed.map(s => s.id));
     for (const known of Object.values(cached)) {
       if (open.has(known.id) || hidden.has(known.id)) continue;
+      // Hibernated on purpose (`awaken` left it, or the app was away): asleep, not opening.
+      const asleep = (strands.get(known.id)?.status === 'hibernating' && !wakesInFlight.has(known.id))
+        || runtime.isDeferred(known.id);
+      // Not open, so not counted again: what was counted, unless read since to (or past) the
+      // newest message known.
+      const knownMark = await readMarkOf(known.id, marks);
+      const knownCount = knownMark && known.lastMessage && timeOf(known.lastMessage.timestamp) <= timeOf(knownMark.position) ? 0 : known.unreadCount ?? 0;
       listed.push({
-        ...known, unreadCount: 0, mentioned: false, draftPreview: null, pending: false, opening: true,
+        ...known, unreadCount: knownCount, mentioned: false, draftPreview: null, pending: false,
+        ...(outdatedStrands.has(known.id) ? { needsUpdate: true } : asleep ? { asleep: true } : { opening: true }),
         note: notes.get(known.id) ?? null,
         muted: prefsById[known.id]?.muted ?? 'none', archived: prefsById[known.id]?.archived ?? false,
       });
@@ -554,15 +898,18 @@ export function createSereusModel(host: ChatHost): SereusModel {
     let t = t0;
     const step = (name: string) => { const n = Date.now(); perf('invite', name, n - t, 'ms'); t = n; };
     const node = requireNode();
-    // Precondition FIRST: with no dialable address nobody could ever answer. Story 02
-    // Alt A presents this as the ordinary starting position, never as a failure.
-    if (node.getMultiaddrs().length === 0) {
-      throw new ChatFailure('unreachable', 'There is nowhere for them to answer yet.');
-    }
+    // Precondition FIRST: somebody must be able to answer. This device does when it holds
+    // an address (a relay reservation, on a phone); so does one of the party's always-on
+    // machines with a public address, which the invitation names (story 42: a machine of
+    // your own instead of a relay). With neither, story 02 Alt A presents this as the
+    // ordinary starting position, never as a failure.
+    const answerer = await cadreClient.invitable();
+    if (!answerer.ok) throw new ChatFailure(answerer.error.kind, answerer.error.message, { reason: answerer.error.reason });
+    step(`answered by ${answerer.value}`);
     // With a `strandId` the conversation exists and its type was fixed at founding;
     // without one, the Private/Open choice is the point of the screen.
     const kind = input.visibility ?? 'private';
-    const picked = input.strandId ? attachedStrand(input.strandId) : await takePrepared(kind);
+    const picked = input.strandId ? await attachedStrand(input.strandId) : await takePrepared(kind);
     step(picked ? 'strand (existing or prepared)' : 'nothing prepared');
     // A new conversation is founded in the BACKGROUND (sereus 1.17, sereus#49): the
     // invitation needs only the published row, and nobody can redeem it before the strand
@@ -616,7 +963,10 @@ export function createSereusModel(host: ChatHost): SereusModel {
       await privateStore.setNote(strandId, input.note).catch(err =>
         console.warn('[sereus-model] could not keep the strand note:', err instanceof Error ? err.message : err));
     }
-    const token = node.encodeInvitation(invitation);
+    // Which addresses it names: the person's cadrons that reach from anywhere, few and best
+    // first (`@serfab/cadre-client`'s plan), not cadre-core's list, which can name a VPS cadron by
+    // loopback and private addresses alone. Kept as cadre-core made it on any problem.
+    const token = node.encodeInvitation(await cadreClient.invitations.withBootstrap(invitation));
     const minted: Invitation = {
       // The RAW token, which is unique (the encoded one's prefix is the same for all).
       id: invitation.token,
@@ -630,6 +980,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
       singleUse,
       spent: false,
       direction: 'outgoing',
+      newStrand: !input.strandId,
     };
     // Kept so it can be listed and shared again; a failure to remember it must not cost
     // the user the invitation they are looking at.
@@ -641,12 +992,17 @@ export function createSereusModel(host: ChatHost): SereusModel {
     return minted;
   }
 
+  /** Join first: strands this device already has wait to start until the join is through. */
+  function acceptInvitation(token: string): Promise<{ strandId: string; opening?: boolean }> {
+    return runtime.holdWhile(() => joinByInvitation(token));
+  }
+
   /**
    * Redeem an encoded invitation. Attach with `FormStrandResult.memberPrivateKey`, NOT
    * the invitation's key — a different key, and the wrong one yields a strand nobody can
    * read.
    */
-  async function acceptInvitation(token: string): Promise<{ strandId: string; opening?: boolean }> {
+  async function joinByInvitation(token: string): Promise<{ strandId: string; opening?: boolean }> {
     const node = await startedNode();
     const invitation = node.decodeInvitation(token);
     const profile = await records.profile();
@@ -655,9 +1011,8 @@ export function createSereusModel(host: ChatHost): SereusModel {
     // AN INVITATION CAN BE NEWER THAN ITS STRAND: since sereus 1.17 a new conversation is
     // published and its invitation minted before the strand has started (sereus#49), and
     // its row may not have reached the inviter's control store yet either. Redeemed in that
-    // window, formation answers `host-strand-unavailable` or `token-unknown`, both leaving
-    // the token unspent, so keep asking for a while rather than tell someone who opened a
-    // fresh link to try again.
+    // window, formation answers a retryable refusal, leaving the token unspent, so keep
+    // asking for a while rather than tell someone who opened a fresh link to try again.
     const deadline = Date.now() + JOIN_STARTING_PATIENCE_MS;
     for (;;) {
       try {
@@ -666,8 +1021,16 @@ export function createSereusModel(host: ChatHost): SereusModel {
         });
         break;
       } catch (err) {
-        const starting = err instanceof FormationRejectedError && (err.code === 'host-strand-unavailable' || err.code === 'token-unknown');
-        if (!starting || Date.now() + JOIN_STARTING_RETRY_MS > deadline) throw explainJoinFailure(err);
+        // Since sereus 2.1 each of the inviter's starting steps has its own retryable code, and
+        // a cadron that had only just become ready has answered a retryable `conflict`; a
+        // retryable refusal leaves the token unspent, so any of them is asked again.
+        const starting = err instanceof FormationRejectedError && err.retryable;
+        if (!starting || Date.now() + JOIN_STARTING_RETRY_MS > deadline) {
+          // Which refusal it was: several read the same to the user ("their side could not finish").
+          const code = err instanceof FormationRejectedError ? err.code : (err instanceof Error ? err.name : 'unknown');
+          console.warn(`[accept] join failed: ${code}${err instanceof FormationRejectedError ? ` (retryable ${err.retryable})` : ''}: ${err instanceof Error ? err.message : String(err)}`);
+          throw explainJoinFailure(err);
+        }
         console.info(`[accept] their side is still starting (${err.code}); asking again`);
         await new Promise<void>(r => setTimeout(() => r(), JOIN_STARTING_RETRY_MS));
       }
@@ -687,6 +1050,12 @@ export function createSereusModel(host: ChatHost): SereusModel {
       : { Id: strandId, MemberPrivateKey: null, Type: 'o' as const, FounderOwnerKey: null, FounderPeerId: null };
     // REMEMBER FIRST, ATTACH SECOND: `memberPrivateKey` is delivered exactly once.
     await runtime.joined.remember(joinedRow);
+    // Known from now on, as a strand this device invited to is: listed while it opens, and
+    // started at the next launch by how recently it was active, not as never seen.
+    await summaries.save([{
+      id: strandId, title: 'Waiting for someone to join', isGroup: false, memberCount: 1, lastMessage: null,
+      avatarUri: null, unreadCount: 0, mentioned: false, muted: 'none', draftPreview: null, archived: false, pending: false,
+    }]);
 
     const t0 = Date.now();
     const tick = host.dev ? setInterval(() => {
@@ -702,6 +1071,14 @@ export function createSereusModel(host: ChatHost): SereusModel {
       await runtime.registerSelf(instance);
       if (host.dev) console.info(`[accept] ✓ attached in ${Date.now() - t0}ms`);
     } catch (err) {
+      // NO SEAT, AND NOTHING THIS DEVICE CAN DO: since sereus 2.1 the membership loop says so
+      // (`StrandSeatUnobtainableError`). The strand stays readable; writes would be refused.
+      // For the reasons the loop keeps working on, someone else's step can still seat us, so
+      // those stay "opening"; the rest are final and the person needs a new invitation.
+      if (err instanceof StrandSeatUnobtainableError && !SEAT_STILL_POSSIBLE.has(err.reason)) {
+        console.warn(`[accept] joined, but no seat: ${strandId} (${err.reason})`);
+        throw explainJoinFailure(err);
+      }
       // The join itself worked: the token is spent and the strand is remembered, so
       // failing here would offer a retry that cannot succeed. Report it opening; the
       // remembered join is attached again in the background and at the next start.
@@ -714,8 +1091,15 @@ export function createSereusModel(host: ChatHost): SereusModel {
     return { strandId };
   }
 
-  /** One claim at a time. */
-  let claiming = false;
+  /**
+   * The cadre: machines, claiming, owner key backup, relays and reachability, from
+   * `@serfab/cadre-client` (the UI-agnostic package other Sereus apps can use too).
+   */
+  const cadreClient = createCadreClient(
+    { node: host.node, ownerKeyStore: host.ownerKeyStore, preferences: host.slot('cadronPreferences'),
+      notifierState: host.slot('notifierState') },
+    { controlOpMs: CONTROL_OP_TIMEOUT_MS, notice: CHAT_NOTICE, notifierSAppId: CHAT_SAPP_ID },
+  );
 
   const model: ChatModel = {
     strands: {
@@ -725,6 +1109,13 @@ export function createSereusModel(host: ChatHost): SereusModel {
       async settling() { return !runtime.hasSwept(); },
       async bootError() { return runtime.bootError(); },
       retryBoot: () => attempt(() => runtime.boot()),
+      awaken: opts => attempt(() => {
+        awakening ??= awaken(opts?.first ?? lastViewedStrand).finally(() => { awakening = null; });
+        return awakening;
+      }),
+      rotate,
+      busy: currentBusy,
+      interacted() { interactedAt = Date.now(); },
       settings: id => attempt(() => strandPrefs.get(id)),
       note: id => attempt(async () => (await privateStore.notes()).get(id) ?? null),
       setNote: (id, text) => attempt(async () => {
@@ -776,8 +1167,24 @@ export function createSereusModel(host: ChatHost): SereusModel {
       }),
       draft: id => attempt(() => records.draft(id)),
       saveDraft: (id, text) => attempt(() => records.saveDraft(id, text)),
-      readCursor: id => attempt(() => records.readCursor(id)),
-      saveReadCursor: (id, messageId) => attempt(() => records.saveReadCursor(id, messageId)),
+      readPosition: id => attempt(async () => (await readMarkOf(id))?.position ?? null),
+      markRead: (id, given) => attempt(async () => {
+        // Kept in the form reads return. Only this device's copy is checked: waiting on the other
+        // devices' marks would delay the list seeing it, and only ever moving forward is all
+        // this check is for.
+        const timestamp = readForm(given);
+        const current = await records.readMark(id);
+        if (current && timeOf(current.position) >= timeOf(timestamp)) return;
+        console.info('[unread] read', id.slice(0, 8), 'to', timestamp, 'from', current?.position ?? 'none');
+        await setReadMark(id, { position: timestamp, setAt: Date.now() });
+      }),
+      markUnread: id => attempt(async () => {
+        const strand = await strandFor(id);
+        const newest = await newestFromOthers(strand, requirePeerId());
+        if (!newest) return;
+        // Just before it: that message, and anything after it from others, counts again.
+        await setReadMark(id, { position: storedJustBefore(newest), setAt: Date.now() }, true);
+      }),
     },
 
     members: {
@@ -806,7 +1213,15 @@ export function createSereusModel(host: ChatHost): SereusModel {
     },
 
     invitations: {
-      create: input => attempt(() => createInvitation(input)),
+      // A strand joined or made here starts with nothing read: what others say in it is new to
+      // the user until they open it (story 10). Only strands from before read marks existed are
+      // marked read where they stand when first listed.
+      create: input => attempt(async () => {
+        const invitation = await createInvitation(input);
+        const id = invitation.strandId;
+        if (id && !(await records.readMark(id))) await records.saveReadMark(id, { position: '', setAt: 0 });
+        return invitation;
+      }),
       listOutstanding: () => attempt(async (): Promise<Invitation[]> => {
         const node = host.node.node;
         const control = node?.getControlDatabase();
@@ -827,6 +1242,15 @@ export function createSereusModel(host: ChatHost): SereusModel {
       }),
       /** Stops LISTING it; does not withdraw it. */
       cancel: id => attempt(() => outgoing.forget(id)),
+      readdress: (invitation, addrs) => attempt(async (): Promise<Invitation> => {
+        const r = await cadreClient.invitations.rebootstrap(invitation.token, addrs);
+        if (!r.ok) throw new ChatFailure(r.error.kind, r.error.message, { reason: r.error.reason, retryable: r.error.retryable });
+        const link = buildInviteUrl(r.value);
+        const changes = { token: r.value, url: link, qrPayload: link };
+        await outgoing.update(invitation.id, changes)
+          .catch(err => console.warn('[sereus-model] could not keep the changed invitation:', err instanceof Error ? err.message : err));
+        return { ...invitation, ...changes };
+      }),
       prepare: visibility => { void prepareStrand(visibility); },
       /**
        * Read an invitation without redeeming it — PURELY LOCAL: the token carries
@@ -849,7 +1273,11 @@ export function createSereusModel(host: ChatHost): SereusModel {
           status: expiration.getTime() <= Date.now() ? 'expired' : 'live',
         };
       }),
-      accept: token => attempt(() => acceptInvitation(token)),
+      accept: token => attempt(async () => {
+        const accepted = await acceptInvitation(token);
+        if (!(await records.readMark(accepted.strandId))) await records.saveReadMark(accepted.strandId, { position: '', setAt: 0 });
+        return accepted;
+      }),
     },
 
     media: {
@@ -874,6 +1302,53 @@ export function createSereusModel(host: ChatHost): SereusModel {
       // Dropping local copies without weakening what the strand can serve is an open
       // platform question (domain/sereus.md).
       trim: async () => fail('not-supported', 'Trimming storage is not supported yet.'),
+    },
+
+    drive: {
+      list: (strandId, folderId) => attempt(() => inDrive(async (): Promise<DriveListing> => {
+        const [l, nameOf] = await Promise.all([driveFor(strandId).list(folderId ?? null), driveNames(strandId)]);
+        return {
+          folder: l.folder ? toDriveFolder(l.folder, nameOf) : null,
+          path: l.path.map(f => toDriveFolder(f, nameOf)),
+          canAdd: l.canAdd,
+          folders: l.folders.map(f => toDriveFolder(f, nameOf)),
+          files: await Promise.all(l.files.map(f => toDriveFile(strandId, f, nameOf))),
+        };
+      })),
+      addFolder: (strandId, parentId, name, opts) => attempt(() => inDrive(async () => {
+        const f = await driveFor(strandId).addFolder(parentId, name, opts?.addPolicy ?? 'anyone');
+        return toDriveFolder(f, await driveNames(strandId));
+      })),
+      addFile: (strandId, folderId, file) => attempt(() => inDrive(async () => {
+        if (!strandFiles) throw new ChatFailure('not-supported', 'This app cannot keep files.');
+        const drive = driveFor(strandId);
+        // Refused before any bytes move: a folder only its creator adds to, or a file over the limit.
+        const size = await strandFiles.size(file.uri);
+        const max = host.maxAttachmentBytes ?? DEFAULT_MAX_ATTACHMENT_BYTES;
+        if (size > max) {
+          const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
+          throw new ChatFailure('too-large', `${file.name} is ${mb(size)} MB; the limit is ${mb(max)} MB.`, { retryable: false });
+        }
+        if (folderId) {
+          const here = await drive.list(folderId);
+          if (!here.canAdd) throw new DriveError('not-allowed', `Only the person who made "${here.folder?.name}" can add to it.`);
+        }
+        const { ref } = await strandFiles.put(await strandFor(strandId), file.uri, file.name);
+        const row = await retryAfterRestart(() => drive.addFile(folderId, { name: file.name, blob: ref, size, mimeType: file.mimeType ?? null, keepFor: file.keepFor }), perf);
+        return toDriveFile(strandId, row, await driveNames(strandId));
+      })),
+      open: (strandId, fileId) => attempt(() => inDrive(async () => {
+        const f = await driveFor(strandId).file(fileId);
+        if (!f) throw new DriveError('not-found', 'That file is not in the drive (removed or expired).');
+        if (!strandFiles) throw new ChatFailure('not-supported', 'This app cannot keep files.');
+        return { uri: await strandFiles.bring(await strandFor(strandId), f.blob, f.name) };
+      })),
+      rename: (strandId, kind, id, name) => attempt(() => inDrive(() => driveFor(strandId).rename(kind, id, name))),
+      move: (strandId, kind, id, to) => attempt(() => inDrive(() => driveFor(strandId).move(kind, id, to))),
+      keep: (strandId, fileId, keepFor) => attempt(() => inDrive(async () =>
+        toDriveFile(strandId, await driveFor(strandId).keep(fileId, keepFor), await driveNames(strandId)))),
+      remove: (strandId, kind, id) => attempt(() => inDrive(() => driveFor(strandId).remove(kind, id))),
+      setAddPolicy: (strandId, folderId, policy) => attempt(() => inDrive(() => driveFor(strandId).setAddPolicy(folderId, policy))),
     },
 
     search: {
@@ -937,116 +1412,30 @@ export function createSereusModel(host: ChatHost): SereusModel {
         const { relayAddrs, ...rest } = patch;
         const { relayAddrs: _current, ...stored } = { ...(await prefs()), ...rest };
         await records.savePrefs(stored);
-        // Relays are the node's start options; applying them can REBUILD the node, so
-        // it is not awaited: the UI returns at once and reconnects behind it.
-        if (relayAddrs) {
-          void host.node.applyRelays(relayAddrs).catch(err => console.warn('[prefs] applying relays failed:', err));
-        }
+        // Relays are the node's start options; applying them can REBUILD the node, so the
+        // cadre client does not await it: the UI returns at once and reconnects behind it.
+        if (relayAddrs) await cadreClient.relays.set(relayAddrs);
         return prefs();
       }),
     },
 
-    reachability: {
-      async get() {
-        const node = host.node.node;
-        const reachable = !!node && node.getMultiaddrs().length > 0;
-        const relays = await host.node.getRelayAddrs().catch(() => [] as string[]);
-        return { reachable, relayPending: !reachable && relays.length > 0, relays, relayStatus: host.node.relayStatus() };
-      },
-    },
+    reachability: cadreClient.reachability,
 
-    cadre: {
-      status: () => attempt(async (): Promise<CadreStatus> => {
-        const node = host.node.node;
-        const peerId = node?.peerId?.toString() ?? null;
-        let fingerprint: string | null = null;
-        // The owner key this node signs with (sereus 1.17: separate from the machine's identity).
-        const ownerKey = node?.getOwnerSigner()?.publicKey;
-        if (ownerKey) fingerprint = ownerFingerprint(ownerKey);
-        const machines: CadreMachine[] = peerId ? [{ peerId, thisDevice: true, addresses: [] }] : [];
-        if (node) {
-          // Best effort and bounded: the list fills in when the control network answers.
-          const members = await withTimeout(node.listMembers(), CONTROL_READ_MS, 'listMembers').catch(() => []);
-          for (const m of members) {
-            if (m.peerId === peerId) continue;
-            machines.push({ peerId: m.peerId, thisDevice: false, addresses: m.multiaddr ? [m.multiaddr] : [] });
-          }
-        }
-        return {
-          running: !!node,
-          partyId: host.node.partyId(),
-          peerId,
-          ownerEnrolled: host.node.ownerEnrolled(),
-          ownerFingerprint: fingerprint,
-          machines,
-        };
-      }),
-      async inspectNodeCode(text) {
-        const reading = readNodeCode(text);
-        if (!reading.ok) {
-          return fail('invalid-node-code', reading.problem === 'newer-version'
-            ? 'This code comes from a newer version of the node software; update the app to use it.'
-            : reading.problem === 'damaged' ? 'This code is incomplete or damaged.' : 'This is not a node code.',
-          { reason: reading.problem });
-        }
-        const { peerId, multiaddrs } = reading.payload;
-        return ok({ peerId, addresses: multiaddrs, reach: nodeReach(multiaddrs) });
-      },
-      async claimNode(text) {
-        const reading = readNodeCode(text);
-        if (!reading.ok) return fail('invalid-node-code', 'This is not a usable node code.', { reason: reading.problem });
-        if (claiming) return fail('claim-failed', 'A machine is already being added.', { retryable: true, reason: 'busy' });
-        claiming = true;
-        try {
-          const node = requireNode();
-          if (!host.node.ownerEnrolled()) {
-            return fail('unavailable', 'This device is not yet an owner of its cadre; try again in a moment.', { reason: 'owner-not-ready' });
-          }
-          // The code carries the claim secret: log the peer id only.
-          console.info('[sereus-model] claiming node', reading.payload.peerId);
-          try {
-            await withTimeout(node.claimNode(reading.payload), CLAIM_TIMEOUT_MS, 'claimNode');
-          } catch (err) {
-            const failure = classifyClaimFailure(err, reading.payload);
-            const message = failure.kind === 'node-unreachable'
-              ? (failure.reach === 'home-network'
-                ? 'Could not reach that machine. It is only reachable on its own network: join that Wi-Fi and try again.'
-                : 'Could not reach that machine. Check that it is running and try again.')
-              : failure.kind === 'claim-refused'
-                ? `The machine refused: ${failure.detail}`
-                : `Adding the machine did not finish: ${failure.detail}`;
-            return fail(failure.kind, message, {
-              retryable: failure.retryable,
-              reason: failure.kind === 'node-unreachable' ? failure.reach : failure.kind === 'claim-refused' ? failure.refusal : undefined,
-              cause: err,
-            });
-          }
-          console.info('[sereus-model] ✓ node accepted the claim:', reading.payload.peerId);
-          return ok();
-        } finally {
-          claiming = false;
-        }
-      },
-      removeMachine: peerId => attempt(async () => {
-        await withTimeout(requireNode().removePeer(peerId), CONTROL_OP_TIMEOUT_MS, 'removePeer');
-      }),
-      exportOwnerKey: () => attempt(async () => {
-        // The owner key lives in the host's key store (its owner slot), not in the node.
-        const key = host.ownerKeyStore ? await readOwnerPrivateKey(host.ownerKeyStore) : undefined;
-        if (!key) throw new ChatFailure('not-supported', 'This device holds no owner key to export.');
-        return key;
-      }),
-    },
+    cadre: cadreClient.cadre,
+
+    cadrons: cadreClient.invitations,
+
+    notifier: cadreClient.notifier,
 
     changes: {
-      cadre(onChange) {
-        const unsubscribe = [
-          host.node.on('control:connected', () => onChange()),
-          host.node.on('control:disconnected', () => onChange()),
-        ];
-        return () => unsubscribe.forEach(u => u());
+      notifier: cadreClient.changes.notifier,
+      cadre: cadreClient.changes.cadre,
+      cadrons: cadreClient.changes.invitations,
+      reachability: cadreClient.changes.reachability,
+      busy(onChange) {
+        busyListeners.add(onChange);
+        return () => { busyListeners.delete(onChange); };
       },
-      reachability: onChange => host.node.onReachabilityChange(onChange),
       strands(onChange) {
         const events = [...STRAND_UP_EVENTS, ...STRAND_DOWN_EVENTS, 'strand:discovered'] as const;
         const unsubscribe = [...events.map(event => host.node.on(event, () => onChange())), onPrivate(onChange)];
@@ -1075,7 +1464,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
           detach();
           const db = database.getDatabase();
           try {
-            for (const table of ['Message', 'Reaction', 'Attachment', 'Member']) {
+            for (const table of ['Message', 'Reaction', 'Attachment', 'Member', `${DRIVE_PREFIX}Folder`, `${DRIVE_PREFIX}File`]) {
               const stmt = db.prepare(`select * from App.${table}`); // only for its scope
               const scope = stmt.getChangeScope();
               void stmt.finalize().catch(() => {});
@@ -1114,6 +1503,8 @@ export function createSereusModel(host: ChatHost): SereusModel {
     boot: () => runtime.boot(),
     async settle() {
       while (background.size) await Promise.allSettled([...background]);
+      // Files put here and held nowhere else yet (`StrandFiles.settled`).
+      await strandFiles?.settled();
     },
   };
 }

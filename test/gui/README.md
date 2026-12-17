@@ -20,3 +20,31 @@ Prerequisites:
   (`dev.mobile.maestro`, `dev.mobile.maestro.test`).
 - The app in a development build with Metro, the phone set up (name and relay).
 - serchat built (`yarn workspace serchat build`).
+
+## Regression scenarios
+
+Scenarios that check behaviour and end in pass/fail lines and a summary, with nobody watching.
+They share `lib/rig.mjs`:
+- checks and a summary;
+- a device driven over adb and Maestro;
+- cadrons run on this machine with cadre-cli from the ser/sereus clone (so a branch is what
+  runs), optionally loading extension packages;
+- serchat as the other person, with a cadron of its own (`serchat network add -`), so a strand
+  has four machines and its writes do not need the device;
+- a capture server standing in for a notification service.
+
+| Script | What it checks | Time |
+|---|---|---|
+| `notifier-rig.mjs [serial]` | Notices (story 44): a test notice from the device and then through the cadron; a notice when away; once until seen; none while in the app; none for the person's own write; none once turned off. Notices go to a "web address" (the capture server, reached from the device through `adb reverse`). `QUICK=1` runs checks 2–4 only. | ~17 min |
+
+Needs the app installed (`APK=<path>` installs it; the app's data is wiped), Maestro, serchat
+built, and ser/sereus built (cadre-cli and cadre-notifier). Exit 0 when every check passed.
+
+Known device quirks the rig works around:
+- The S7 sets an override display size (1080x1920 over 1440x2560): input coordinates are in the
+  override, so swipes use it.
+- Escape (keycode 111) closes a whole modal on the S7: the keyboard is closed with Back, and only
+  when it is showing.
+- `adb shell input text` mangles a node code: Maestro types it (`flows/rn-enter-node-code.yaml`).
+- After the keyboard closes, the first tap on a button in the notices window is sometimes lost:
+  the rig taps again when no answer comes.

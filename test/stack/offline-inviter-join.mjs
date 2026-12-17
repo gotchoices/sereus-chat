@@ -29,8 +29,12 @@
  *   RELAY_ADDR=/dns4/relay.sereus.org/tcp/4011/ws/p2p/12D3Koo… node offline-inviter-join.mjs
  *   JOINER_RESTART=1 WAIT_MS=180000 RELAY_ADDR=… node offline-inviter-join.mjs
  */
-import { CadreNode, ControlFormationUsageRecorder, generateStrandMemberKey, KeyStoreJoinedStrandStore } from '@serfab/cadre-core';
-import { LevelDBRawStorage } from '@optimystic/db-p2p-storage-rn';
+import { CadreNode, ControlFormationUsageRecorder, InMemoryKeyStore, generateStrandMemberKey, KeyStoreJoinedStrandStore } from '@serfab/cadre-core';
+import { runOwnerGenesis } from '@serfab/cadre-core/edge-node';
+
+/** Each party's owner key store, kept across its restarts. */
+const ownerKeyStores = new Map();
+import { levelDbNodeStorage } from '@optimystic/db-p2p-storage-rn';
 import { webSockets } from '@libp2p/websockets';
 import { circuitRelayTransport } from '@libp2p/circuit-relay-v2';
 import { generateKeyPair, privateKeyToProtobuf, privateKeyFromProtobuf } from '@libp2p/crypto/keys';
@@ -67,7 +71,7 @@ const SAPP = {
     Id text primary key,
     Name text not null
 );`,
-  signature: '',
+  signature: '', schemaVersion: 1,
   latencyHint: 'interactive',
 };
 
@@ -88,17 +92,17 @@ async function identityFor(tag) {
 
 const openDbs = new Map();
 function storageFor(tag) {
-  return (scope) => {
+  return async (scope) => {
     const name = `${tag}-${scope}`;
     let h = openDbs.get(name);
     if (!h) { h = openTestDb(name, 0, STORE_ROOT); openDbs.set(name, h); }
-    return new LevelDBRawStorage(h.db);
+    return h.storage ??= levelDbNodeStorage(h.db);
   };
 }
 async function closeDbsFor(tag) {
   for (const [name, h] of openDbs) {
     if (!name.startsWith(`${tag}-`)) continue;
-    try { await h.cleanup(); } catch { /* best effort */ }
+    try { await h.storage?.close(); await h.cleanup(); } catch { /* best effort */ }
     openDbs.delete(name);
   }
 }
@@ -128,9 +132,9 @@ async function startParty(tag, partyId) {
     bootstrapPeers: { store: await FileBootstrapPeerStore.open(join(STORE_ROOT, `${tag}-bootstrap`), partyId) },
     strandNetworkState: { store: await FileStrandNetworkStateStore.open(join(STORE_ROOT, `${tag}-strandnet`), partyId) },
     joinedStrands: { store: new KeyStoreJoinedStrandStore(new FileKeyStore(join(STORE_ROOT, `${tag}-keys`)), partyId) },
-    profile: 'transaction',
+    nodeClass: 'device',
     strandFilter: { mode: 'all' },
-    storage: { provider: storageFor(tag) },
+    storage: { open: storageFor(tag) },
     network: {
       transports: [webSockets(), circuitRelayTransport()],
       listenAddrs: [],
@@ -142,9 +146,11 @@ async function startParty(tag, partyId) {
   });
   autoAttach(node, tag);
   await node.start();
-  const owner = node.getIdentityOwnerKey();
-  await node.getControlDatabase().ensureOwnerKey(owner.publicKeyB64);
-  node.initializeSeedBootstrap(owner.privateKeyB64);
+  // The party's owner key, apart from the machine's identity (sereus 1.17): enrolled at the first
+  // start, and the same key store at every restart in this process.
+  const keyStore = ownerKeyStores.get(tag) ?? ownerKeyStores.set(tag, new InMemoryKeyStore()).get(tag);
+  const genesis = await runOwnerGenesis(node, { keyStore, label: tag });
+  if (genesis !== 'enrolled') throw new Error(`${tag}: owner genesis did not enrol (${String(genesis)})`);
   // The formation responder, installed at every start as an app does at boot.
   node.initializeStrandSolicitation({
     formationUsageRecorder: new ControlFormationUsageRecorder(node.getControlDatabase()),
@@ -258,6 +264,6 @@ try {
 } finally {
   try { await host?.stop(); } catch { /* best effort */ }
   try { await joiner?.stop(); } catch { /* best effort */ }
-  for (const [, h] of openDbs) { try { await h.cleanup(); } catch { /* best effort */ } }
+  for (const [, h] of openDbs) { try { await h.storage?.close(); await h.cleanup(); } catch { /* best effort */ } }
 }
 process.exit(code);

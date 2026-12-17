@@ -8,7 +8,9 @@
           "/chat/invite/",
           "/chat/invite/*",
           "/chat/relay",
-          "/chat/relay/*"
+          "/chat/relay/*",
+          "/chat/open",
+          "/chat/open/"
         ]
       }
     ]

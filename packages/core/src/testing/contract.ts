@@ -117,13 +117,15 @@ export function describeChatModelContract(name: string, setup: () => Promise<Con
       unsubscribe();
     });
 
-    it('keeps a draft and a read cursor per strand', async () => {
+    it('keeps a draft and a read position per strand; a read position only moves forward', async () => {
       value(await model.messages.saveDraft(strandId, 'half a thought'));
       expect(value(await model.messages.draft(strandId))).toBe('half a thought');
       value(await model.messages.saveDraft(strandId, ''));
       expect(value(await model.messages.draft(strandId))).toBe('');
-      value(await model.messages.saveReadCursor(strandId, 'm-1'));
-      expect(value(await model.messages.readCursor(strandId))).toBe('m-1');
+      value(await model.messages.markRead(strandId, '2026-01-02T03:04:05.006Z'));
+      expect(value(await model.messages.readPosition(strandId))).toBe('2026-01-02T03:04:05.006Z');
+      value(await model.messages.markRead(strandId, '2026-01-01T00:00:00.000Z'));
+      expect(value(await model.messages.readPosition(strandId)), 'not back').toBe('2026-01-02T03:04:05.006Z');
     });
 
     it('makes an invitation whose link carries its token', async () => {
@@ -139,6 +141,22 @@ export function describeChatModelContract(name: string, setup: () => Promise<Con
       const profile = { ...value(await model.profile.get()), name: 'Contract Name' };
       value(await model.profile.save(profile));
       expect(value(await model.profile.get()).name).toBe('Contract Name');
+    });
+
+    it("keeps the user's folders in a strand's drive, and only theirs to rename and remove", async () => {
+      const made = value(await model.drive.addFolder(strandId, null, 'Contract folder', { addPolicy: 'creator' }));
+      expect(made).toMatchObject({ name: 'Contract folder', mine: true, canAdd: true, addPolicy: 'creator' });
+      const inner = value(await model.drive.addFolder(strandId, made.id, 'Inner'));
+      const listing = value(await model.drive.list(strandId, inner.id));
+      expect(listing.folder?.id).toBe(inner.id);
+      expect(listing.path.map(f => f.id)).toEqual([made.id]);
+      value(await model.drive.rename(strandId, 'folder', made.id, 'Renamed'));
+      expect(value(await model.drive.list(strandId)).folders.some(f => f.id === made.id && f.name === 'Renamed')).toBe(true);
+      const cycle = await model.drive.move(strandId, 'folder', made.id, inner.id);
+      expect(cycle.ok ? 'ok' : cycle.error.kind).toBe('invalid-input');
+      value(await model.drive.remove(strandId, 'folder', made.id));
+      const gone = await model.drive.list(strandId, made.id);
+      expect(gone.ok ? 'ok' : gone.error.kind).toBe('not-found');
     });
 
     it('searches in batches that end with every strand searched', async () => {

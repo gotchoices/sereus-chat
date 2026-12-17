@@ -7,6 +7,12 @@
 appId: ${APP_ID || 'org.sereus.chat'}
 ---
 - openLink: ${LINK}
+# iOS asks before an app opens its own link ("Open in …?"); Android does not.
+- runFlow:
+    when:
+      visible: "^Open$"
+    commands:
+      - tapOn: "^Open$"
 # The invitation screen reads the invitation, then offers the decision.
 - extendedWaitUntil:
     visible:
@@ -25,9 +31,9 @@ appId: ${APP_ID || 'org.sereus.chat'}
 - tapOn:
     id: "composer-send"
 - extendedWaitUntil:
-    visible: ${PHONE_TEXT}
+    visible: ".*${PHONE_TEXT}.*"
     timeout: 30000
 # serchat answers once its copy shows the phone's message.
 - extendedWaitUntil:
-    visible: ${REPLY_TEXT}
+    visible: ".*${REPLY_TEXT}.*"
     timeout: 180000

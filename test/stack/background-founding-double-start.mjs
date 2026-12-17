@@ -23,16 +23,16 @@ import { yamux } from '@chainsafe/libp2p-yamux';
 import { identify } from '@libp2p/identify';
 import { circuitRelayServer, circuitRelayTransport } from '@libp2p/circuit-relay-v2';
 import { generateKeyPair } from '@libp2p/crypto/keys';
-import { MemoryRawStorage } from '@optimystic/db-p2p';
+import { memoryNodeStorage } from '@optimystic/db-p2p';
 import { CadreNode, generateStrandMemberKey, InMemoryKeyStore } from '@serfab/cadre-core';
 import { runOwnerGenesis } from '@serfab/cadre-core/edge-node';
-import { FileRawStorage } from '@optimystic/db-p2p-storage-fs';
+import { fileNodeStorage } from '@optimystic/db-p2p-storage-fs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const MODE = process.env.MODE ?? 'double';
-const SAPP = { id: 'org.example.double-start', version: '0.1.0', signature: '', latencyHint: 'interactive', schema: 'table Note (Id text primary key, Body text not null);' };
+const SAPP = { id: 'org.example.double-start', version: '0.1.0', signature: '', schemaVersion: 1, latencyHint: 'interactive', schema: 'table Note (Id text primary key, Body text not null);' };
 const t0 = Date.now();
 const say = line => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${line}`);
 
@@ -43,8 +43,8 @@ async function party(tag) {
   const node = new CadreNode({
     privateKey: await generateKeyPair('Ed25519'),
     controlNetwork: { partyId: `${tag}-${randomUUID()}`, bootstrapNodes: [] },
-    profile: 'transaction', strandFilter: { mode: 'all' },
-    storage: { provider: process.env.STORAGE === 'file' ? (dir => scope => new FileRawStorage(join(dir, scope)))(mkdtempSync(join(tmpdir(), `double-${tag}-`))) : () => new MemoryRawStorage() },
+    nodeClass: 'device', strandFilter: { mode: 'all' },
+    storage: { open: process.env.STORAGE === 'file' ? (dir => async scope => fileNodeStorage(join(dir, scope)))(mkdtempSync(join(tmpdir(), `double-${tag}-`))) : async () => memoryNodeStorage() },
     network: { transports: [webSockets(), circuitRelayTransport()], listenAddrs: [], relayAddrs: [relayAddr], requireRelay: false, connectionGater: { denyDialMultiaddr: () => false } },
     hibernation: { enabled: false }, requireSignedSchemas: false,
   });
@@ -98,4 +98,6 @@ for (let attempt = 1; attempt <= 6 && !joined; attempt++) {
   }
 }
 say(`RESULT mode=${MODE}: ${joined ? 'joiner got in' : 'joiner NEVER got in'}; strand:discovered offers seen by the founder: ${offered}`);
-await Promise.allSettled([A.stop(), B.stop()]); await relay.stop(); process.exit(0);
+await Promise.allSettled([A.stop(), B.stop()]); await relay.stop();
+// The check (test/stack suite): the joiner gets in.
+process.exit(joined ? 0 : 1);

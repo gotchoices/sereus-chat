@@ -1425,6 +1425,414 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         (and #58 for representation changes) are fixed. Until then testers wipe
         (`DATA_FORMAT`).
 
+- [x] **cadre-client moved to sereus (2026-11-27): `@serfab/cadre-client`.**
+      - **In sereus:** pushed to sereus master (`packages/cadre-client`, its doc
+        `docs/cadre/cadre-client.md`, its lockfile entry). Registering it in the rest of the tree
+        (publish chain, lint, glossary, docs index) is gotchoices/sereus#68.
+      - **In the move:** tabs, tests in `test/*.spec.ts` behind sereus's stale-build guard,
+        addresses parsed with `@multiformats/multiaddr`, its own `describeThrown`, and the
+        stack-free entry kept free of cadre-core by a test. It passes sereus's lint, docs,
+        typecheck and test-coverage checks.
+      - **Chat's copy is deleted.** Chat installs a tarball packed from the sereus clone
+        (`scripts/pack-local.sh`, `.local-packages/`), written as `file:` specs by
+        `scripts/use-stack.sh` (`LOCAL_ONLY`). A portal was tried first: through it,
+        cadre-client's peer resolved to sereus's own cadre-core, a second copy, which fails
+        `instanceof` checks and gives TypeScript two `CadreNode` types.
+      - **Checked:** core 101 tests; serchat builds, 15 tests; the phone app typechecks and
+        bundles (single cadre-core); mobile-ns typechecks.
+
+- [x] **Invitations name the person's cadrons (2026-11-27, `@serfab/cadre-client`).** "Cadron" is
+      one machine of a person's cadre; the package introduces the term (see its README).
+      - **The address list:** `invitations.bootstrapPlan` / `withBootstrap` replaces cadre-core's
+        list before chat encodes an invitation.
+        - Order: preferred cadrons, then always-on ones, newest record first. Each cadron's
+          addresses go best first: a public name or IP over WebSocket, then a relay reached over
+          WebSocket, then WebRTC. Loopback, plain TCP and a relay reached over TCP never;
+          private ones only if allowed.
+        - At most `maxAddrs` (default 2). This phone's relay goes in only as a fallback.
+        - A cadron with no record yet is named by the addresses its claim carried.
+        - *Workaround:* cadre-core names a cadre-host VPS node by loopback and private addresses
+          alone (`test/stack/invitation-sibling-addresses.mjs`).
+      - **Ready to hand out:** `readiness(strandId, { newStrand })`, from commit durability (a
+        commit of the new strand held elsewhere). `join-through-cadre-member.test.ts` showed a
+        cadron must hold the new strand before the inviter sleeps; until then joins are refused
+        `host-strand-unavailable`. Chat's own invitation now names only the member, and a third
+        party joins with the inviter off.
+      - **Settings:** preferred cadrons, names, and addresses per invitation, kept per device
+        (`cadronPreferences` slot).
+      - **Screens:**
+        - cadre manager: a star (preferred), a pencil (name), and an "addresses per
+          invitation" stepper;
+        - invitation screen: the readiness line, "What's in this invitation" (per address:
+          cadron, kind, host and port; the link length and QR version), and the QR full screen
+          on a tap.
+      - **On the S21** (`test/gui/phone-cadron-invite.mjs`): a cadre-cli cadron claimed through
+        the screens. The invitation was ready 2 s after it showed, and its details named the
+        cadron, not the phone. The QR opened full screen. With the phone in the background
+        60 s, serchat joined in 6.5 s.
+      - **Found there:** a relay reached over plain TCP had taken a slot; now dropped (cadre-core
+        has the same blind spot).
+
+- [x] **Stack 2026-12-16: sereus 2.5.0, optimystic 1.34.0, quereus 6.3.0** (libp2p 3.5.6 and the
+      single-copy pins as before). Back on npm for every stack package: sereus#90 (our notifier:
+      `@serfab/cadre-notifier`, the device side in cadre-client, cadre-host loading it on every node)
+      is in 2.5.0, with review fixes (notices only to public `https` hosts; a 10 s send deadline;
+      runs that end with their signal). The overlay, the cadron tarballs and their upgrade doc are
+      gone; the cadre-host machine runs cadre-host 2.5.0 from npm.
+      - **Checked:** stack suite as expected (14 checks); core and mobile typecheck; serchat builds;
+        core 100 passed (the two network join tests fail under the full suite's load and pass
+        alone).
+      - **Notifier rig on 2.5.0:** notices now go to a fresh ntfy.sh topic read over one long-lived
+        subscription (2.5.0 refuses local addresses; polling ntfy.sh used up the per-address
+        request allowance the cadron's sends share, which ntfy refused with 429). Turning notices
+        off reaches the cadron with the deletion, a queued write: on the S7 over 2 minutes, so
+        check 7 waits `TURN_OFF_SETTLE_MS` (accepted; sereus `docs/cadre/notifier.md`, limits).
+
+- [ ] **Next: React Native 0.82.1 → 0.89 (planned 2026-12-15).** Surveyed 2026-12-15:
+         - minSdk stays 24 (the S7, API 26, keeps working);
+         - reanimated 4.8 and worklets 0.14 need React Native 0.87–0.89;
+         - major bumps: async-storage 3, keychain 11, document picker 12, vision-camera 5,
+           get-random-values 2, webrtc 155;
+         - `react-native-vector-icons` is superseded by `@react-native-vector-icons/*`.
+
+         cadre-rn (2.4.0 and 2.5.0) pins `react-native-webrtc ^124` and `react-native-get-random-values ^1`
+         (sereus#91): whether webrtc 124 builds on 0.89 is the first thing to find out. The glog
+         hook in `apps/mobile/ios/Podfile` (from PR #1, for nitro on React Native ≤ 0.83) goes
+         then.
+
+- [x] **Stack 2026-12-10: sereus 2.3.0, optimystic 1.32.0, quereus 6.1.1, libp2p 3.5.6.** The
+      whole stack moves together: sereus now requires Quereus 6 and Optimystic 1.32, which bring
+      libp2p 3.5. Fixes the two-Quereus install behind sereus#82.
+      - **Single-copy pins:** `@libp2p/interface` 3.4.0, `@libp2p/peer-id` 6.0.19, libp2p 3.5.6,
+        and a new one, `@libp2p/peer-collections` 7.0.35 (an older copy under circuit-relay-v2 does
+        not typecheck against libp2p 3.5's `PeerMap`). One copy each of Quereus, libp2p and the
+        interface types in the root, mobile and mobile-ns installs.
+      - **Checked:** stack suite all as expected; serchat builds; both apps typecheck; core 100
+        passed. `join-from-another-network` fails under the full suite's load and passes 4 of 4
+        alone. `join-through-cadre-member` failed 1 of 4 alone (the cadre member never started
+        the strand within the joiner's 60 s, `host-strand-not-running`), where 2.2.0 passed 4 of
+        4: watch it.
+      - **Against sereus.net's cadre-host 2.3.0** (one Quereus, 6.1.1): the cadron restarted
+        before Carol joins and again after her first message, then Alice reopens: 4 of 4 passed,
+        both of Carol's messages `delivered`, Alice had them about 1 s after reopening and her
+        reply reached Carol in about 1 s; the strand started after every restart. On 2.2.0
+        (two Quereus copies, sereus#82) the same runs failed 5 of 5. Plain closed joins with the
+        inviter leaving at "ready": 4 of 4.
+      - **New in sereus, not used yet:** extensions (a party's private tables, which could hold
+        chat's private names and notes now kept in its own schema in the control database); an
+        always-on machine noticing arrivals by itself (the signal the notifier will use);
+        extension packages on always-on machines.
+
+- [x] **Stack 2026-12-09: sereus 2.2.0** (optimystic 1.31.0, quereus 5.8.0 as before).
+      - **Upstream fixes for what we reported:** a restarted strand node comes back on the port it
+        used (#78; hosted nodes now serve every strand on one WebSocket port, 21000–21255 under
+        cadre-host); `claimNode` waits until the claimed node holds the control database and says
+        so (`holdsControlDatabase`, #79); cadre-host no longer trusts a saved pid after a reboot
+        (ours), nor counts reboots against a node's respawn budget.
+      - **Chat:** `control-data-unreachable` (the inviter's machine lacks part of its records until
+        the inviter is back) is worded as "their side is missing part of its records…";
+        `consent-already-recorded` is retried like the other retryable refusals; the new readiness
+        gap `approval-key` has its words (`invite.readyGap_approval-key`).
+      - **Checked:** core 101 passed; `join-from-another-network` failed once under the full
+        suite's load (the cadron did not start the strand within 60 s, as once on 2.1.0) and
+        passed 3 of 3 alone; `join-through-cadre-member`, which failed about half the time on
+        sereus master before the release, passed 4 of 4. serchat builds; both apps typecheck.
+      - **Not yet:** the remote test against sereus.net, whose cadre-host is still 2.1.0.
+      - **Notices (story 44)** wait for sereus's notifier release; the work so far is on the
+        `notifier` branches (chat and sereus).
+
+- [x] **Stack 2026-12-06: sereus 2.1.0** (optimystic 1.31.0, quereus 5.8.0 as before). Every
+      stack package from npm: `LOCAL_ONLY` is empty and the cadre-client tarball is gone.
+      - **#72 fixed upstream:** a joiner re-presents its admission proof on a 1 s ladder.
+        `ChatHost.admissionRetry` and its call to `retryStrandAdmission` are removed. The
+        file-transient cadre-member case runs by default again, and passed 7 runs of 7.
+      - **Readiness from sereus (#75 E8):** the invitation screen reads `readiness(token)`
+        (`invitationReadinessStore`): ready, waiting with the cadron's missing steps named
+        (`invite.readyGap_*`), spent, or no cadron. The #76 durability workaround is dropped.
+      - **Joining:**
+        - any retryable formation refusal is asked again within the 60 s window (2.1 names
+          each of the inviter's starting steps, and a just-ready cadron has answered a
+          retryable `conflict`);
+        - a seat the membership loop cannot obtain (`StrandSeatUnobtainableError`, #75 E1)
+          fails the join as `join-incomplete` with its reason, unless someone else's step can
+          still seat us, which stays "opening".
+      - **Against sereus.net's cadre-host 2.1.0** (closed strand, Alice off at "ready"): 6 runs, a fresh hosted node each.
+        - 5 joined with Alice off, in 2–5 s, after "ready" at 13–14 s; the screen's gaps showed
+          the cadron building the strand's database (or fetching the invitation) first.
+        - 1 (before the retry above) was refused `conflict`, "Formation conflict, retry", 1 s
+          after "ready". That run reported ready at 6 s with no gap ever shown, so readiness may
+          have answered early. Not reproduced in 3 later runs; the node's log was lost with it,
+          and cadre-host's node log has no formation detail. Watch for it before reporting.
+      - **The cadron restarted** (`CADRON_RESTART_CMD` in the remote test: restarted after Alice
+        goes, and again after Carol's first message). 4 of 4 passed on sereus.net: two clean
+        stops, one kill -9, and one reboot of the whole machine (each twice per run). Carol
+        joined 4 s after the cadron was back every time, and sent again after the second
+        restart: 21 s after a 22 s outage, 67–87 s after a reboot or a 96 s outage (the phone's
+        redial backs off while the cadron is away). cadre-host respawns a dead node within
+        about a minute (a reboot: 26–31 s, once 2.5 min for one of the user's nodes), and counts
+        a reboot as a respawn attempt: 5 within 10 minutes and it stops trying.
+      - **Alice comes back** (`createTestParty(…, { from })` reopens a party with its keys,
+        storage and node stores). Without a restart: 3 of 3 caught up in 1.5–10 s, and her
+        reply reached Carol in under 1 s.
+      - **Found, to report upstream (2026-12-06):**
+        - *Ready, but the cadron cannot record the redemption* (gotchoices/sereus#79; 4 of 54
+          VPS runs, all on a fast path: answerable at 5.6–6.1 s with no gap): every formation
+          is then refused `conflict`, the cadron logging `Control write abandoned
+          [formation-usage] … Block … is unavailable (named-by-log)`. **Cause (2026-12-07):** the
+          block is `FormationUsage`'s root leaf (TL, rev 1), an empty collection the phone
+          wrote at genesis. A claimed cadron gets the phone's existing control blocks from the
+          phone's under-replication drain, in genesis order, in the background; readiness
+          does not wait for it, and the drain stops when the phone does. In-process (sereus,
+          scratch scenarios, uncommitted) the drain was incomplete at "answerable" in 4 of 4
+          rounds when the conversation was founded before the claim; with the phone gone 3 s
+          after the claim the cadron's own control writes are abandoned the same way, and
+          with 40 s none are.
+        - *A write after a cadron restart can stay on the sender* (PR gotchoices/sereus#78, an
+          in-process scenario failing ~11 runs in 12; 4 of 8 VPS runs with a
+          restart): the cadron's strand node comes back on new random ports; Carol redials the
+          old ones with a doubling wait (21.5, 43, 86 s) and does not reconnect. Her next
+          message commits with no other machine (`here`) and is not forwarded later, so Alice,
+          reopening, never gets it. When Carol reconnected within ~21 s, it was `delivered`
+          and Alice got both.
+        - *cadre-host after a reboot* (fixed locally in sereus, uncommitted): a hosted node's old
+          pid had become a thread of cadre-host itself; `kill(pid, 0)` succeeds for a thread
+          and the startup token file survives the reboot, so the node was taken as running
+          and never respawned (down 9 minutes), and a stop would have signalled that thread.
+      - **After the next sereus release (fixes for #78/#79 expected):** re-run, against a cadron
+        on a VPS, before trusting the story:
+        - `join-through-remote-cadron` about 30 times, the inviter leaving at "ready"
+          (`CONTROL_BLOCKS_FILE` set, so a failure names its block): none refused `conflict`;
+        - with `CADRON_RESTART_CMD` (restart and reboot) about 8 times: every message after a
+          restart `delivered`, and Alice, reopening, gets them all;
+        - sereus's own scenarios: #78's public-mode case passes, and #81 passes every round
+          with `ANSWERABLE_AFTER_CLAIM=1`.
+      - **Not tested: a cadron putting a strand to sleep.** cadre-host nodes run without
+        hibernation (cadre-core's default), so a cadron never does.
+      - **Checked:** core 103 passed; stack suite all as expected; serchat builds; both apps
+        typecheck.
+
+- [x] **Stack 2026-12-01: sereus 2.0.0, optimystic 1.31.0, quereus 5.8.0** (p2p-fret 1.3.0,
+      libp2p 3.3.11 as before). Every machine of a closed strand has to be on 2.0: a 1.25 machine
+      still serves strangers and presents no admission proof, so a 2.0 machine refuses it.
+      - **`@serfab/cadre-client` from npm** (2.0.0): the tarball (`pack-local.sh`, `LOCAL_ONLY`) is
+        empty; the mechanism stays for a package not yet released.
+      - **#71 fixed:** every node advertises its own public IP, and `network.publicHosts` (set by
+        cadre-host in `public` mode) names a host each node advertises on its own port. Formation
+        no longer hands another party loopback or private addresses. Our one-process test passes;
+        against kjeib the joiner is handed the strand node's public addresses and connects.
+      - **New in 2.0 and hurting chat (gotchoices/sereus#72):** a joiner of a closed strand whose
+        owner has a cadron can stall at admission.
+        - Against kjeib (cadre-host 2.0, inviter off): the cadron refused Carol's admission proof
+          once, the presenter does not try again for 15 minutes, and the join gives up at 10:
+          `database not available (status: syncing)`, as before #71.
+        - In one process (inviter online), about 3 runs in 7: the cadre member answers "cannot be
+          judged yet" and Bob is never seated. `file-transient.test.ts`'s cadre-member case is
+          skipped by default until #72 is fixed (`CADRE_MEMBER_JOIN=1` runs it).
+        - **Narrowed 2026-12-01 (against kjeib, inviter off):** an **open** strand joins at once
+          (Carol joined in 7 s and sent 0.2 s later). A **closed** strand joins after 15 minutes:
+          the cadron refuses Carol's admission proof at launch, the presenter tries again only at
+          its 15-minute sweep, and then grants it; she was seated and sent at 919 s. In the app the
+          join looks failed meanwhile (`accept` returns "opening" at about 600 s). So the refusal is
+          transient and the cadence is the problem.
+        - **Workaround, opt-in (2026-12-03):** cadre-client's `retryStrandAdmission` (sereus
+          master, after 2.0.0) restarts a joined closed strand while it has no database, at 5 s,
+          15 s, then doubling, so the proof is presented again at once. Chat turns it on with
+          `ChatHost.admissionRetry` (the phone apps and serchat; tests leave it off, so they still
+          show #72). Against kjeib, every closed join that got past formation was seated in
+          15–60 s (919 s without). cadre-client comes from a tarball of sereus master
+          (`LOCAL_ONLY`) until the next sereus release.
+        - **Found while verifying, separate from #72:** 3 of 6 closed joins against kjeib were
+          refused at formation, `host-strand-unavailable` ("Strand membership invitation
+          unavailable"): on a closed strand the answering cadron must issue the joiner a
+          `Strand.Invite` first, and cannot while its runtime is not live or it holds no party
+          identity key yet. Alice went off about 7 s after "ready to hand out", so our readiness
+          signal (a commit held elsewhere) may be too early on 2.0. Not diagnosed yet.
+        - Until both are settled, invite on an open strand to test with the phone off.
+        - **"Ready to hand out" made honest (2026-12-04, cadre-client tarball):** a new strand is
+          ready only when every commit this device made on it and the invitation's control rows
+          are held by the cadre (WORKAROUND gotchoices/sereus#76; the tarball comes from the local
+          sereus branch `cadre-client-durability-2.0`, not pushed). Against sereus.net, the
+          inviter leaving at "ready": closed joins 5 of 7 (the last 4 in a row), up from 0 of 6;
+          the two failures were `token-unknown`.
+        - **Upstream has the real fix on master, unreleased:** `CadreNode.readInvitationReadiness`
+          asks each named machine whether it can answer now, and cadre-client's
+          `readiness(token)` returns `{ state, missing }`; a formation refusal names the inviter's
+          incomplete step. Plus the 1 s admission ladder (#72).
+        - **When that release lands:** bump `use-stack.sh`, empty `LOCAL_ONLY` (no tarball), move
+          the invitation screen to `readiness(token)` and show its `missing` gaps, drop
+          `ChatHost.admissionRetry`, and re-run the remote test against a cadron. Don't run
+          `use-stack.sh … --install` before then: it would repack cadre-client from sereus master,
+          which needs that newer cadre-core.
+        - The remote test takes `VISIBILITY=public|private` and gives Carol `SYNC_MS` to send.
+      - **Checked:** stack suite all as expected; core 102 passed (the #71 one-process test now a
+        normal pass); serchat builds; both apps typecheck; one copy of each stack package per app.
+      - Don't build an APK for real use on 2.0 until #72 is fixed.
+
+- [x] **Stack 2026-11-27: sereus 1.25.0, optimystic 1.30.0, quereus 5.7.1** (p2p-fret 1.3.0,
+      libp2p 3.3.11 as before). Every machine of a party and of a strand has to be on 1.25. No
+      data migration, so no wipe.
+      - **The change:** `CadreNodeConfig.storage.provider` became an asynchronous
+        `storage.open(scope)` returning all of a scope's stores (`memoryNodeStorage`,
+        `fileNodeStorage`, `levelDbNodeStorage`, `sqliteNodeStorage`).
+      - **Ported:**
+        - the test host (`testing/node-host.ts`) and core's tests;
+        - the found-strand diagnostic, whose platform hook is now `open`;
+        - serchat (`fileNodeStorage` per scope, closed after stop);
+        - the phone's diagnostic nodes;
+        - every `test/stack` script;
+        - `apps/mobile-ns`, whose lazy SQLite proxy is replaced by `sqliteNodeStorage`, and
+          which also lacked 1.24's `nodeClass`. It typechecks; it has not been run on a device.
+      - **Blobs persist (sereus#67, gap 2):**
+        - `blob-survives-hibernate` now passes, and its mark is dropped;
+        - both `file-transient.test.ts` cases pass, with `it.fails` dropped;
+        - the new `test/cli/serchat-file-survives-restart.mjs` passes: a one-shot sender's file is
+          fetched after the sender restarts;
+        - `phone-wakes.mjs` case 3 passes on the S21.
+
+        Still open upstream: `hold`, and an app-facing blob service (`docs/blobs.md`).
+      - **Checked:** the stack suite (14 checks, all as expected); core 99 tests; cadre-client,
+        strand-drive, resources and serchat tests; and on the S21 `phone-joins-serchat` (join,
+        photos both ways, drive) and `phone-wakes`.
+      - **Unchanged in 1.25:** invitation addresses. `test/stack/invitation-sibling-addresses.mjs`
+        still fails: a cadre-host machine's public addresses are cut from an open invitation.
+
+- [x] **A join goes first (2026-11-24).** Opening an invitation from a cold start raced the
+      start-up queue's wake of the other strands. On the S7, formation came back only after
+      those wakes had finished, each 11–37 s of a blocked JavaScript thread: 95–126 s from Accept
+      to the conversation. The S21 took 11 s.
+      - **Fix:**
+        - `StrandRuntime.holdWhile` holds the queue while `invitations.accept` runs, for at most
+          60 s. The strand being joined is attached by the join itself.
+        - The joiner now saves a summary row for the strand, as the inviter already did, so a
+          joined strand is "listed" at the next launch.
+      - **Before that,** a strand the app was killed in before the list re-read it counted as
+        never listed, so the quiet-strand policy started it anyway.
+      - **After:**
+        - the S7 takes 54–61 s, with formation 15–16 s after the tap (it was 43–61 s);
+        - the S21 takes 10 s.
+      - **The rest on the S7** is its own strand start, 34–39 s of attach. The S21 does the
+        same in 4 s.
+      - Test: `src/sereus/start-queue.test.ts`.
+
+- [x] **Files on the stack's blobs (2026-11-23, branch `sereus-blobs`).** Chat keeps no file
+      transport of its own. Attachments and the drive's files are Optimystic 1.29 native blobs on
+      each strand's node, named by `blobref` columns (sApp 0.6.0, schema version 6, a wipe). One
+      module, `packages/core/src/sereus/strand-files.ts`, does all of it: put, here, bring, settled.
+      See `docs/blobs.md`.
+      - **Removed:**
+        - `packages/strand-ipfs` and `packages/strand-blobs`, with Helia and its dependencies;
+        - chat's per-strand IPFS wiring, the chunk-row tables (`BlobChunk`, `Blob`) and
+          `Attachment.Uri`;
+        - the hosts' block stores and `FILE_LAYER`, and the Metro workarounds Helia needed.
+
+        The old layer is in git at tag `strand-files-ipfs-final`. The APK is 0.9 MB smaller.
+      - **Known gap, tested:** blobs live only in memory under sereus 1.24 (gotchoices/sereus#67,
+        backlog `feat-strand-blobs-persist`). A file nobody else has fetched is lost when its
+        sender's strand sleeps or its process ends. The stack suite's
+        `test/stack/blob-survives-hibernate.mjs` (expected to fail) and chat's
+        `file-transient.test.ts` (`it.fails`) state it, so they turn red the day sereus fixes it.
+      - **Mitigations that stay right after the fix:**
+        - a one-shot host waits (bounded) until its files are held by a majority (`settle`);
+        - a fetch waits up to 15 s for a holder to become reachable.
+      - **Lost for now:** native import on phones, which stored a photo 3–7× faster. To offer
+        upstream as a hook.
+      - **Tests:**
+        - core 99, plus 3 expected failures for sereus#67; serchat 15;
+        - `test/cli/serchat-drive.mjs` PASS (3 MB, B fetched it in 1.4 s; A now stays up through
+          the bridge);
+        - `phone-joins-serchat.mjs` with photos both ways and the drive PASS on the S21 and the S7
+          from cleared storage. S21 → serchat 1.7 s, serchat → S21 3.5 s; S7 → serchat 7.4 s,
+          serchat → S7 8.0 s.
+        - `phone-wakes.mjs` on the S21: cases 1 and 2 pass (0.5 s for case 2). Case 3 (both away,
+          the phone's photo queued) fails as expected, #67.
+- [x] **Stack 2026-11-22: sereus 1.24.0, optimystic 1.29.0, quereus 5.6.1** (p2p-fret 1.3.0,
+      libp2p 3.3.11 unchanged). A data wipe: `DATA_FORMAT` `sereus-1.24` (phone and serchat).
+      - **Breaking changes taken:**
+        - `SAppConfig.schemaVersion` is required: chat's is `CHAT_SCHEMA_VERSION` = 5 (schema
+          0.5.0), raised with every schema change;
+        - a strand refuses an app below its recorded schema version (`AppSchemaOutdatedError`):
+          the model's `app-outdated` kind, and the list shows "Update the app to open this strand";
+        - `profile: 'transaction'` is now `nodeClass: 'device'` (test hosts, serchat, the extra
+          node, `test/stack`);
+        - the control schema moved to version 5, and every member of a strand must run 1.24 or later.
+      - **Not taken yet:** per-node `roles`, notably `strandCohortMember: false` (a phone that runs
+        strands as a client and stores none of their blocks; needs an always-on member).
+      - **Blobs (gotchoices/sereus#67):** 1.24 registers Optimystic's column types (gap 1 fixed:
+        `blobref-type.mjs` passes on stock 1.24). Strand nodes still keep blob pieces in memory
+        (gap 2, backlog `feat-strand-blobs-persist`; `blob-survives-hibernate.mjs` still fails), so
+        attachments and the drive stay on our file layer.
+      - Tests: core 101 (an `app-outdated` mapping test added), serchat 15,
+        `test/cli/serchat-drive.mjs` PASS. `phone-joins-serchat.mjs` with photos both ways and the
+        drive PASS on the S21 and the S7 from cleared storage. Photo timing: S21 → serchat 1.9 s,
+        serchat → S21 3.4 s, S7 → serchat 6.7 s, serchat → S7 7.5 s.
+- [x] **Stack 2026-11-16: sereus 1.23.0, optimystic 1.27.0, quereus 5.4.0** (p2p-fret 1.3.0,
+      libp2p 3.3.11 unchanged; `@serfab/quereus-plugin-sereus` 1.23.0 is new under cadre-core
+      and pinned with the rest in `scripts/use-stack.sh`). Quereus 5.4.0, not 5.5.0: 5.4.0 is
+      what sereus 1.23 was tested with.
+      - **No data wipe:** nothing in 1.23 changes stored data, so `DATA_FORMAT` stays
+        `sereus-1.17`; the S21 and S7 opened data written by 1.22.
+      - **App SQL:** Quereus 5.4 refuses a null or negative `limit`/`offset` and `sum`/`avg`
+        over text; chat's one `limit ?` (`queryMessages`) always gets a positive number.
+      - **Not used yet:** `PendingPartyKeyRotation.sealedTo` (chat shows no waiting key
+        replacement).
+      - Tests: core 96/96, strand-ipfs 21, strand-blobs 9, strand-drive 8, serchat 15,
+        `test/cli/serchat-drive.mjs` PASS, and `phone-joins-serchat.mjs` with photos both ways
+        and the drive phase PASS on the S21 and the S7.
+      - **Photo timing (2026-11-16), measured on the phones, not through Maestro:** the "18 s"
+        was Maestro, which takes 9–17 s to confirm a photo already on screen. Phone-side
+        `[perf] attachment row` / `file here` lines (time since the message was sent) give:
+
+        | | photo usable at the other end |
+        |---|---|
+        | serchat → S21 / S21 → serchat | 1.0 s / 3.8 s (1.68 MB fetched in 1.7 s) |
+        | serchat → S7 | 2.3–2.6 s |
+        | S7 → serchat, 13 strands on the S7 | 22 s: import 8.6 s, text held behind it (10.8 s), serving 19 s |
+        | S7 → serchat, 1 strand | 9.9 s: send 1.2 s, serving about 8 s |
+
+        Open: **every strand a phone holds slows everything on it** (the S7's import 7×, serving
+        2× with 13 strands, each running its IPFS node, FRET and sync); **the text waits for the
+        file's import** (messages are written after the blob); **serving from the S7** (about
+        8 s per MB). `HOLD_MS` in `phone-joins-serchat.mjs` keeps Maestro out of the window.
+        A join refused by serchat ("their side could not finish this join") hit 2 of 6 runs.
+      - **What a strand costs a phone (2026-11-17).** `[loop]` lines in perf builds (how late a
+        250 ms timer fires, every 30 s, with the strands up); `test/gui/strand-load.mjs` joins one
+        strand at a time; `IDLE_COST=1 vitest run src/sereus/idle-cost.test.ts` is the Node side.
+        - **Idle strands whose members are online are cheap:** the S7 with 7–8 strands up, 0–3%
+          blocked. Node: 0.1–0.3% CPU per strand; the file layer adds nothing measurable.
+        - **Start-up is the big cost:** each cold start or return to the app with 7–11 strands
+          blocks the S7 58–94% for about a minute, single timers 27–42 s late. Everything the
+          user does then waits, a photo's import included.
+        - **Strands whose members are unreachable cost a stall a minute:** 11 such strands, the
+          S7 idles at 1% with a 2.3–2.5 s stall about once a minute. In Node the same is 0.6 s of
+          small work a minute spread over FRET ring walks, Optimystic cleanup queues and libp2p
+          timers: no one hot spot; the S7 is just 4–30× slower at all of it.
+        - Not ours: sereus's edge config runs every strand all the time (`hibernation:
+          { enabled: false }`), and push wake works only within one's own cadre, so letting
+          strands hibernate would delay messages from other parties to check-in times.
+        - **Fixed in chat (2026-11-17): strands start a few at a time** (`ChatHost.strandStart`, the
+          phone's: 5 most recent plus any active in a day, 2 s apart; quiet ones stay asleep and
+          start when opened, listed as `asleep`). The strand list no longer reads members of an
+          asleep strand (it woke every one). After a return, `strands.awaken` wakes the strand last
+          viewed, then the recent ones, 2 s apart. S7, 11 strands: cold start worst timer 6.3 s
+          (was 35–42 s), 6 left asleep; return worst 2.2 s (was 41 s); an asleep strand opened
+          in about 3 s. serchat and other hosts without the setting start every strand, in turn.
+        - **The rotation (2026-11-17), a STAND-IN for sereus#66's auto-wake:** while the app is in
+          front, one sleeping strand is visited every 90 s (`strands.rotate`, `rotateMs`): woken
+          (or started, if left asleep at start-up), held 15 s so members can land queued writes,
+          read, and put back to sleep unless something new arrived; a strand that keeps turning
+          up nothing is visited at most every 30 min. In a two-member strand this is also what
+          lets the other member's writes through. S7: about 19 s per visit, one stall of
+          2.5–3.7 s each time, then 0–2%. Visits wait until the user has left the app alone
+          for 20 s (`idleMs`, `strands.interacted`: touches, and the keyboard being open), and a
+          slim line with a native spinner ("Checking quiet strands…", also "Starting strands…"
+          and "Catching up on strands…") shows during each pause (`strands.busy`), so the
+          app does not look hung. S7: no visit during 3 minutes of tapping; one about 40 s
+          after. **Replace with #66** (ask one's own cadre what
+          changed; wake only those) when sereus has it; keep the rotation for parties with
+          only phones.
+        - **Next, with sereus:** background check-ins that ask one's own cadre "what changed?"
+          without starting strands, then a local notification; needs an activity record and a
+          control-network query upstream: proposed for discussion as gotchoices/sereus#66.
 - [x] **Stack 2026-11-07: sereus 1.22.0, optimystic 1.26.0, quereus 5.0.0** (p2p-fret 1.3.0,
       libp2p 3.3.11 unchanged), with **chat sApp 0.3.0**: index `MessageByTime` on
       `Message (Timestamp, Id)`.
@@ -2020,14 +2428,72 @@ Basic chat works. In order, stepping through one at a time:
         - **Next:** sereus fixes the fallback (per-address budget, or the circuit address in
           parallel); then find where the phone-to-phone time goes now that the link is direct (4 minutes for 1 MB against about 3 s in Node); then `WEBRTC` on. Across NATs that do not
           punch through, phones stay relayed unless the relays offer TURN.
+      - [ ] **Where the time goes: the network is not it** (2026-11-14, S21 ↔ serchat, relayed
+        through relay.sereus.org, `BENCH=1000000 FILE=… PHONE_FILE=1 node
+        test/gui/phone-joins-serchat.mjs RFCR10M17LY`, phone built with `PERF_LOG`):
+        - **The floor:** 1 MB of plain bytes over the strand's own connection, no database
+          (`packages/core/src/sereus/bench.ts`): 0.38–0.49 s each way, 2.0–2.6 MB/s.
+        - **Through chat:**
+          - phone → serchat: 0.84 MB delivered in 57 s, fetchable at serchat in 91 s;
+          - serchat → phone: a 1 MB photo committed in 149 s.
+        - **Per chunk write** (one 256 KiB chunk, about 0.9 MB encoded): pend 8.8–9.3 s, commit
+          5.4–9.2 s, where small writes take 0.2–0.4 s. The phone's own put (read, hash, local
+          write) is 1.4 s for all four chunks.
+        - So the stack takes 100–300× what the link does: per-byte work (about 3× encoding,
+          canonicalize, hash, validate, store) on each side, worst on Hermes and when the phone
+          is the side approving. Next: a CPU profile of one chunk write on the S21 to name it.
+        - **Proposed upstream:** a strand-scoped file layer (content-addressed chunks, transfer
+          outside transactions, lease-based lifetime, Arachnode placement later):
+          gotchoices/sereus#62.
+        - [x] **Prototyped on branch `strand-files`** (2026-11-14/15; the user asked for it while
+          #62 waits). `packages/core/src/files`, self-contained so it can become a sereus
+          package; chat's attachments use it when the host keeps blocks (`ChatHost.blocks`;
+          phone `FILE_LAYER`; serchat `<profile>/file-blocks`). A 1 MB photo:
+          - serchat → S21: commit 1.1 s (was 149 s), on the phone 3.4 s after the send began;
+          - S7 → S21: on the S21 1.9 s after the message was delivered, before anyone opened it;
+          - back from the background: viewable 6.7 s after returning.
+
+          Also: announcements (members fetch a new file at once, the manifest included),
+          native block import and assembly on the phone (`BlockStore.importFile`/`assemble`: the
+          S7's whole send went from 8.7 s to 1.5 s), pipelined serving, leases with gc, and a
+          sleep/wake harness (`test/gui/phone-wakes.mjs`). Results and how to run them:
+          `docs/strand-files.md`. Open: placement and availability while every holder sleeps
+          (Arachnode, or an always-on member); serving from a slow phone (S7: 6.6 s per MB,
+          its block reads); the second, viewable copy beside the blocks.
+        - [x] **Second pass on branch `strand-ipfs`** (2026-11-15), the layering agreed with Nate:
+          IPFS on FRET beside Optimystic (`packages/strand-ipfs`: Helia's Bitswap and UnixFS
+          without Helia's libp2p bundle; FRET content routing; membership and scope gates),
+          blobs (`packages/strand-blobs`: chat attachments, `ipfs:<CID>`), and a drive on MFS
+          (`packages/strand-drive`, no screen yet). Same speeds as the prototype, with standard
+          CIDs. Passes on the S21, the S7 and serchat, including sleep and wake. See
+          `docs/strand-ipfs.md`. Open: the cadre membership hook, concurrent drive edits,
+          Arachnode placement.
+          - Tests: core 98/98, serchat unit 14/14, serchat scenarios 8/8. "A strand Bob left
+            stays left" hung once in a slow full run and passed alone. The phone's Jest `App`
+            suites fail on `main` too (no mock for react-native-keyboard-controller).
       - [ ] Then the ~30 s from commit to the other side reading it.
       - [ ] *(Superseded by the lines above.)* **Measure and report — now the main item:** large writes are slow, worst with a phone in
         the cohort: 0.56 MB/s CLI-to-CLI through a local relay; 112 s to commit 843 KB, and 204 s
         for 1 MB to arrive, phone with serchat over the public relay. Split the phone's side (base64
         file reads, sha-256 in JS on Hermes, journal writes) from the stack's (transaction size,
         relay throughput, cohort approval); then a repro for Optimystic if it's theirs.
-- [ ] **2. A shared drive per strand** (folders and files) on the same chunk layer. Needs a
-      story first: draft for the user to review.
+- [ ] **2. A shared drive per strand** (folders and files) on the same chunk layer. Story 23
+      drafted (in review).
+      - [x] **Relational drive, chat's Drive screen and `serchat drive`** (2026-11-15, branch
+        `strand-ipfs`). `packages/strand-drive` keeps folders and files as rows in the strand's
+        database (sApp 0.5.0, a data wipe), files as blobs. Core `ChatModel.drive` (mock and
+        sereus), the Drive screen (appeus slice `Drive`: chat header folder or StrandDetail),
+        `serchat drive ls|mkdir|add|get|mv|rename|keep|rm|policy`, and a dev-bridge `drive` call.
+        A drive file's blob is held as long as its row (it outlived the 30-day lease).
+        - Tests: core 96 (a two-member drive test and a contract case; the cadre-member transient
+          test failed once under the full run's load and passed alone twice), strand-drive 8,
+          serchat unit 15, `test/cli/serchat-drive.mjs` (two serchat profiles through the public
+          relay: 3 MB file identical, fetched in about 1 s; the creator-only folder refused).
+        - Phones (`DRIVE=<image> node test/gui/phone-joins-serchat.mjs <device>`, flow
+          `rn-drive.yaml`): S21 and S7 each see serchat's creator-only "Routes" with no Add, open
+          its photo, add a photo of their own at the top that serchat opens (S21 1.5 s, S7 0.3 s).
+        - Open: drive activity in the conversation (story 23 Open), a folder picker for Move,
+          expired rows are only hidden.
 - [ ] **3. `apps/web`** (Phase 9 below), after sereus's `reference-app-web` (`cadre-web.ts`,
       `web-edge-platform.ts`), IndexedDB storage and slots, and Svelte over the core stores.
       Open question: protecting keys in a browser (the reference app stores them unencrypted).
@@ -2050,6 +2516,93 @@ Basic chat works. In order, stepping through one at a time:
 - [ ] **5. Voice and video calls** (story 90, parked by decision). Media through
       `react-native-webrtc` (and the browser's own WebRTC), with signaling over a libp2p stream
       on the strand node. No TURN exists for symmetric NATs.
+
+## Cadre client: shared cadre management (started 2026-11-24)
+
+One implementation of cadre management for every Sereus app, instead of each app writing its
+own (health's `CadreService` + `SereusConnections`, chat's, taleus's stubs, the reference
+apps' hand-copied wording). Layer 1, UI-agnostic control, comes first; a React Native UI layer
+on top only if a second app can use it without forking (docs/app-family.md,
+"`packages/cadre-client`").
+
+**Done**
+
+- [x] `packages/cadre-client` (`@serfab/cadre-client`): cadre model and results, node codes,
+      address reach, relays, reachability, change signals, stores; `createCadreClient(host)`
+      and a ready-made `edgeNodeHost(edge)` for apps on cadre-core's edge node (what
+      `createPhoneNode` returns). Imports only cadre-core; `standalone.test.ts` enforces it.
+- [x] `@chat/core` builds `ChatModel.cadre`, `.reachability` and the invitation precondition
+      from it, and re-exports its types; core's own copy of the node-code code is gone.
+- [x] **A machine of your own replaces a relay.** A device is reachable when it holds an
+      address, or when one of the party's trusted always-on machines has a public address
+      (cadre-core's `invitationReach()` says `anywhere`). Invitations no longer demand a relay
+      then. The invite screen's "own" option now leads to adding a machine, not to relay
+      instructions; the relay section says when your machine answers for you. Caveat in the
+      package README: a home cadre-host node may complete a join and not sync, because its
+      strand ports are not forwarded.
+- [x] `cadre-ui` depends on `@serfab/cadre-client` only (`model: CadreView`), and shows each
+      machine as "Always on · heard from 5 min ago".
+
+**Not verified on devices yet**
+
+- [ ] Invite from a phone with no relay while a claimed public node is up: the panel stays away,
+      the link names the node, and a second party joins and syncs through it. Then the same with
+      the phone switched off after inviting.
+      - **Tried 2026-11-30, blocked upstream (gotchoices/sereus#71).** A cadre-host cadron on a VPS
+        (server.example.com), the phone off: the invitee was admitted, then waited 7 minutes and failed
+        `database not available (status: syncing)`. Reproduced with
+        `packages/core/src/sereus/join-through-remote-cadron.test.ts` (opt-in,
+        `yarn workspace @chat/core test:remote-cadron`; how to run is in its header).
+      - **Cause:** the cadron hands the joiner its strand node's addresses, and those are loopback
+        and private only. Strand nodes get no announce addresses (cadre-host passes `server.example.com`
+        to the control node alone), and libp2p holds back the interface's public address until
+        AutoNAT confirms it. The strand node answered at `/dns4/server.example.com/tcp/<its port>/ws` in
+        173 ms when dialed directly. Chat's invitation is right (it names the cadron's public
+        address); nothing in chat or cadre-client can fix the strand addresses.
+      - The owner's own phone is unaffected: the cadron dials out to it. Only another party,
+        which must dial in, fails. The package README's caveat about home nodes holds for public
+        servers too.
+      - **In one process:** `packages/core/src/sereus/join-from-another-network.test.ts` runs in
+        `yarn test` (about 50 s). The joiner's connection gater refuses interface addresses, as
+        another network would, and the member declares `localhost` as its public name. Admission
+        passes; the send was `it.fails` until #71 was fixed.
+      - **Fixed in sereus 2.0.0** (2026-12-01): every node advertises its own public IP, and
+        `network.publicHosts` (set by cadre-host in `public` mode) names a host every node advertises
+        on its own port. The one-process test now passes as a normal test, its member declaring
+        `publicHosts`; Carol sends about 5 s after admission.
+      - **A 1 GB VPS holds one cadre node beside cadre-host.** A second one ran it out of memory
+        and cadre-host stayed down (an OOM kill exits 0, which its unit does not restart).
+
+**Getting it to other apps** — options, in the order recommended:
+
+1. **Link it, now.** Health and taleus live in the same `ser/` workspace and already build
+   against local clones, so each can depend on the built package by path — health's
+   `apps/mobile`: `"@serfab/cadre-client": "link:../../../chat/packages/cadre-client"`; taleus's
+   `packages/taleus-app/apps/mobile`: `"link:../../../../../chat/packages/cadre-client"` — with the same Metro peer pin
+   chat's `metro.config.js` uses for linked packages. No publishing and no waiting. It is the
+   real test of the API: a second and third app will show what is chat-shaped. The cost is a
+   path between repositories, which breaks any build that does not have the sibling checkout.
+2. **Propose it to sereus, in parallel.** Its natural home is next to cadre-rn as
+   `@serfab/cadre-client`, released with cadre-core (sereus ships weekly), where the reference
+   apps could use it too. Sereus took the last request of this kind quickly (sereus#45 became
+   `createEdgeNode` in 1.17). Open an issue offering the package, rather than pushing to sereus
+   directly even with write access: their release tooling publishes every `@serfab/*` package
+   at one version, and the maintainers decide its API.
+3. **Publish it yourself, if sereus declines or is slow.** Move it to its own repository and
+   publish under a scope you control. Immediate and in your hands; the cost is keeping its
+   cadre-core peer range in step with sereus's weekly releases, and a package that may drift
+   from where sereus goes.
+
+- [ ] Health adopts it through a `CadreHost` over its own `CadreService` (it builds its node
+      by hand), replacing `src/cadre/nodeCode*` and the logic in `SereusConnections`.
+- [ ] Taleus adopts it through `edgeNodeHost(phone)` (it uses `createPhoneNode`), replacing
+      the Mode C stubs in `taleus-model/src/engine/local.ts` with real calls.
+- [ ] Decide layer 2 from what health and taleus needed (props vs a fork).
+- [ ] Sereus issue offering the package (draft in `apps/mobile/tmp/` first).
+- [ ] Fill the gaps against reference-app-rn, in the package not in an app: join an existing
+      cadre and the first-launch question; cadre invitations and join approvals; owner keys
+      beyond backup (list, import, remove, grants); `planMachineRemoval` / `removeMachine`; the
+      `removed` state.
 
 ## Phase 8 — Diagnostics and the Node harness
 

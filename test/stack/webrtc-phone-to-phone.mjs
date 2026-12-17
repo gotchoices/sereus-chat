@@ -26,7 +26,7 @@ import { FileTrustedOwnerStore } from '@serfab/cadre-core/trusted-owner-store-fi
 import { FileBootstrapPeerStore } from '@serfab/cadre-core/bootstrap-peer-store-file';
 import { FileEnrolledMachineStore } from '@serfab/cadre-core/enrolled-machine-store-file';
 import { FileStrandNetworkStateStore } from '@serfab/cadre-core/strand-network-state-file';
-import { FileKVStore, FileRawStorage } from '@optimystic/db-p2p-storage-fs';
+import { FileKVStore, fileNodeStorage } from '@optimystic/db-p2p-storage-fs';
 import { circuitRelayServer, circuitRelayTransport } from '@libp2p/circuit-relay-v2';
 import { webRTC } from '@libp2p/webrtc';
 import { identify } from '@libp2p/identify';
@@ -41,7 +41,7 @@ const OFFLINE = process.env.OFFLINE === '1';
 const ICE_FAIL = process.env.ICE_FAIL === '1';
 const HIBERNATE = process.env.HIBERNATE === '1';
 const SAPP_ID = 'org.example.p2p-webrtc';
-const sApp = { id: SAPP_ID, version: '1.0.0', signature: '', latencyHint: 'interactive',
+const sApp = { id: SAPP_ID, version: '1.0.0', signature: '', schemaVersion: 1, latencyHint: 'interactive',
   schema: 'table Note (Id text primary key, Bytes blob not null);' };
 const root = mkdtempSync(join(tmpdir(), 'p2p-webrtc-'));
 const t0 = Date.now();
@@ -65,9 +65,9 @@ async function party(tag, partyId, relayAddr) {
   const node = new CadreNode({
     keyStore, identityKeyId: DEFAULT_IDENTITY_KEY_ID,
     controlNetwork: { partyId, bootstrapNodes: [] },
-    profile: 'transaction',
-    // The embedder that builds a store closes it (Optimystic IRawStorage.close), below.
-    storage: { provider: scope => { const st = new FileRawStorage(join(dir, 'blocks', scope)); built.push(st); return st; } },
+    nodeClass: 'device',
+    // The embedder that builds a store closes it (Optimystic OpenNodeStorage.close), below.
+    storage: { open: async scope => { const st = fileNodeStorage(join(dir, 'blocks', scope)); built.push(st); return st; } },
     // A PHONE: no listen address of its own; reachable only through the relay (a reservation
     // earns it `<relay>/p2p-circuit`), plus `/webrtc` with WEBRTC=1, as the kit's browser does.
     network: {

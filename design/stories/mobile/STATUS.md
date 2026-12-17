@@ -10,7 +10,7 @@ States: **stub** → **drafted** (written, not reviewed) → **reviewed** (human
 
 ## The set
 
-19 stories. Numbering is gapped so stories can be inserted without renaming.
+21 stories. Numbering is gapped so stories can be inserted without renaming.
 
 | # | Story | State | Outstanding |
 |---|-------|-------|-------------|
@@ -25,6 +25,7 @@ States: **stub** → **drafted** (written, not reviewed) → **reviewed** (human
 | 13 | [Correcting a message](13-correcting-a-message.md) | revised | review |
 | 20 | [Sending media](20-sending-media.md) | revised | review — size limit is the user's setting; paired with 21 |
 | 21 | [Receiving media](21-receiving-media.md) | drafted | review |
+| 23 | [A shared drive](23-a-shared-drive.md) | generated (Drive) | review — keep-for choices, manager removal, and drive activity in the conversation are open; spec `packages/strand-drive/SPEC.md` (pointer in `specs/domain/drive.md`) |
 | 30 | [My strands](30-my-strands.md) | revised | review — no email; narrowing defers to 32 |
 | 31 | [Who's in this strand](31-whos-in-this-strand.md) | drafted | review |
 | 32 | [Finding something](32-finding-something.md) | revised | review — narrow by name vs. search what was said |
@@ -32,6 +33,8 @@ States: **stub** → **drafted** (written, not reviewed) → **reviewed** (human
 | 40 | [My profile](40-my-profile.md) | drafted | review |
 | 41 | [Settings](41-settings.md) | drafted | review |
 | 42 | [Staying connected](42-staying-connected.md) | revised | review — leads with reachability; borrowing a relay and its cost |
+| 43 | [Reminded to check in](43-reminded-to-check-in.md) | revised | review — after first review: power-management caveat at the setting (not asked up front); Alt G finishes a check the user left; interval only, no quiet hours; muting is per strand and does not affect reminders |
+| 44 | [Told when something arrives](44-told-when-something-arrives.md) | drafted | review — a notification service of the user's own, per device; one notice until looked; content-free |
 | 90 | [Voice and video call](90-voice-and-video-call.md) | parked | trim; after messaging |
 
 ## Done

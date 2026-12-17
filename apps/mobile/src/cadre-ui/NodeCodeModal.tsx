@@ -44,10 +44,15 @@ export default function NodeCodeModal({ visible, onClose, onSubmit }: Props) {
     if (!v) return;
     setBusy(true);
     setError(null);
-    const problem = await onSubmit(v);
-    setBusy(false);
-    if (problem) setError(problem);
-    else close();
+    try {
+      const problem = await onSubmit(v);
+      if (problem) setError(problem);
+      else close();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'That code could not be read.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -56,7 +61,7 @@ export default function NodeCodeModal({ visible, onClose, onSubmit }: Props) {
         <View style={styles.card}>
           <View style={styles.header}>
             <Text style={styles.title}>Paste a node code</Text>
-            <TouchableOpacity onPress={close} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity onPress={close} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={22} color={theme.textSecondary} />
             </TouchableOpacity>
           </View>

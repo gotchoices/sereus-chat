@@ -53,8 +53,9 @@ import { setWsDelayMs } from './ws-latency.mjs';
 import './cpu-cost.mjs';
 // Starves the loop without slowing any operation (LOOP_HOG_DUTY).
 import './loop-hog.mjs';
-import { CadreNode, ControlFormationUsageRecorder, generateStrandMemberKey } from '@serfab/cadre-core';
-import { LevelDBRawStorage } from '@optimystic/db-p2p-storage-rn';
+import { CadreNode, ControlFormationUsageRecorder, InMemoryKeyStore, generateStrandMemberKey } from '@serfab/cadre-core';
+import { runOwnerGenesis } from '@serfab/cadre-core/edge-node';
+import { levelDbNodeStorage } from '@optimystic/db-p2p-storage-rn';
 import { webSockets } from '@libp2p/websockets';
 import { circuitRelayTransport } from '@libp2p/circuit-relay-v2';
 import { generateKeyPair } from '@libp2p/crypto/keys';
@@ -113,7 +114,7 @@ const SAPP = {
   id: 'org.sereus.chat',
   version: '0.1.0',
   schema: extractInnerDDL(CHAT_QSQL),
-  signature: '',
+  signature: '', schemaVersion: 1,
   latencyHint: 'interactive',
 };
 
@@ -123,10 +124,10 @@ const log = (...a) => console.log(`[${since()}]`, ...a);
 
 const dbs = [];
 function storageFor(tag) {
-  return (strandId) => {
+  return async (strandId) => {
     const handle = openTestDb(`twoparty-${tag}-${strandId}`, 0);
     dbs.push(handle);
-    return new LevelDBRawStorage(handle.db);
+    return levelDbNodeStorage(handle.db);
   };
 }
 
@@ -138,9 +139,9 @@ async function makeParty(tag, relayAddr) {
   const node = new CadreNode({
     privateKey,
     controlNetwork: { partyId, bootstrapNodes: [] },
-    profile: 'transaction',
+    nodeClass: 'device',
     strandFilter: { mode: 'all' },
-    storage: { provider: storageFor(tag) },
+    storage: { open: storageFor(tag) },
     network: {
       transports: [webSockets(), circuitRelayTransport()],
       // A phone cannot listen. Naming a relay is what gives this node an address
@@ -177,11 +178,9 @@ async function makeParty(tag, relayAddr) {
   });
 
   await node.start();
-  const { privateKeyB64, publicKeyB64 } = node.getIdentityOwnerKey();
-  const control = node.getControlDatabase();
-  if (!control) throw new Error(`${tag}: no control database after start`);
-  await control.ensureOwnerKey(publicKeyB64);
-  node.initializeSeedBootstrap(privateKeyB64);
+  // The party's owner key, apart from the machine's identity (sereus 1.17): genesis enrols it.
+  const genesis = await runOwnerGenesis(node, { keyStore: new InMemoryKeyStore(), label: tag });
+  if (genesis !== 'enrolled') throw new Error(`${tag}: owner genesis did not enrol (${String(genesis)})`);
 
   log(`${tag}: party ${partyId} peer ${node.peerId?.toString?.()}`);
   return node;

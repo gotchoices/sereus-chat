@@ -37,8 +37,12 @@
  * dir) and is REUSED by phase 2 — that reuse is the whole point, so the script
  * refuses to run phase 2 if it cannot reopen what phase 1 wrote.
  */
-import { CadreNode, ControlFormationUsageRecorder, generateStrandMemberKey } from '@serfab/cadre-core';
-import { LevelDBRawStorage } from '@optimystic/db-p2p-storage-rn';
+import { CadreNode, ControlFormationUsageRecorder, InMemoryKeyStore, generateStrandMemberKey } from '@serfab/cadre-core';
+import { runOwnerGenesis } from '@serfab/cadre-core/edge-node';
+
+/** Each party's owner key store, kept across its restarts. */
+const ownerKeyStores = new Map();
+import { levelDbNodeStorage } from '@optimystic/db-p2p-storage-rn';
 import { webSockets } from '@libp2p/websockets';
 import { circuitRelayTransport } from '@libp2p/circuit-relay-v2';
 import { generateKeyPair, privateKeyToProtobuf, privateKeyFromProtobuf } from '@libp2p/crypto/keys';
@@ -119,7 +123,7 @@ const SAPP = {
   id: 'org.sereus.chat.restartcheck',
   version: '0.1.0',
   schema: SCHEMA,
-  signature: '',
+  signature: '', schemaVersion: 1,
   latencyHint: 'interactive',
 };
 
@@ -145,19 +149,19 @@ async function identityFor(tag) {
 
 const openDbs = new Map();
 function storageFor(tag) {
-  return (strandId) => {
+  return async (strandId) => {
     const name = `${tag}-${strandId}`;
     let handle = openDbs.get(name);
     if (!handle) {
       handle = openTestDb(name, 0, STORE_ROOT);
       openDbs.set(name, handle);
     }
-    return new LevelDBRawStorage(handle.db);
+    return handle.storage ??= levelDbNodeStorage(handle.db);
   };
 }
 
 async function closeDbs() {
-  for (const [, h] of openDbs) { try { await h.cleanup(); } catch { /* best effort */ } }
+  for (const [, h] of openDbs) { try { await h.storage?.close(); await h.cleanup(); } catch { /* best effort */ } }
   openDbs.clear();
 }
 
@@ -239,9 +243,9 @@ async function startParty(tag, partyId) {
       ? { strandNetworkState: { store: strandPeerStore } }
       : { strandPeers: { store: strandPeerStore } }),
     joinedStrands: { store: joinedStore },
-    profile: 'transaction',
+    nodeClass: 'device',
     strandFilter: { mode: 'all' },
-    storage: { provider: storageFor(tag) },
+    storage: { open: storageFor(tag) },
     network: {
       transports: [webSockets(), circuitRelayTransport()],
       // Relay-only, exactly as a phone is: no listener of our own.
@@ -256,9 +260,11 @@ async function startParty(tag, partyId) {
   // poll is not missed.
   autoAttach(node, tag);
   await node.start();
-  const owner = node.getIdentityOwnerKey();
-  await node.getControlDatabase().ensureOwnerKey(owner.publicKeyB64);
-  node.initializeSeedBootstrap(owner.privateKeyB64);
+  // The party's owner key, apart from the machine's identity (sereus 1.17): enrolled at the first
+  // start, and the same key store at every restart in this process.
+  const keyStore = ownerKeyStores.get(tag) ?? ownerKeyStores.set(tag, new InMemoryKeyStore()).get(tag);
+  const genesis = await runOwnerGenesis(node, { keyStore, label: tag });
+  if (genesis !== 'enrolled') throw new Error(`${tag}: owner genesis did not enrol (${String(genesis)})`);
   return node;
 }
 
@@ -430,7 +436,7 @@ try {
       log('PHASE 2 — restarting ONLY THE JOINER; the host stays up throughout');
       await joiner.stop();
       for (const [name, h] of openDbs) {
-        if (name.startsWith('joiner-')) { try { await h.cleanup(); } catch { /* best effort */ } openDbs.delete(name); }
+        if (name.startsWith('joiner-')) { try { await h.storage?.close(); await h.cleanup(); } catch { /* best effort */ } openDbs.delete(name); }
       }
       joiner = null;
       await new Promise(r => setTimeout(r, 5000));

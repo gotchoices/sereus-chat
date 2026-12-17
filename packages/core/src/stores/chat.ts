@@ -171,7 +171,7 @@ export function chatStore(model: ChatModel, strandId: string): ChatStore {
         pending: l.pending.filter(m => m.id !== temp.id),
         sent: result.ok ? [...l.sent, result.value] : l.sent,
       }));
-      if (result.ok) void model.messages.saveReadCursor(strandId, result.value.id);
+
       return result;
     },
 

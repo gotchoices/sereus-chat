@@ -2,8 +2,9 @@
  * CadreManager — drop-in screen for managing a Sereus cadre: the machines that act for
  * this person, and the owner key that binds them.
  *
- * App-agnostic: it reaches data only through the `ChatModel` it is given (its `cadre`
- * area and `cadreManagerStore`), so it has no host-app imports. See ./SPEC.md.
+ * App-agnostic: it reaches data only through the `CadreView` it is given (a `cadre` model
+ * and its change signal, from `@serfab/cadre-client`), so it has no host-app imports. An
+ * app passes its own model when that has both members, or a cadre client. See ./SPEC.md.
  *
  * Adding a machine is sereus's claiming model (1.14): the machine shows a node code
  * (`sereus-join:…`) while it waits; this device reads it, asks, and claims it. The code
@@ -25,15 +26,25 @@ import {
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {
-  cadreManagerStore,
+  cadreStore,
+  cadronPresence,
+  MAX_BOOTSTRAP_ADDRS,
   shortPeerId,
+  suggestedName,
+  writable,
   type CadreMachine,
   type CadreStatus,
-  type ChatModel,
+  type CadreView,
+  type CadronPreferences,
+  type InvitationsView,
   type NodeCodePreview,
-} from '@chat/core';
+  type NotifierStatus,
+  type NotifierView,
+} from '@serfab/cadre-client';
 import SecretDisplayModal from './SecretDisplayModal';
+import CadronNameModal from './CadronNameModal';
 import NodeCodeModal from './NodeCodeModal';
+import NotifierSetupModal, { NOTIFIER_STRINGS } from './NotifierSetupModal';
 import {
   CadreThemeContext,
   resolveTheme,
@@ -53,7 +64,7 @@ const STRINGS = {
   statusStopped: 'Not running',
   statusOwner: 'owner key on file',
   statusNoOwner: 'owner key not ready',
-  statusMachines: (n: number) => (n === 0 ? 'no other machines' : `${n} other machine${n === 1 ? '' : 's'}`),
+  statusMachines: (n: number) => `${n} machine${n === 1 ? '' : 's'}`,
   ownerHint: 'Machines you add are bound to this key. Back it up to keep control of them if you lose this device.',
   ownerNotReady: 'Not ready yet — this device is still setting up its network.',
   backUp: 'Back up',
@@ -64,35 +75,98 @@ const STRINGS = {
   exportHint: 'This is your owner private key. Anyone with it controls your machines. Write it down or store it somewhere secure and offline.',
   thisDevice: 'This device',
   machine: 'Machine',
+  alwaysOn: 'Always on',
+  presence: {
+    connected: 'Connected',
+    // "Seen", not "running": a cadron's record stays recent for up to 15 minutes after it stops.
+    recent: 'Seen recently',
+    quiet: 'Not seen lately',
+    unknown: 'Not seen yet',
+  } as const,
+  heard: (ago: string) => `seen ${ago}`,
+  notVerified: 'Not verified',
   noMachines: 'Only this device so far. Add a machine that stays on, so your messages keep moving while your phone sleeps.',
   addMachine: 'Add a machine',
   addScan: 'Scan its code',
   addPaste: 'Paste its code',
   confirmTitle: 'Add this machine?',
-  confirmBody: (p: NodeCodePreview, fingerprint: string | null) =>
-    `Machine ${shortPeerId(p.peerId)} will join your network`
-    + (fingerprint ? `, owned by your key ${fingerprint}` : '')
+  // Which machine, and which cadre: the host name and short id match what the machine's own host
+  // shows; the network id and owner key match this screen and the person's other devices.
+  confirmBody: (p: NodeCodePreview) =>
+    `${machineLabel(p)} will join your network${p.partyId ? ` ${p.partyId}` : ''}`
+    + (p.ownerFingerprint ? `, owned by your key ${p.ownerFingerprint}` : '')
     + '.\n\n'
     + (p.reach === 'home-network'
       ? 'It can only be reached on its own network: be on the same Wi-Fi as it.'
       : 'It can be reached from anywhere.'),
   add: 'Add',
-  adding: (peerId: string) => `Adding ${shortPeerId(peerId)}… this can take a minute.`,
+  adding: (label: string) => `Adding ${label}. This can take a minute.`,
   added: 'Machine added',
-  addedBody: (peerId: string) => `${shortPeerId(peerId)} is now one of your machines.`,
+  addedBody: (label: string) => `${label} is now one of your machines.`,
+  addedRename: 'Rename',
+  removed: 'Machine removed',
+  removedBody: (also: string) => `It no longer acts for you.${also ? ` Also: ${also}.` : ''}`,
+  alreadyRemoved: 'That machine was already removed.',
+  planUnknown: 'What else this removal closes could not be checked.',
+  prefsFailed: 'Could not save that change',
+  a11yAdd: 'Add a machine',
+  a11yRename: 'Rename this machine',
+  a11yStar: (on: boolean) => (on ? 'Stop preferring this machine for invitations' : 'Prefer this machine for invitations'),
+  a11yRemove: 'Remove this machine',
+  a11yCopyId: 'Copy its full id',
+  a11yFewer: 'Fewer addresses per invitation',
+  a11yMore: 'More addresses per invitation',
   addFailed: 'Could not add the machine',
   removeTitle: 'Remove this machine?',
   removeBody: 'It will no longer act for you. To bring it back, it will need a new code.',
   removeFailed: 'Could not remove the machine',
+  removeAlso: (invitations: number, strands: number) => [
+    invitations ? `${invitations} invitation${invitations === 1 ? '' : 's'} it could rejoin with ${invitations === 1 ? 'is' : 'are'} closed` : null,
+    strands ? `${strands} private strand${strands === 1 ? ' gets' : 's get'} a new key it cannot read` : null,
+  ].filter(Boolean).join('; '),
+  removeRefused: 'This machine cannot be removed here',
   cancel: 'Cancel',
   remove: 'Remove',
   badCode: 'That code cannot be used',
+  invitations: 'INVITATIONS',
+  preferred: 'Preferred for invitations',
+  addrsPerInvitation: 'Addresses per invitation',
+  notifications: 'NOTIFICATIONS',
+  notifyOffHint: 'Be told when something arrives, through a notification app of yours, while this device sleeps. Only on this device.',
+  notifyOn: 'Notices on for this device',
+  notifySetUp: 'Set up',
+  notifyChange: 'Change',
+  notifyOff: 'Turn off',
+  notifyOffTitle: 'Turn off notices for this device?',
+  notifyOffBody: 'Nothing more will be sent to it. Your other devices are not affected.',
+  notifyLast: (ago: string | null) => (ago ? `Last notice ${ago}` : 'No notice sent yet'),
+  notifyNoMachine: 'No machine of yours that stays awake is up, so no notice can be sent now.',
+  notifyNeedsMachine: 'Notices need a machine of yours that stays on. Add one above.',
+  notifyFailed: (message: string) => `The last notice could not be sent: ${message}`,
+  notifyOfferTitle: 'You can now be told when something arrives',
+  notifyOfferBody: 'This machine stays on, so it can let you know through a notification app of yours while this device sleeps.',
+  notNow: 'Not now',
+  addrsHint: (n: number) => `An invitation names ${n === 1 ? 'one address' : `${n} addresses`} of your machines: `
+    + 'preferred ones first (the star), then others that stay on. Fewer make a shorter link and a simpler QR code.',
 };
 
 const HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 };
 
+/** "server.example.com (…28c4yw9L)", or "Machine …28c4yw9L" with no host name: what the person can match. */
+function machineLabel(m: { peerId: string; addresses: readonly string[] }): string {
+  const host = suggestedName(m);
+  return host ? `${host} (${shortPeerId(m.peerId)})` : `${STRINGS.machine} ${shortPeerId(m.peerId)}`;
+}
+
+/**
+ * The claim in progress, kept outside the screen: a claim can take two minutes, and leaving and
+ * reopening the screen must still show it (and keep "+" disabled) until it ends.
+ */
+const claimInProgress = writable<string | null>(null);
+
 export interface CadreManagerProps {
-  model: ChatModel;
+  /** The cadre to show: an app's model (if it has `cadre` and `changes.cadre`) or a cadre client. */
+  model: CadreView;
   theme?: Partial<CadreManagerTheme>;
   /** A node code that arrived from outside (the host's scanner, a link): reviewed when it changes. */
   nodeCode?: string;
@@ -100,6 +174,20 @@ export interface CadreManagerProps {
   onNodeCodeHandled?: () => void;
   /** Opens the host app's scanner; "Scan its code" is offered only when given. */
   onScan?: () => void;
+  /**
+   * How invitations name the cadrons (`@serfab/cadre-client`'s invitations view). Given, each
+   * machine can be named and starred as preferred, and the number of addresses an invitation
+   * names can be set.
+   */
+  invitations?: InvitationsView;
+  /**
+   * Notices for this device (`@serfab/cadre-client`'s notifier view, story 44). Given, the screen
+   * has a Notifications section, and offers to set notices up once, after a machine is added.
+   */
+  notifier?: NotifierView;
+  /** Open the notices setup now (the host's own offer, accepted elsewhere); cleared by `onNotifierSetupHandled`. */
+  openNotifierSetup?: boolean;
+  onNotifierSetupHandled?: () => void;
 }
 
 export default function CadreManager({ theme: themeOverrides, ...props }: CadreManagerProps) {
@@ -111,55 +199,137 @@ export default function CadreManager({ theme: themeOverrides, ...props }: CadreM
   );
 }
 
-function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan }: Omit<CadreManagerProps, 'theme'>) {
+function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitations, notifier, openNotifierSetup, onNotifierSetupHandled }: Omit<CadreManagerProps, 'theme'>) {
   const theme = useCadreTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
-  const store = useMemo(() => cadreManagerStore(model), [model]);
+  const store = useMemo(() => cadreStore(model), [model]);
   const load = useSyncExternalStore(store.subscribe as (cb: () => void) => () => void, store.get, store.get);
   const status: CadreStatus | undefined = load.value;
 
   const [pasteVisible, setPasteVisible] = useState(false);
-  const [claiming, setClaiming] = useState<string | null>(null);
+  const claiming = useSyncExternalStore(claimInProgress.subscribe as (cb: () => void) => () => void, claimInProgress.get, claimInProgress.get);
   const [exportModal, setExportModal] = useState<{ visible: boolean; value: string | null; error: string | null }>(
     { visible: false, value: null, error: null },
   );
+  const [naming, setNaming] = useState<CadreMachine | null>(null);
+  const [prefs, setPrefs] = useState<CadronPreferences | null>(null);
+  useEffect(() => {
+    if (!invitations) return;
+    const read = () => { void invitations.invitations.preferences().then(setPrefs); };
+    read();
+    return invitations.changes.invitations(read);
+  }, [invitations]);
+  // The latest preferences, updated as each change is made, so two quick changes (two stars) each
+  // start from the other's result rather than from the last render's.
+  const prefsRef = useRef<CadronPreferences | null>(null);
+  useEffect(() => { prefsRef.current = prefs; }, [prefs]);
+  const changePrefs = useCallback((change: (p: CadronPreferences) => Partial<CadronPreferences>) => {
+    const current = prefsRef.current;
+    if (!invitations || !current) return;
+    const changes = change(current);
+    prefsRef.current = { ...current, ...changes };
+    setPrefs(prefsRef.current);
+    void invitations.invitations.setPreferences(changes).then(r => {
+      if (r.ok) return;
+      Alert.alert(STRINGS.prefsFailed, r.error.message);
+      void invitations.invitations.preferences().then(p => { prefsRef.current = p; setPrefs(p); });
+    });
+  }, [invitations]);
+  const togglePreferred = useCallback((machine: CadreMachine) => {
+    changePrefs(p => ({
+      preferred: p.preferred.includes(machine.peerId) ? p.preferred.filter(id => id !== machine.peerId) : [...p.preferred, machine.peerId],
+    }));
+  }, [changePrefs]);
+  const rename = useCallback((peerId: string, name: string) => {
+    changePrefs(p => {
+      const names = { ...p.names };
+      if (name) names[peerId] = name; else delete names[peerId];
+      return { names };
+    });
+  }, [changePrefs]);
+
+  const [notify, setNotify] = useState<NotifierStatus | null>(null);
+  const [notifySetup, setNotifySetup] = useState(false);
+  useEffect(() => {
+    if (!notifier) return;
+    const read = () => { void notifier.notifier.status().then(r => { if (r.ok) setNotify(r.value); }); };
+    read();
+    const offNotifier = notifier.changes.notifier(read);
+    const offCadre = model.changes.cadre(read); // whether a machine that stays on is up
+    return () => { offNotifier(); offCadre(); };
+  }, [notifier, model]);
+  useEffect(() => {
+    if (!openNotifierSetup || !notifier) return;
+    setNotifySetup(true);
+    onNotifierSetupHandled?.();
+  }, [openNotifierSetup, notifier, onNotifierSetupHandled]);
+  /** Once, after the first machine that can send notices is added (story 44). */
+  const offerNotices = useCallback(async () => {
+    if (!notifier || !(await notifier.notifier.shouldOffer('machine-added'))) return;
+    await notifier.notifier.offered('machine-added');
+    Alert.alert(STRINGS.notifyOfferTitle, STRINGS.notifyOfferBody, [
+      { text: STRINGS.notNow, style: 'cancel' },
+      { text: STRINGS.notifySetUp, onPress: () => setNotifySetup(true) },
+    ]);
+  }, [notifier]);
+  const turnOff = useCallback(() => {
+    if (!notifier) return;
+    Alert.alert(STRINGS.notifyOffTitle, STRINGS.notifyOffBody, [
+      { text: STRINGS.cancel, style: 'cancel' },
+      { text: STRINGS.notifyOff, style: 'destructive', onPress: () => { void notifier.notifier.clear(); } },
+    ]);
+  }, [notifier]);
 
   const copy = useCallback((text: string) => {
     Clipboard.setString(text);
     Alert.alert(STRINGS.copied);
   }, []);
 
-  const claim = useCallback(async (code: string, peerId: string) => {
-    setClaiming(peerId);
+  const claim = useCallback(async (code: string, preview: NodeCodePreview) => {
+    const label = machineLabel(preview);
+    claimInProgress.set(label);
     const result = await model.cadre.claimNode(code);
-    setClaiming(null);
+    claimInProgress.set(null);
     store.reload();
     if (result.ok) {
-      Alert.alert(STRINGS.added, STRINGS.addedBody(peerId));
+      // Named after its host straight away; the person can change it.
+      const host = suggestedName(preview);
+      if (host) rename(preview.peerId, host);
+      Alert.alert(STRINGS.added, STRINGS.addedBody(label), [
+        { text: 'OK', onPress: () => { void offerNotices(); } },
+        ...(invitations ? [{
+          text: STRINGS.addedRename,
+          onPress: () => setNaming({ peerId: preview.peerId, thisDevice: false, addresses: preview.addresses, alwaysOn: null, lastSeenAt: null, connected: false, name: host }),
+        }] : []),
+      ], { onDismiss: () => { void offerNotices(); } });
       return;
     }
     const { message, retryable } = result.error;
     Alert.alert(STRINGS.addFailed, message, retryable
-      ? [{ text: STRINGS.cancel, style: 'cancel' }, { text: STRINGS.retry, onPress: () => { void claim(code, peerId); } }]
+      ? [{ text: STRINGS.cancel, style: 'cancel' }, { text: STRINGS.retry, onPress: () => { void claim(code, preview); } }]
       : undefined);
-  }, [model, store]);
+  }, [model, store, rename, invitations]);
 
   /** Read a code and ask before claiming: `null` when it was usable, else what is wrong with it. */
   const review = useCallback(async (code: string): Promise<string | null> => {
     const read = await model.cadre.inspectNodeCode(code);
     if (!read.ok) return read.error.message;
     const preview = read.value;
-    Alert.alert(STRINGS.confirmTitle, STRINGS.confirmBody(preview, store.get().value?.ownerFingerprint ?? null), [
+    // After the paste dialog has closed: an alert raised while a modal is dismissing can be lost on iOS.
+    setTimeout(() => Alert.alert(STRINGS.confirmTitle, STRINGS.confirmBody(preview), [
       { text: STRINGS.cancel, style: 'cancel' },
-      { text: STRINGS.add, onPress: () => { void claim(code, preview.peerId); } },
-    ]);
+      { text: STRINGS.add, onPress: () => { void claim(code, preview); } },
+    ]), 350);
     return null;
-  }, [model, store, claim]);
+  }, [model, claim]);
 
   // A code handed in by the host (scanner or link): review it once.
+  // Reset when the host clears it, so the same code scanned again (after a cancel or a failure) is
+  // reviewed again.
   const handledCode = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!nodeCode || handledCode.current === nodeCode) return;
+    if (!nodeCode) { handledCode.current = undefined; return; }
+    if (handledCode.current === nodeCode) return;
     handledCode.current = nodeCode;
     onNodeCodeHandled?.();
     void review(nodeCode).then(problem => { if (problem) Alert.alert(STRINGS.badCode, problem); });
@@ -174,8 +344,23 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan }: Omit<
     ]);
   }, [onScan]);
 
-  const onRemove = useCallback((machine: CadreMachine) => {
-    Alert.alert(STRINGS.removeTitle, STRINGS.removeBody, [
+  const onRemove = useCallback(async (machine: CadreMachine) => {
+    // Confirm with what the removal will do (cadre-client's plan); the removal itself is complete:
+    // the record, the invitations it could rejoin with, and the party's key in each closed strand.
+    const plan = await model.cadre.planRemoval(machine.peerId);
+    if (plan.ok && plan.value.refusal) {
+      Alert.alert(STRINGS.removeRefused, plan.value.refusal === 'self'
+        ? 'It is this device.' : 'This device holds no owner key, so it cannot remove a machine.');
+      return;
+    }
+    if (plan.ok && plan.value.alreadyRemoved) {
+      Alert.alert(STRINGS.alreadyRemoved);
+      store.reload();
+      return;
+    }
+    const also = plan.ok ? STRINGS.removeAlso(plan.value.invitations, plan.value.closedStrands.length) : '';
+    const detail = plan.ok ? (also ? `\n\nAlso: ${also}.` : '') : `\n\n${STRINGS.planUnknown}`;
+    Alert.alert(STRINGS.removeTitle, STRINGS.removeBody + detail, [
       { text: STRINGS.cancel, style: 'cancel' },
       {
         text: STRINGS.remove,
@@ -183,7 +368,9 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan }: Omit<
         onPress: async () => {
           const result = await model.cadre.removeMachine(machine.peerId);
           store.reload();
-          if (!result.ok) Alert.alert(STRINGS.removeFailed, result.error.message);
+          if (!result.ok) { Alert.alert(STRINGS.removeFailed, result.error.message); return; }
+          Alert.alert(STRINGS.removed, STRINGS.removedBody(
+            STRINGS.removeAlso(result.value.withdrawnInvitations, result.value.closedStrands.length)));
         },
       },
     ]);
@@ -230,7 +417,7 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan }: Omit<
         <Text style={styles.statusText} numberOfLines={1}>
           {(status.running ? STRINGS.statusRunning : STRINGS.statusStopped)
             + ' · ' + (status.ownerEnrolled ? STRINGS.statusOwner : STRINGS.statusNoOwner)
-            + ' · ' + STRINGS.statusMachines(others)}
+            + ' · ' + STRINGS.statusMachines(status.machines.length)}
         </Text>
       </View>
 
@@ -276,7 +463,14 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan }: Omit<
         addDisabled={!status.ownerEnrolled || claiming !== null}
       />
       {status.machines.map(machine => (
-        <MachineRow key={machine.peerId} machine={machine} onCopy={copy} onRemove={onRemove} />
+        <MachineRow
+          key={machine.peerId}
+          machine={machine}
+          onCopy={copy}
+          onRemove={onRemove}
+          onTogglePreferred={invitations && prefs ? togglePreferred : undefined}
+          onRename={invitations && prefs ? setNaming : undefined}
+        />
       ))}
       {others === 0 && claiming === null && (
         <View style={styles.emptyCard}>
@@ -289,6 +483,90 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan }: Omit<
           <Text style={[styles.cardSubtitle, styles.grow]}>{STRINGS.adding(claiming)}</Text>
         </View>
       )}
+
+      {/* Invitations: how many addresses one names */}
+      {invitations && prefs && (
+        <>
+          <SectionHeader label={STRINGS.invitations} />
+          <View style={styles.card} testID="cadron-invitation-addrs">
+            <Ionicons name="qr-code-outline" size={20} color={theme.textPrimary} />
+            <View style={styles.grow}>
+              <Text style={styles.cardTitle}>{STRINGS.addrsPerInvitation}</Text>
+              <Text style={styles.cardSubtitle}>{STRINGS.addrsHint(prefs.maxAddrs)}</Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => changePrefs(p => ({ maxAddrs: p.maxAddrs - 1 }))}
+              accessibilityRole="button"
+              accessibilityLabel={STRINGS.a11yFewer}
+              disabled={prefs.maxAddrs <= 1}
+              hitSlop={HIT_SLOP}
+              style={{ opacity: prefs.maxAddrs <= 1 ? 0.3 : 1 }}
+              testID="cadron-addrs-fewer"
+            >
+              <Ionicons name="remove-circle-outline" size={24} color={theme.accent} />
+            </TouchableOpacity>
+            <Text style={[styles.cardTitle, { minWidth: 22, textAlign: 'center' }]} testID="cadron-addrs-count">{prefs.maxAddrs}</Text>
+            <TouchableOpacity
+              onPress={() => changePrefs(p => ({ maxAddrs: p.maxAddrs + 1 }))}
+              accessibilityRole="button"
+              accessibilityLabel={STRINGS.a11yMore}
+              disabled={prefs.maxAddrs >= MAX_BOOTSTRAP_ADDRS}
+              hitSlop={HIT_SLOP}
+              style={{ opacity: prefs.maxAddrs >= MAX_BOOTSTRAP_ADDRS ? 0.3 : 1 }}
+              testID="cadron-addrs-more"
+            >
+              <Ionicons name="add-circle-outline" size={24} color={theme.accent} />
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
+
+      {/* Notices for this device (story 44) */}
+      {notifier && notify && (
+        <>
+          <SectionHeader label={STRINGS.notifications} />
+          <View style={styles.card} testID="cadre-notifier">
+            <Ionicons name={notify.enabled ? 'notifications-outline' : 'notifications-off-outline'} size={20} color={theme.textPrimary} />
+            <View style={styles.grow}>
+              <Text style={styles.cardTitle}>{notify.enabled ? STRINGS.notifyOn : NOTIFIER_STRINGS.title}</Text>
+              <Text style={styles.cardSubtitle}>
+                {notify.enabled
+                  ? `${notify.description ?? ''}\n${STRINGS.notifyLast(notify.lastSentAt ? ago(notify.lastSentAt) : null)}`
+                  : STRINGS.notifyOffHint}
+              </Text>
+              {notify.machineAwake === false && (
+                <Text style={[styles.cardSubtitle, { color: theme.danger }]} testID="cadre-notifier-no-machine">
+                  {(status?.machines.length ?? 0) > 1 ? STRINGS.notifyNoMachine : STRINGS.notifyNeedsMachine}
+                </Text>
+              )}
+              {notify.enabled && notify.lastFailure && (
+                <Text style={[styles.cardSubtitle, { color: theme.danger }]}>{STRINGS.notifyFailed(notify.lastFailure.message)}</Text>
+              )}
+              <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
+                <TouchableOpacity onPress={() => setNotifySetup(true)} hitSlop={HIT_SLOP} testID="cadre-notifier-setup">
+                  <Text style={{ color: theme.accent, fontWeight: '600' }}>{notify.enabled ? STRINGS.notifyChange : STRINGS.notifySetUp}</Text>
+                </TouchableOpacity>
+                {notify.enabled && (
+                  <TouchableOpacity onPress={turnOff} hitSlop={HIT_SLOP} testID="cadre-notifier-off">
+                    <Text style={{ color: theme.danger, fontWeight: '600' }}>{STRINGS.notifyOff}</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          </View>
+        </>
+      )}
+      {notifier && (
+        <NotifierSetupModal visible={notifySetup} notifier={notifier.notifier} onClose={() => setNotifySetup(false)} />
+      )}
+
+      <CadronNameModal
+        visible={naming !== null}
+        initial={naming?.name ?? (naming ? suggestedName(naming) ?? '' : '')}
+        subject={naming ? machineLabel(naming) : ''}
+        onClose={() => setNaming(null)}
+        onSave={name => { if (naming) rename(naming.peerId, name); }}
+      />
 
       <SecretDisplayModal
         visible={exportModal.visible}
@@ -327,6 +605,9 @@ function SectionHeader({
           disabled={addDisabled}
           hitSlop={HIT_SLOP}
           style={{ opacity: addDisabled ? 0.4 : 1 }}
+          accessibilityRole="button"
+          accessibilityLabel={STRINGS.a11yAdd}
+          accessibilityState={{ disabled: !!addDisabled }}
           testID={`cadre-add-${label.toLowerCase().replace(/\s+\(\d+\)$/, '').replace(/\s+/g, '-')}`}
         >
           <Ionicons name="add-circle-outline" size={22} color={theme.accent} />
@@ -340,13 +621,25 @@ function MachineRow({
   machine,
   onCopy,
   onRemove,
+  onTogglePreferred,
+  onRename,
 }: {
   machine: CadreMachine;
   onCopy: (peerId: string) => void;
-  onRemove: (machine: CadreMachine) => void;
+  onRemove: (machine: CadreMachine) => Promise<void>;
+  /** Given: a star to name it first in invitations. */
+  onTogglePreferred?: (machine: CadreMachine) => void;
+  /** Given: a pencil to give it a name of the person's own. */
+  onRename?: (machine: CadreMachine) => void;
 }) {
   const theme = useCadreTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
+  // Connected to this device now; else running elsewhere by its recent record; else quiet.
+  const presence = cadronPresence(machine);
+  const host = suggestedName(machine);
+  const presenceColor = presence === 'connected' ? theme.online
+    : presence === 'recent' ? theme.recent
+    : presence === 'quiet' ? theme.textMuted : theme.border;
   return (
     <View style={styles.card} testID={`cadre-machine-${machine.peerId}`}>
       <Ionicons
@@ -356,21 +649,56 @@ function MachineRow({
       />
       <View style={styles.grow}>
         <Text style={styles.cardTitle} numberOfLines={1}>
-          {machine.thisDevice ? STRINGS.thisDevice : `${STRINGS.machine} ${shortPeerId(machine.peerId)}`}
+          {machine.thisDevice ? STRINGS.thisDevice : machine.name || host || `${STRINGS.machine} ${shortPeerId(machine.peerId)}`}
         </Text>
-        <TouchableOpacity onPress={() => onCopy(machine.peerId)} hitSlop={HIT_SLOP}>
-          <Text style={[styles.cardSubtitle, styles.monoLike]} numberOfLines={1} ellipsizeMode="middle">
-            {machine.peerId}
+        {/* What it can be matched by on its own host: its host name and short id (tap: copy the full id). */}
+        <TouchableOpacity onPress={() => onCopy(machine.peerId)} hitSlop={HIT_SLOP}
+          accessibilityRole="button" accessibilityLabel={STRINGS.a11yCopyId}>
+          <Text style={[styles.cardSubtitle, styles.monoLike]} numberOfLines={1}>
+            {[host, shortPeerId(machine.peerId)].filter(Boolean).join(' · ')}
           </Text>
         </TouchableOpacity>
+        {!machine.thisDevice ? (
+          <View style={styles.presenceRow}>
+            <View style={[styles.presenceDot, { backgroundColor: presenceColor }]} testID={`cadron-presence-${presence}`} />
+            <Text style={[styles.cardSubtitle, styles.grow]} numberOfLines={1}>
+              {[machine.trusted === false ? STRINGS.notVerified : STRINGS.presence[presence], machine.preferred ? STRINGS.preferred : null, machine.alwaysOn ? STRINGS.alwaysOn : null,
+                presence !== 'connected' && machine.lastSeenAt ? STRINGS.heard(ago(machine.lastSeenAt)) : null]
+                .filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+        ) : null}
       </View>
+      {!machine.thisDevice && onRename && (
+        <TouchableOpacity onPress={() => onRename(machine)} hitSlop={HIT_SLOP} testID="cadron-rename"
+          accessibilityRole="button" accessibilityLabel={STRINGS.a11yRename}>
+          <Ionicons name="pencil-outline" size={20} color={theme.textMuted} />
+        </TouchableOpacity>
+      )}
+      {!machine.thisDevice && onTogglePreferred && (
+        <TouchableOpacity onPress={() => onTogglePreferred(machine)} hitSlop={HIT_SLOP} testID="cadron-preferred"
+          accessibilityRole="button" accessibilityLabel={STRINGS.a11yStar(!!machine.preferred)}>
+          <Ionicons name={machine.preferred ? 'star' : 'star-outline'} size={20} color={machine.preferred ? theme.accent : theme.textMuted} />
+        </TouchableOpacity>
+      )}
       {!machine.thisDevice && (
-        <TouchableOpacity onPress={() => onRemove(machine)} hitSlop={HIT_SLOP} testID="cadre-machine-remove">
+        <TouchableOpacity onPress={() => { void onRemove(machine); }} hitSlop={HIT_SLOP} testID="cadre-machine-remove"
+          accessibilityRole="button" accessibilityLabel={STRINGS.a11yRemove}>
           <Ionicons name="trash-outline" size={20} color={theme.danger} />
         </TouchableOpacity>
       )}
     </View>
   );
+}
+
+/** How long ago, coarsely: the machine's own record says when it last re-published, not a live probe. */
+function ago(at: number): string {
+  const minutes = Math.max(0, Math.round((Date.now() - at) / 60_000));
+  if (minutes < 2) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} days ago`;
 }
 
 // ── Styles (theme-driven) ─────────────────────────────────────────────────
@@ -412,6 +740,8 @@ function makeStyles(theme: CadreManagerTheme) {
     // ellipsizeMode='middle' truncation reads as intended.
     monoLike: { fontFamily: 'monospace', letterSpacing: 0.2 },
     dot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
+    presenceRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    presenceDot: { width: 8, height: 8, borderRadius: 4 },
     statusStrip: {
       flexDirection: 'row',
       alignItems: 'center',

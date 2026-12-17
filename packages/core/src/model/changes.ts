@@ -14,4 +14,10 @@ export interface ChangesModel {
   reachability(onChange: () => void): () => void;
   /** The cadre's control network connected or disconnected, or its machines changed. */
   cadre(onChange: () => void): () => void;
+  /** Cadron preferences changed, or a cadron came to hold a strand (`cadrons.readiness`). */
+  cadrons(onChange: () => void): () => void;
+  /** This device's notifier registration changed, a test was sent, or an offer was made. */
+  notifier(onChange: () => void): () => void;
+  /** `strands.busy()` changed. */
+  busy(onChange: () => void): () => void;
 }

@@ -14,6 +14,10 @@ appId: org.sereus.chat
 - inputText: ${NAME}
 - hideKeyboard
 - tapOn: "Continue"
+# A link opened while the app is still moving to the strand list is dropped (seen on the S7).
+- extendedWaitUntil:
+    visible: "Strands"
+    timeout: 60000
 - openLink: chat://relay?addr=${RELAY}
 # Anchored: the screen's title, "Use this relay?", also matches the button's words.
 - extendedWaitUntil:

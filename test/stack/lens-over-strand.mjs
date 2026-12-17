@@ -33,11 +33,11 @@ import { FileTrustedOwnerStore } from '@serfab/cadre-core/trusted-owner-store-fi
 import { FileBootstrapPeerStore } from '@serfab/cadre-core/bootstrap-peer-store-file';
 import { FileEnrolledMachineStore } from '@serfab/cadre-core/enrolled-machine-store-file';
 import { FileStrandNetworkStateStore } from '@serfab/cadre-core/strand-network-state-file';
-import { FileKVStore, FileRawStorage } from '@optimystic/db-p2p-storage-fs';
+import { FileKVStore, fileNodeStorage } from '@optimystic/db-p2p-storage-fs';
 
 const OFFLINE = process.env.OFFLINE === '1';
 const SAPP_ID = 'org.example.lens';
-const V1 = { id: SAPP_ID, version: '1.0.0', signature: '', latencyHint: 'interactive',
+const V1 = { id: SAPP_ID, version: '1.0.0', signature: '', schemaVersion: 1, latencyHint: 'interactive',
   schema: 'table Contact (Id text primary key, Name text not null) with tags ("optimystic.network_watch" = true);' };
 const LENS = `declare logical schema ChatV2 {
   table Person (Id text primary key, DisplayName text not null);
@@ -70,9 +70,9 @@ async function party(tag, partyId) {
   const node = new CadreNode({
     keyStore, identityKeyId: DEFAULT_IDENTITY_KEY_ID,
     controlNetwork: { partyId, bootstrapNodes: [] },
-    profile: 'transaction',
-    // The embedder that builds a store closes it (Optimystic IRawStorage.close), below.
-    storage: { provider: scope => { const st = new FileRawStorage(join(dir, 'blocks', scope)); built.push(st); return st; } },
+    nodeClass: 'device',
+    // The embedder that builds a store closes it (Optimystic OpenNodeStorage.close), below.
+    storage: { open: async scope => { const st = fileNodeStorage(join(dir, 'blocks', scope)); built.push(st); return st; } },
     network: { transports: [webSockets()], listenAddrs: ['/ip4/127.0.0.1/tcp/0/ws'], relayAddrs: [], requireRelay: false,
       connectionGater: { denyDialMultiaddr: () => false } },
     strandFilter: { mode: 'sAppId', sAppId: SAPP_ID },

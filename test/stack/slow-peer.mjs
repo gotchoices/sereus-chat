@@ -26,7 +26,7 @@
  */
 import { fork } from 'node:child_process';
 import { CadreNode, ControlFormationUsageRecorder, generateStrandMemberKey, KeyStoreJoinedStrandStore } from '@serfab/cadre-core';
-import { LevelDBRawStorage } from '@optimystic/db-p2p-storage-rn';
+import { levelDbNodeStorage } from '@optimystic/db-p2p-storage-rn';
 import { webSockets } from '@libp2p/websockets';
 import { circuitRelayTransport } from '@libp2p/circuit-relay-v2';
 import { generateKeyPair, privateKeyToProtobuf, privateKeyFromProtobuf } from '@libp2p/crypto/keys';
@@ -89,7 +89,7 @@ table Message (
     ReplyToId text null,
     foreign key (MemberId) references Member(Id)
 );`;
-const SAPP = { id: 'org.sereus.chat', version: '0.1.0', schema: SCHEMA, signature: '', latencyHint: 'interactive' };
+const SAPP = { id: 'org.sereus.chat', version: '0.1.0', schema: SCHEMA, signature: '', schemaVersion: 1, latencyHint: 'interactive' };
 
 const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${ROLE.toUpperCase()}:`, ...a);
@@ -98,11 +98,11 @@ const stamp = () => new Date().toISOString().replace('T', ' ').replace(/\.\d{3}Z
 
 const openDbs = new Map();
 function storageFor(tag) {
-  return (scope) => {
+  return async (scope) => {
     const name = `${tag}-${scope}`;
     let h = openDbs.get(name);
     if (!h) { h = openTestDb(name, 0, STORE_ROOT); openDbs.set(name, h); }
-    return new LevelDBRawStorage(h.db);
+    return h.storage ??= levelDbNodeStorage(h.db);
   };
 }
 
@@ -123,9 +123,9 @@ async function startParty(tag, partyId) {
     bootstrapPeers: { store: await FileBootstrapPeerStore.open(join(STORE_ROOT, `${tag}-bootstrap`), partyId) },
     strandNetworkState: { store: await FileStrandNetworkStateStore.open(join(STORE_ROOT, `${tag}-strandnet`), partyId) },
     joinedStrands: { store: new KeyStoreJoinedStrandStore(new FileKeyStore(join(STORE_ROOT, `${tag}-keys`)), partyId) },
-    profile: 'transaction',
+    nodeClass: 'device',
     strandFilter: { mode: 'sAppId', sAppId: SAPP.id },
-    storage: { provider: storageFor(tag) },
+    storage: { open: storageFor(tag) },
     network: {
       transports: [webSockets(), circuitRelayTransport()],
       listenAddrs: [],
@@ -380,7 +380,7 @@ if (ROLE === 'peer') {
   } finally {
     try { child.send({ type: 'stop' }); } catch { /* gone */ }
     try { await host?.stop(); } catch { /* best effort */ }
-    for (const [, h] of openDbs) { try { await h.cleanup(); } catch { /* best effort */ } }
+    for (const [, h] of openDbs) { try { await h.storage?.close(); await h.cleanup(); } catch { /* best effort */ } }
     setTimeout(() => { child.kill(); process.exit(code); }, 3000);
   }
 }

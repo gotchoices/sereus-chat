@@ -6,9 +6,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, SectionList, StyleSheet, RefreshControl, Alert, Pressable, ActivityIndicator } from 'react-native';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import { matchesStrand, sortStrands, strandListStore, type StrandSort, type StrandSummary } from '@chat/core';
 import { useModel, useStore } from '../data/bind';
+import { cameBackAfterWaiting } from '../data/model';
 import { useErrorText, useT } from '../i18n';
 import { useDataRevision } from '../mock/VariantContext';
 import { ActionSheet, Avatar, ListRow, Badge, EmptyState, Banner, IconButton, SectionHeader } from '../components';
@@ -58,6 +59,9 @@ export default function StrandList() {
   const store = useMemo(() => strandListStore(model), [model]);
   const view = useStore(store, useIsFocused());
   useEffect(() => { if (rev) store.reload(); }, [rev, store]);
+  // Back from a conversation: read again. What changed while this screen was covered (a strand
+  // read to the end, story 10) signalled while nothing here was listening.
+  useFocusEffect(useCallback(() => { store.reload(); }, [store]));
   /**
    * Has the first read finished? Until it has, an empty list means "not asked
    * yet", not "nothing here" — and those must not look the same. Story 01's
@@ -70,6 +74,23 @@ export default function StrandList() {
   const settling = view.value?.settling ?? view.state === 'loading';
   /** Why start-up failed — a failed boot must not render as an endless spinner. */
   const bootError = view.value?.bootError ?? null;
+  // Story 44 Alt I: back after a long absence to unread messages, with a machine of the person's
+  // up that could have told them — offer notices, once on this device.
+  const unread = strands.some(s => s.unreadCount > 0);
+  useEffect(() => {
+    if (!loaded || !unread || !cameBackAfterWaiting()) return;
+    void (async () => {
+      if (!(await model.notifier.shouldOffer('messages-waited'))) return;
+      const st = await model.notifier.status();
+      if (!st.ok || st.value.machineAwake !== true) return;
+      await model.notifier.offered('messages-waited');
+      Alert.alert(t('strands.noticesOfferTitle'), t('strands.noticesOfferBody'), [
+        { text: t('strands.noticesNotNow'), style: 'cancel' },
+        { text: t('strands.noticesSetUp'), onPress: () => navigation.navigate('CadreManager', { notices: true }) },
+      ]);
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, unread]);
   const [actionError, setActionError] = useState<string | null>(null);
   const error = actionError ?? view.error?.message ?? null;
   const [refreshing, setRefreshing] = useState(false);
@@ -137,6 +158,11 @@ export default function StrandList() {
 
   const applyHide = async (s: StrandSummary) => {
     const done = await model.strands.setArchived(s.id, !s.archived);
+    if (done.ok) store.reload(); else setActionError(errorText(done.error));
+  };
+
+  const applyMarkUnread = async (s: StrandSummary) => {
+    const done = await model.messages.markUnread(s.id);
     if (done.ok) store.reload(); else setActionError(errorText(done.error));
   };
 
@@ -266,7 +292,10 @@ export default function StrandList() {
                   : s.lastMessage.previewText
                 : t('strands.noMessages');
             const connecting = t('strands.connecting');
-            const subtitle = s.opening
+            const subtitle = s.needsUpdate
+              // A newer app changed this strand's schema (sereus 1.24): only an update opens it.
+              ? t('strands.needsUpdate')
+              : s.opening
               // Known from the last list, not open yet: say so instead of guessing.
               ? (s.lastMessage ? `${connecting} · ${preview}` : connecting)
               : awaiting
@@ -330,6 +359,12 @@ export default function StrandList() {
             hint: t('strands.hideHint'),
             onPress: () => { void applyHide(rowMenu); },
           },
+          // Story 10: a strand read already can ask for the user again later.
+          ...(rowMenu.unreadCount === 0 && rowMenu.lastMessage ? [{
+            label: t('strands.markUnread'),
+            hint: t('strands.markUnreadHint'),
+            onPress: () => { void applyMarkUnread(rowMenu); },
+          }] : []),
           {
             label: t('strands.openDetails'),
             hint: t('strands.openDetailsHint'),

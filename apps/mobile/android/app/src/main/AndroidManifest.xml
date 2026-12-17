@@ -11,6 +11,8 @@
          `required="false"` so a device with no camera can still install and use
          links instead. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- A short buzz when the scanner finds a code (QrScanner). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- usesCleartextTraffic is "true" in EVERY build, not the template's
@@ -82,6 +84,15 @@
                 android:scheme="https"
                 android:host="sereus.org"
                 android:path="/chat/relay" />
+            <!-- A notice's link (story 44): opens the app to its strand list. -->
+            <data
+                android:scheme="https"
+                android:host="sereus.org"
+                android:path="/chat/open" />
+            <data
+                android:scheme="https"
+                android:host="sereus.org"
+                android:path="/chat/open/" />
         </intent-filter>
       </activity>
     </application>

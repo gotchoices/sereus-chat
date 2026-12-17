@@ -27,7 +27,7 @@
  *   DEBUG=sereus:cadre:* node owner-recovery.mjs
  */
 import { CadreNode, PersistentTrustedOwnerStore, ed25519KeyPairFromLibp2p } from '@serfab/cadre-core';
-import { MemoryRawStorage } from '@optimystic/db-p2p';
+import { memoryNodeStorage } from '@optimystic/db-p2p';
 import { webSockets } from '@libp2p/websockets';
 import { generateKeyPair } from '@libp2p/crypto/keys';
 import { peerIdFromPrivateKey } from '@libp2p/peer-id';
@@ -70,15 +70,15 @@ async function memoryAnchor() {
   return PersistentTrustedOwnerStore.open(slot, partyId);
 }
 
-async function startNode(label, privateKey, { bootstrap = [], pinnedKeys = [], profile = 'transaction' } = {}) {
+async function startNode(label, privateKey, { bootstrap = [], pinnedKeys = [], nodeClass = 'device' } = {}) {
   const scopes = new Map();
   const node = new CadreNode({
     privateKey,
     controlNetwork: { partyId, bootstrapNodes: bootstrap },
-    profile,
+    nodeClass,
     strandFilter: { mode: 'none' },
     hostUnclaimedStrands: false,
-    storage: { provider: scope => scopes.get(scope) ?? scopes.set(scope, new MemoryRawStorage()).get(scope) },
+    storage: { open: async scope => scopes.get(scope) ?? scopes.set(scope, memoryNodeStorage()).get(scope) },
     network: {
       transports: [webSockets()],
       listenAddrs: [LISTEN],
@@ -146,7 +146,7 @@ async function admit(owner, member) {
 }
 
 await step('D (always-on, keyless) is admitted by A, trusting A', async () => {
-  D = await startNode('D', await generateKeyPair('Ed25519'), { pinnedKeys: [A.owner.publicKeyB64], profile: 'storage' });
+  D = await startNode('D', await generateKeyPair('Ed25519'), { pinnedKeys: [A.owner.publicKeyB64], nodeClass: 'server' });
   await D.node.enableSeedListener();
   await admit(A, D);
   // (`listAuthorizedMembers` lists the OTHER members: a node does not list itself.)
@@ -239,7 +239,7 @@ await step('P acts as an owner on its own: it authorizes a new node T, and D acc
   await until('P to hold the owner table with itself in it', async () =>
     (await ownerKeys(P.node)).includes(P.owner.publicKeyB64));
   await P.node.initializeSeedBootstrap(P.owner.privateKeyB64);
-  T = await startNode('T', await generateKeyPair('Ed25519'), { pinnedKeys: [P.owner.publicKeyB64], profile: 'storage' });
+  T = await startNode('T', await generateKeyPair('Ed25519'), { pinnedKeys: [P.owner.publicKeyB64], nodeClass: 'server' });
   await T.node.enableSeedListener();
   await admit(P, T);
   await until('D to authorize T', async () => (await authorized(D.node)).includes(T.peerId));

@@ -24,7 +24,7 @@ import { FileTrustedOwnerStore } from '@serfab/cadre-core/trusted-owner-store-fi
 import { FileBootstrapPeerStore } from '@serfab/cadre-core/bootstrap-peer-store-file';
 import { FileEnrolledMachineStore } from '@serfab/cadre-core/enrolled-machine-store-file';
 import { FileStrandNetworkStateStore } from '@serfab/cadre-core/strand-network-state-file';
-import { FileKVStore, FileRawStorage } from '@optimystic/db-p2p-storage-fs';
+import { FileKVStore, fileNodeStorage } from '@optimystic/db-p2p-storage-fs';
 
 const CHANGE = process.env.CHANGE ?? 'tag';
 const OFFLINE = process.env.OFFLINE === '1';
@@ -33,7 +33,7 @@ const schema = tagged => `
   table Message (Id text primary key${tagged ? ' with tags ("optimystic.fresh" = true)' : ''}, Content text not null)
     with tags ("optimystic.network_watch" = true);
 `;
-const V1 = { id: SAPP_ID, version: '1.0.0', schema: schema(false), signature: '', latencyHint: 'interactive' };
+const V1 = { id: SAPP_ID, version: '1.0.0', schema: schema(false), signature: '', schemaVersion: 1, latencyHint: 'interactive' };
 const V2 = CHANGE === 'tag' ? { ...V1, version: '1.1.0', schema: schema(true) }
   : CHANGE === 'index' ? { ...V1, version: '1.1.0', schema: `${schema(false)}\n  index MessageByContent on Message (Content);` }
   : V1;
@@ -50,9 +50,9 @@ async function party(tag, partyId) {
   const node = new CadreNode({
     keyStore, identityKeyId: DEFAULT_IDENTITY_KEY_ID,
     controlNetwork: { partyId, bootstrapNodes: [] },
-    profile: 'transaction',
-    // The embedder that builds a store closes it (Optimystic IRawStorage.close), below.
-    storage: { provider: scope => { const st = new FileRawStorage(join(dir, 'blocks', scope)); built.push(st); return st; } },
+    nodeClass: 'device',
+    // The embedder that builds a store closes it (Optimystic OpenNodeStorage.close), below.
+    storage: { open: async scope => { const st = fileNodeStorage(join(dir, 'blocks', scope)); built.push(st); return st; } },
     network: { transports: [webSockets()], listenAddrs: ['/ip4/127.0.0.1/tcp/0/ws'], relayAddrs: [], requireRelay: false,
       connectionGater: { denyDialMultiaddr: () => false } },
     strandFilter: { mode: 'sAppId', sAppId: SAPP_ID },
@@ -124,6 +124,7 @@ const outcome = await new Promise(resolve => {
     }
   });
 });
+let lastRows = [];
 log(outcome.ok ? `addStrand OK in ${outcome.ms} ms` : `addStrand FAILED after ${outcome.ms ?? '?'} ms: ${outcome.error}`);
 if (outcome.ok) {
   const db = A.getStrands().get(strandId)?.database;
@@ -170,6 +171,7 @@ if (outcome.ok) {
     const again = [];
     try { for await (const r of db.getDatabase().eval('select Id from App.Message')) again.push(r.Id); } catch (e) { log('read failed:', e.message); }
     log(`after ${wait} s more: rows ${again.join(', ')}`);
+    lastRows = again;
   }
   if (CHANGE === 'index') {
     // Is the new index there and used: an ordered read walks it instead of sorting.
@@ -180,4 +182,6 @@ if (outcome.ok) {
   }
 }
 await A.stop();
-process.exit(0);
+// The check (test/stack suite): after the schema change, with B offline, A's strand opens and A
+// still reads both rows, B's included.
+process.exit(outcome.ok && lastRows.length >= 2 ? 0 : 1);

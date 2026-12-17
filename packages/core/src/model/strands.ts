@@ -29,6 +29,17 @@ export type StrandSummary = {
    */
   opening?: boolean;
   /**
+   * On this device but asleep (its node hibernated: the app was away, or the strand has been
+   * quiet). The row is the last one this device showed; opening the strand wakes it, and until
+   * then what others wrote since has not arrived here.
+   */
+  asleep?: boolean;
+  /**
+   * A newer version of the app has changed this strand's schema, so this one cannot open it
+   * (sereus 1.24, `AppSchemaOutdatedError`). The row is the last one this device showed.
+   */
+  needsUpdate?: boolean;
+  /**
    * The user's private note on this strand: what it is for, who they invited. Only the user's
    * own machines hold it; no other member ever sees it.
    */
@@ -67,6 +78,9 @@ export function isSettled(state: Pick<StrandState, 'visibility' | 'managerCount'
   return state.visibility === 'private' && state.managerCount === 0;
 }
 
+/** What a slow device is doing with its strands, so a screen can say why it paused. */
+export type StrandWork = 'starting' | 'waking' | 'checking';
+
 export interface StrandsModel {
   list(): Promise<Result<StrandSummary[]>>;
   /**
@@ -80,6 +94,26 @@ export interface StrandsModel {
   bootError(): Promise<string | null>;
   /** Re-attempt start-up after a failure. */
   retryBoot(): Promise<Result<void>>;
+  /**
+   * Bring sleeping strands back after the app returns: `first` (the one on screen), then the
+   * most recently active, one at a time with a pause between, so a phone stays usable. Strands
+   * quiet for longer stay asleep until opened. Resolves when the sweep is done.
+   */
+  awaken(opts?: { first?: string | null }): Promise<Result<{ woken: string[]; asleep: string[] }>>;
+  /**
+   * While the app is in front, visit sleeping strands one at a time, now and then, so they hear
+   * from their members: a visit wakes one, lets it sync briefly, and puts it back to sleep unless
+   * something new arrived. Off when the app leaves the front.
+   */
+  rotate(on: boolean): void;
+  /**
+   * Strand work under way that may make the app pause (on a slow phone, a strand starting blocks
+   * everything for a few seconds), or null. Signalled by `changes.busy`, a moment before the
+   * pause, so a screen can show why.
+   */
+  busy(): StrandWork | null;
+  /** The user touched or typed: the rotation waits until they have been idle a while. */
+  interacted(): void;
   /** Device-local (story 33). */
   settings(strandId: string): Promise<Result<StrandSettings>>;
   /** The user's private note on a strand, or null. */

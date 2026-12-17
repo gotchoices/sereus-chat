@@ -10,6 +10,7 @@ dependsOn:
   - design/specs/mobile/components/index.md
   - design/specs/domain/overview.md
   - design/specs/domain/ops.md
+  - design/stories/mobile/44-told-when-something-arrives.md
   - design/specs/domain/schema.md
   - design/stories/mobile/01-first-run.md
   - design/stories/mobile/02-start-a-strand.md
@@ -164,3 +165,14 @@ variant resets navigation, so the deep link never reaches its screen.
 
 - `SectionList` from react-native
 - `react-native-gesture-handler` Swipeable for row actions
+
+## Offering notices (story 44, Alt I)
+
+Once per device: back in front after at least 30 minutes away (`cameBackAfterWaiting()`, which
+`data/model.ts` keeps from the app's foreground and background), the list has unread strands, notices
+are not set up (`notifier.shouldOffer('messages-waited')`), and a machine of the person's that stays
+on is up (`status().machineAwake === true`). An alert: *You could have been told about these* —
+*Not now* / *Set up* (→ `CadreManager` with `notices: true`). Either answer marks the offer made.
+
+The link in a notice, `https://sereus.org/chat/open`, lands here (navigation: `open` aliases
+`strands`).

@@ -31,7 +31,7 @@ import { yamux } from '@chainsafe/libp2p-yamux';
 import { identify } from '@libp2p/identify';
 import { circuitRelayServer, circuitRelayTransport } from '@libp2p/circuit-relay-v2';
 import { generateKeyPair } from '@libp2p/crypto/keys';
-import { BlockTransferService, MemoryRawStorage, SyncService } from '@optimystic/db-p2p';
+import { BlockTransferService, memoryNodeStorage, SyncService } from '@optimystic/db-p2p';
 import { CadreNode, generateStrandMemberKey, InMemoryKeyStore } from '@serfab/cadre-core';
 import { runOwnerGenesis } from '@serfab/cadre-core/edge-node';
 import { randomUUID } from 'node:crypto';
@@ -120,7 +120,7 @@ const SAPP = {
     table Member (Id text primary key, Name text not null) with tags ("optimystic.network_watch" = true);
     table Message (Id text primary key, MemberId text not null, Content text not null) with tags ("optimystic.network_watch" = true);
   ` + (process.env.INDEXES ? indexTables() : ''),
-  signature: '',
+  signature: '', schemaVersion: 1,
   latencyHint: 'interactive',
 };
 
@@ -160,9 +160,9 @@ async function makeParty(tag, relayAddr) {
   const node = new CadreNode({
     privateKey: await generateKeyPair('Ed25519'),
     controlNetwork: { partyId: `${tag}-${randomUUID()}`, bootstrapNodes: [] },
-    profile: 'transaction',
+    nodeClass: 'device',
     strandFilter: { mode: 'all' },
-    storage: { provider: () => new MemoryRawStorage() },
+    storage: { open: async () => memoryNodeStorage() },
     network: {
       transports: [webSockets(), circuitRelayTransport()],
       listenAddrs: DIRECT ? ['/ip4/127.0.0.1/tcp/0/ws'] : [],

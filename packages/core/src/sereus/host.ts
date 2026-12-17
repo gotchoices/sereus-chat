@@ -6,7 +6,8 @@
  * never constructs one. The app also decides where slots live (AsyncStorage, IndexedDB,
  * a file, memory) and pins their persisted names.
  */
-import type { CadreNode, CadreNodeEvents, DurableSlot, KeyStore } from '@serfab/cadre-core';
+import type { CadreNode, DurableSlot, KeyStore } from '@serfab/cadre-core';
+import type { CadreNodeHost } from '@serfab/cadre-client/sereus';
 
 export type { DurableSlot };
 
@@ -22,11 +23,21 @@ export type SlotName =
   /** This device's writes still being followed to delivery, and refused ones (`delivery.ts`). */
   | 'outbox'
   | 'draft'
-  | 'readCursor';
+  | 'readCursor'
+  /** How invitations name this person's cadrons (`@serfab/cadre-client`'s `CadronPreferences`). */
+  | 'cadronPreferences'
+  /**
+   * This device's notifier value (`@serfab/cadre-client`'s notifier): its registration until
+   * cadre-core holds it, presence marks, offers made. Holds the notification service's secret.
+   */
+  | 'notifierState';
 
-export interface NodeHost {
-  /** The running node, or null while stopped or starting. */
-  readonly node: CadreNode | null;
+/**
+ * The node, as the chat model needs it: everything the cadre client needs
+ * (`CadreNodeHost`: the node, events across restarts, relays, party id, owner standing,
+ * reachability changes) plus starting it and hearing about rebuilds.
+ */
+export interface NodeHost extends CadreNodeHost {
   /**
    * Start the node if it is not running — with the options it last ran with, or as a
    * fresh party on first run — and resolve once it runs. Idempotent; concurrent calls
@@ -34,37 +45,18 @@ export interface NodeHost {
    */
   ensureStarted(): Promise<void>;
   /**
-   * Subscribe to node events for the life of the host, not of one node: the host
-   * re-attaches the handler to every node it builds, so a restart drops nothing.
-   */
-  on<K extends keyof CadreNodeEvents>(event: K, handler: (data: CadreNodeEvents[K]) => void): () => void;
-  /**
    * Run after a REBUILD-driven restart (relays changed, say), so the model can re-read
    * anything offered to the old node while it was going away.
    */
   onRebuilt(callback: () => void | Promise<void>): () => void;
-  /**
-   * Relays live in the node's start options, saved with every start: one copy of the
-   * setting. These read them, and change them (restarting the node if it runs).
-   */
-  getRelayAddrs(): Promise<string[]>;
-  applyRelays(addrs: string[]): Promise<void>;
-  /** This party's id: the node's, or the one the next start will use. */
-  partyId(): string | null;
-  /** This device is an enrolled owner (owner genesis ran), so it can sign claims. */
-  ownerEnrolled(): boolean;
-  /** The relay reservation's status now (`RelayReservationState.status`), or null with no node. */
-  relayStatus(): string | null;
-  /** This device's addresses changed (a reservation granted, lost or moved), or its node restarted. */
-  onReachabilityChange(callback: () => void): () => void;
 }
 
 /** Build and start a fresh party's node: relay-only, isolated storage. */
 export type CreateExtraNode = (opts: { tag: string; partyId: string; relayAddrs: string[] }) => Promise<CadreNode>;
 
 /**
- * The device's files, for blobs (docs/blobs.md): reading a file the user picked, in pieces, and
- * keeping a cached copy of a blob. Supplied by each app (Node `fs`, a React Native file library,
+ * The device's files (docs/blobs.md): reading a file the user picked, in pieces, and keeping a
+ * viewable copy of each file in a strand (`strand-files.ts`). Supplied by each app (Node `fs`, a React Native file library,
  * the browser's own), so `@chat/core` stays platform-free. Without it, attachments carry no bytes.
  */
 export interface FileAccess {
@@ -77,6 +69,8 @@ export interface FileAccess {
   exists(uri: string): Promise<boolean>;
   /** Write `pieces` in order to `uri`, replacing it: through a temporary file, so a reader never sees half. */
   write(uri: string, pieces: AsyncIterable<Uint8Array>): Promise<void>;
+  /** Optional: copy a file natively (a phone's own copy of a file it sends, without base64). */
+  copy?(from: string, to: string): Promise<void>;
 }
 
 export interface ChatHost {
@@ -105,8 +99,19 @@ export interface ChatHost {
   createExtraNode?: CreateExtraNode;
   /** Development build: step timings and narrated joins in the log. */
   dev?: boolean;
-  /** The device's files, for attachment bytes (docs/blobs.md). */
+  /** The device's files: attachments and the drive's files (docs/blobs.md, `strand-files.ts`). */
   files?: FileAccess;
   /** The largest attachment this device sends, in bytes (story 20: the user's own limit). Default 25 MB. */
   maxAttachmentBytes?: number;
+  /**
+   * How a slow device brings strands up (docs/STATUS.md, 2026-11-17): at start-up and after a
+   * return, the `recentCount` most recently active strands and any active within `recentMs`,
+   * one at a time `gapMs` apart; the rest stay asleep until opened. Unset (a computer, an
+   * always-on peer): every strand, one at a time, with no pause.
+   *
+   * `rotateMs`: while the app is in front (`strands.rotate(true)`), visit one sleeping strand
+   * this often, so a quiet strand still hears from its members (`rotate` in model.ts), but only
+   * once the user has left the app alone for `idleMs` (`strands.interacted`).
+   */
+  strandStart?: { recentCount: number; recentMs: number; gapMs: number; rotateMs?: number; idleMs?: number };
 }

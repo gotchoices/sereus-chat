@@ -43,12 +43,28 @@ export type ChatErrorKind =
   | 'claim-refused'
   /** Claiming a node: reached, then the exchange or a local step failed. Safe to repeat. */
   | 'claim-failed'
+  /** Removing a cadron was refused. `reason`: `not-an-owner` (no owner key here) or `self` (this device). */
+  | 'removal-refused'
+  /** An address that cannot be used: unparsable (`unparsable`), or naming no node (`no-peer-id`). */
+  | 'invalid-address'
   /** Leaving: this device still holds messages it has not sent. Ask, then leave with `discardUnsent`. */
   | 'unsent-messages'
   /** The other members judged the write invalid. Final: sending it again gets the same answer. */
   | 'rejected'
+  /** The rules don't let this member do that (story 23: someone else's file or folder). */
+  | 'not-allowed'
+  /** The thing asked for is not there (removed, expired, or not arrived yet). */
+  | 'not-found'
+  /** The input is not acceptable (a name too long or empty). */
+  | 'invalid-input'
   /** The operation exists in the model but this implementation cannot do it yet. */
   | 'not-supported'
+  /** A newer version of the app has changed this strand's schema: update the app to open it. Final. */
+  | 'app-outdated'
+  /** Notifier settings that cannot be used. `reason`: `unknown-provider`, `not-https`, `missing-field`, `unreadable`. */
+  | 'invalid-notifier'
+  /** A notice could not be delivered to the notification service. `reason`: its HTTP status, or `network`. */
+  | 'notifier-unreachable'
   /** Anything else. */
   | 'unexpected';
 
@@ -57,9 +73,9 @@ const KINDS: Record<ChatErrorKind, true> = {
   'unreachable': true, 'not-attached': true, 'too-large': true, 'unavailable': true, 'not-a-member': true,
   'join-inviter-unreachable': true, 'invitation-spent': true, 'invitation-not-ready': true,
   'join-refused': true, 'join-host-busy': true, 'join-host-outdated': true, 'join-incomplete': true,
-  'invitation-unusable': true, 'invalid-node-code': true, 'node-unreachable': true,
-  'claim-refused': true, 'claim-failed': true, 'unsent-messages': true, 'rejected': true, 'not-supported': true,
-  'unexpected': true,
+  'invitation-unusable': true, 'not-allowed': true, 'not-found': true, 'invalid-input': true, 'invalid-node-code': true, 'node-unreachable': true,
+  'claim-refused': true, 'claim-failed': true, 'removal-refused': true, 'invalid-address': true, 'unsent-messages': true, 'rejected': true, 'not-supported': true,
+  'app-outdated': true, 'invalid-notifier': true, 'notifier-unreachable': true, 'unexpected': true,
 };
 export const CHAT_ERROR_KINDS = Object.keys(KINDS) as readonly ChatErrorKind[];
 
@@ -87,7 +103,7 @@ export function fail<T = never>(kind: ChatErrorKind, message: string, opts: { re
 
 const RETRYABLE: ReadonlySet<ChatErrorKind> = new Set<ChatErrorKind>([
   'unreachable', 'unavailable', 'not-a-member', 'join-inviter-unreachable', 'invitation-not-ready', 'join-host-busy',
-  'node-unreachable', 'claim-failed',
+  'node-unreachable', 'claim-failed', 'notifier-unreachable',
 ]);
 
 export function defaultRetryable(kind: ChatErrorKind): boolean {

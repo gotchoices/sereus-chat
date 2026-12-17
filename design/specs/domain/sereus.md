@@ -23,11 +23,16 @@ The chat UI never blocks on remote connectivity beyond what the user has explici
 
 ## Code boundary (cadre vs chat)
 
-The long-term goal is a React Native UI library — `@sereus/cadre-rn-ui` or similar — providing drop-in Connections / AddNode / AddGuest / Invitation-accept screens shared across sereus apps. A framework-agnostic engine layer is **not** assumed: sereus's existing `cadre-core` API may already be compact enough to consume directly. Only add an engine wrapper if real friction emerges during wiring.
+The goal is cadre management shared across sereus apps, in two layers decided separately:
+
+1. **A UI-agnostic control layer** — `@chat/cadre-client` (`packages/cadre-client`), first. Machines, claiming nodes, owner keys, relays and reachability, as operations with error codes and stores any UI binds to; platform-neutral, depending on `cadre-core` only. Every app shares it, whatever its framework. (Experience changed the earlier assumption that `cadre-core` could be consumed directly: each app was rewriting the same layer between it and its screens — node-code reading, claim failures, reachability, change signals.)
+2. **A React Native UI layer** on top — only if it earns its keep. Chat's `cadre-ui` depends on layer 1 alone. If a second app can use it through props (theme, strings, sections), it becomes a package; if adapting it costs about as much as building a screen from it as an example, it stays a boilerplate example and only layer 1 is shared.
+
+Distribution and what is not covered yet: `packages/cadre-client/README.md` and `docs/STATUS.md` ("Cadre client").
 
 To keep the eventual UI extraction cheap, all chat code is written against this boundary:
 
-- **Cadre layer** (target: `src/cadre/`) — identity, peer/node management, party/cohort state, strand registry, key/seed flows, the Connections / AddNode / AddGuest screens. **Must not import anything chat-specific.** Must support every cadre/strand option sereus exposes (open and closed strands, any node type, any number of nodes).
+- **Cadre layer** (`packages/cadre-client`, with the RN screens in `apps/mobile/src/cadre-ui`) — identity, peer/node management, party/cohort state, strand registry, key/seed flows, the Connections / AddNode / AddGuest screens. **Must not import anything chat-specific.** Must support every cadre/strand option sereus exposes (open and closed strands, any node type, any number of nodes).
 - **Chat layer** — per-strand `Member`/`Message` schema, message composer/list, attachments, search. May import the cadre layer; the cadre layer never imports back.
 
 A peer effort with the same intent is already underway in [ser/health/apps/mobile](../../../../health/apps/mobile) — see [src/services/CadreService.ts](../../../../health/apps/mobile/src/services/CadreService.ts), [src/screens/SereusConnections.tsx](../../../../health/apps/mobile/src/screens/SereusConnections.tsx), and the matching domain spec [design/specs/domain/cadre.md](../../../../health/design/specs/domain/cadre.md). Align naming and structure with sereus-health where reasonable, so the eventual upstream extraction touches both apps minimally.
@@ -184,7 +189,8 @@ as though this were all operative and will mislead anyone who reads it alone.
 - Private nicknames are not in sereus, and will not be (2026-11-03); chat keeps them (above).
 - ~~**There is no home for private per-user state.**~~ Resolved 2026-11-03: an app may keep its own
   tables in the control database, in a schema of its own (tested in
-  `test/stack/control-db-app-tables.mjs`). Read position ([10](../../stories/mobile/10-catching-up.md)) can live there; not built yet.
+  `test/stack/control-db-app-tables.mjs`). Read position ([10](../../stories/mobile/10-catching-up.md)) lives there
+  (`ReadMark`, `packages/core/src/sereus/private-store.ts`), built 2026-12-11.
 
 ### Hazards a chat app inherits
 
@@ -301,10 +307,13 @@ Four long-standing questions were answered; these are settled platform facts now
 - **Per-user private state has no home** (sereus#6). Planned, but not in the initial release and its
   shape is undecided. The sanctioned interim is a per-user key in the **strand** database — which
   partitions by owner but does **not hide**: every member replicates it in full.
-  **Consequence for chat: read position stays DEVICE-LOCAL.** Putting it in the strand would expose
-  how far each member has read, which is a read receipt in all but name, and the stories rule that
-  out ("no delivery or read state; a reply is the evidence a message was read"). We accept that it
-  does not follow the user between devices until the real facility lands.
+  Putting read position in the strand would expose how far each member has read, which is a read
+  receipt in all but name, and the stories rule that out ("no delivery or read state; a reply is
+  the evidence a message was read"). **Superseded 2026-11-03:** chat's own tables in the control
+  database are the home (above). Read position is kept there as one row per strand and device,
+  written only by that device, the most recently set row winning, so it follows the user between
+  devices and "mark unread" on one holds on the others; each device keeps a copy so it is there at
+  once and while the cadre cannot be read.
 - **Removal cuts the party off the network** (sereus#4), not just the member list: remaining machines
   refuse connections and streams, stop relaying and dialing, and close open sessions — so whether a
   removed party *could* write stops mattering. Built and proven on a four-machine strand; ships after

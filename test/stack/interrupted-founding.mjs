@@ -61,7 +61,7 @@ import { FileTrustedOwnerStore } from '@serfab/cadre-core/trusted-owner-store-fi
 import { FileBootstrapPeerStore } from '@serfab/cadre-core/bootstrap-peer-store-file';
 import { FileEnrolledMachineStore } from '@serfab/cadre-core/enrolled-machine-store-file';
 import { FileStrandNetworkStateStore } from '@serfab/cadre-core/strand-network-state-file';
-import { FileRawStorage } from '@optimystic/db-p2p-storage-fs';
+import { fileNodeStorage } from '@optimystic/db-p2p-storage-fs';
 
 if (process.env.SWEEP) {
   for (const ms of process.env.SWEEP.split(',').map(s => s.trim()).filter(Boolean)) {
@@ -80,10 +80,10 @@ const STOP_AT = process.env.STOP_AT ?? 'ms';
 const STOP_AFTER_MS = Number(process.env.STOP_AFTER_MS ?? 300);
 const SAPP = PROFILE ? {
   // serchat's private strand sApp (packages/core/src/protocol/private-sapp.ts)
-  id: 'org.sereus.chat.private', version: '0.1.0', signature: '', latencyHint: 'interactive',
+  id: 'org.sereus.chat.private', version: '0.1.0', signature: '', schemaVersion: 1, latencyHint: 'interactive',
   schema: 'table Label (Key text primary key, Text text not null, UpdatedAt text not null) with tags ("optimystic.network_watch" = true);',
 } : {
-  id: 'org.example.interrupted-founding', version: '1.0.0', signature: '', latencyHint: 'interactive',
+  id: 'org.example.interrupted-founding', version: '1.0.0', signature: '', schemaVersion: 1, latencyHint: 'interactive',
   schema: 'table Label (Key text primary key, Text text not null);',
 };
 
@@ -114,9 +114,9 @@ async function startNode() {
   const node = new CadreNode({
     keyStore, identityKeyId: DEFAULT_IDENTITY_KEY_ID,
     controlNetwork: { partyId, bootstrapNodes: [] },
-    profile: 'transaction',
-    // The embedder that builds a store closes it (Optimystic IRawStorage.close), in stop() below.
-    storage: { provider: scope => { const st = new FileRawStorage(join(dir, 'blocks', scope)); built.push(st); return watchStore(scope, st); } },
+    nodeClass: 'device',
+    // The embedder that builds a store closes it (Optimystic OpenNodeStorage.close), in stop() below.
+    storage: { open: async scope => { const st = fileNodeStorage(join(dir, 'blocks', scope)); built.push(st); watchStore(scope, st.blocks); return st; } },
     network: { transports: [webSockets()], listenAddrs: ['/ip4/127.0.0.1/tcp/0/ws'], relayAddrs: [], requireRelay: false,
       connectionGater: { denyDialMultiaddr: () => false } },
     strandFilter: PROFILE ? { mode: 'all' } : { mode: 'sAppId', sAppId: SAPP.id },
@@ -231,4 +231,5 @@ console.log(`RESULT mode=${MODE} stop=${stopPoint} first=${finishedBeforeStop ? 
   `resume=${r2.ok ? `OK ${ms2}ms` : `FAILED ${ms2}ms ${errText(r2.e)}`}`);
 await settle(node.stop());
 log(`files: ${dir}`);
-process.exit(0);
+// The check (test/stack suite): the second founding resumes and the strand is writable.
+process.exit(r2.ok && readable.includes('OK') ? 0 : 1);

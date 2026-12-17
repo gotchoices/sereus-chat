@@ -24,6 +24,12 @@ standing state, not the decision.
 Shown here rather than in Settings because a user does not distinguish "a machine of mine" from "a
 relay I borrow": both are how they are connected.
 
+## Notices (story 44)
+
+The shared component has a Notifications section (its `SPEC.md`); chat passes its model's notifier
+and can open the setup directly (`CadreManager` with `notices: true`), which is where the strand
+list's offer leads. The component makes the first offer itself, after a machine is added.
+
 ## The shared component
 
 **Not chat's to design.** Its contract is `apps/mobile/src/cadre-ui/SPEC.md`; much beneath it is

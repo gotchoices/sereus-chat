@@ -63,6 +63,7 @@ chat/
     mobile-ns/             NativeScript (only if needed)
   packages/                shared libraries — never deployed on their own
     core/                  @chat/core: protocol, model, Sereus + mock implementations, stores, diagnostics
+    strand-drive/          @chat/strand-drive: a strand's shared drive (meant to move into sereus)
     resources/             @chat/resources: strings, design tokens, brand art
   design/                  Appeus design surface (stories, specs, domain contract)
   test/                    Node harness: integration, repros, cross-runtime runs
@@ -177,7 +178,8 @@ There is no public API or compatibility promise to outside apps.
 
 Whether to offer a public, stable API — so others can build compatible apps —
 is deliberately deferred until the core has stabilized across at least two of
-our own apps. Until then:
+our own apps. `@serfab/cadre-client`, which serves other Sereus apps too, already left:
+it lives in sereus (`packages/cadre-client`) and is released with it. Until then:
 
 - Do not add publishing steps, npm scopes, or public-API versioning.
 - Keep `core/protocol` free of imports from the rest of the core. It is what a
@@ -232,8 +234,8 @@ One object with a namespace per area of the product:
 | `search` | Streaming search |
 | `profile` | The local profile and its sync to strands |
 | `prefs` | App preferences: behavior settings, storage ceiling |
-| `reachability` | Relays: read the configured relays and the reservation state, change the relays, and say whether this device can be invited |
-| `cadre` | The cadre manager's operations (keys, seeds, devices) |
+| `reachability` | Relays: read the configured relays and the reservation state, change the relays, and say whether this device can be invited — through its own relay reservation, or because one of the party's always-on machines has a public address and answers for it. From `@serfab/cadre-client` |
+| `cadre` | The party's machines: list, claim a node by its code, remove; back up the owner key. From `@serfab/cadre-client` |
 
 Rules, all inherited from experience with the current adapter:
 
@@ -431,6 +433,33 @@ Platform-neutral data the UIs share:
 
 The JSON files are the source; a build step embeds them into the package's JS, so
 no consumer needs JSON-import support.
+
+## `@serfab/cadre-client` (in sereus)
+
+Cadre management any Sereus app can use: the person's cadrons (the cadre's machines),
+claiming a node, backing up the owner key, relays, reachability, and which cadrons an
+invitation names, with stores any UI binds to. It lives in sereus, `packages/cadre-client`
+(model: sereus `docs/cadre/cadre-client.md`; usage: its README). `@chat/core` builds
+`ChatModel.cadre`, `ChatModel.reachability` and `ChatModel.cadrons` from it.
+
+It is on npm since sereus 2.0.0 and pinned with the rest of the stack in `scripts/use-stack.sh`.
+To work on sereus before a release, put the change on a branch in `ser/sereus` and run
+`bash scripts/use-stack.sh overlay cadre-core cadre-client --install` (any stack packages, by
+name): `scripts/pack-local.sh` builds the clone and packs those packages, and every consumer
+installs the tarballs instead (`use-stack.sh status` names the branch and commit;
+`use-stack.sh npm --install` goes back once the release is out). A tarball, not a link: a
+package's peers (cadre-core) resolve from each consumer's own `node_modules`, so there is one copy.
+
+Two layers, decided separately:
+
+1. **Control, UI-agnostic** — this package. Shared by every app, whatever its framework.
+2. **A React Native UI on top** — only if it earns its keep. Chat's `cadre-ui`
+   (`CadreManager`) depends on layer 1 alone and could be offered as-is. If a second app can
+   use it through props (theme, strings, which sections), it becomes a package; if adapting
+   it costs about as much as building a screen from it as an example, it stays an example
+   and only layer 1 is shared.
+
+Details, the reachability rule, and what is not covered yet: the package's README in sereus.
 
 ## What each app owns
 

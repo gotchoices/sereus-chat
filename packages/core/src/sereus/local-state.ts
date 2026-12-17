@@ -6,6 +6,7 @@
  */
 import type { Invitation, Muted, Prefs, Profile, StrandSummary } from '../model/index.js';
 import type { ChatHost, DurableSlot } from './host.js';
+import type { ReadMark } from './private-store.js';
 
 async function readJson(slot: DurableSlot): Promise<unknown> {
   try {
@@ -69,7 +70,8 @@ export class StrandPrefsStore {
 // ── The strand list as it last stood ─────────────────────────────────────────────
 
 /** What is worth showing before a strand opens; the rest is recomputed when it does. */
-export type CachedSummary = Pick<StrandSummary, 'id' | 'title' | 'avatarUri' | 'isGroup' | 'memberCount' | 'lastMessage'>;
+/** `unreadCount` is optional: rows cached before it was kept have none. */
+export type CachedSummary = Pick<StrandSummary, 'id' | 'title' | 'avatarUri' | 'isGroup' | 'memberCount' | 'lastMessage'> & { unreadCount?: number };
 
 /**
  * After a cold start a strand is listed only once its database opens, and a strand
@@ -95,7 +97,7 @@ export class SummaryCache {
     for (const s of rows) {
       all[s.id] = {
         id: s.id, title: s.title, avatarUri: s.avatarUri ?? null,
-        isGroup: s.isGroup, memberCount: s.memberCount, lastMessage: s.lastMessage ?? null,
+        isGroup: s.isGroup, memberCount: s.memberCount, lastMessage: s.lastMessage ?? null, unreadCount: s.unreadCount,
       };
     }
     const after = JSON.stringify(all);
@@ -143,6 +145,13 @@ export class OutgoingInvitations {
   async remember(inv: OutgoingInvitation): Promise<void> {
     const list = await this.load();
     await this.store([...list.filter(i => i.id !== inv.id), inv]);
+  }
+
+  /** Replace a kept one's fields (its re-encoded link); nothing when it is not kept. */
+  async update(id: string, changes: Partial<Invitation>): Promise<void> {
+    const list = await this.load();
+    if (!list.some(i => i.id === id)) return;
+    await this.store(list.map(i => (i.id === id ? { ...i, ...changes } : i)));
   }
 
   async forget(id: string): Promise<void> {
@@ -271,10 +280,18 @@ export class LocalRecords {
     await this.host.slot('draft', strandId).save(text);
   }
 
-  async readCursor(strandId: string): Promise<string | null> {
-    try { return (await this.host.slot('readCursor', strandId).load()) || null; } catch { return null; }
+  /**
+   * This device's copy of a strand's read mark (`private-store.ts`'s, kept here too so it is
+   * there at once and while the cadre cannot be read). A value from before marks were
+   * timestamps (a message id) reads as none.
+   */
+  async readMark(strandId: string): Promise<ReadMark | null> {
+    try {
+      const m = JSON.parse((await this.host.slot('readCursor', strandId).load()) || 'null') as ReadMark | null;
+      return m && typeof m.position === 'string' && typeof m.setAt === 'number' ? m : null;
+    } catch { return null; }
   }
-  async saveReadCursor(strandId: string, messageId: string): Promise<void> {
-    await this.host.slot('readCursor', strandId).save(messageId);
+  async saveReadMark(strandId: string, mark: ReadMark): Promise<void> {
+    await this.host.slot('readCursor', strandId).save(JSON.stringify(mark));
   }
 }

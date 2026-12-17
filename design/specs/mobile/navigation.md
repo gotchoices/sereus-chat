@@ -17,6 +17,7 @@ StrandList  ← root
 └── ChatInterface (push)              ← tap a strand row
     ├── StrandDetail (push)           ← tap the header
     │   └── StrandMedia (push)
+    ├── Drive (push)                  ← chat header folder, or StrandDetail
     ├── MediaPicker (sheet)           ← composer "+"
     ├── MediaViewer (full-screen)     ← tap an attachment
     ├── VoiceCallOverlay (overlay)    ← parked, story 90
@@ -31,6 +32,7 @@ StrandList  ← root
 | ChatInterface | ChatInterface | Tap a strand row | Push |
 | StrandDetail | StrandDetail | Chat header (title / member count) | Push |
 | StrandMedia | StrandMedia | StrandDetail, or a search result | Push |
+| Drive | Drive | Chat header (folder), or StrandDetail "Drive"; a folder inside pushes Drive again | Push |
 | MediaViewer | MediaViewer | Tap an attachment, in chat or StrandMedia | Full-screen |
 | MediaPicker | MediaPicker | Composer "+" | Sheet |
 | SearchInterface | SearchInterface | Home header, or chat header for in-strand | Push |
@@ -68,6 +70,7 @@ reliable route from the web.
 |------|---------|
 | `/chat/invite/#{token}` | InvitationAcceptance. The invitation goes after `#`, so it is never sent to the web server; without the app, `/chat/invite/` is a static page that reads it |
 | `/chat/relay?addr={multiaddr}` | Relay offer — **proposes**, never applies (story 42) |
+| `/chat/open` | StrandList: the link in a notice (story 44). Carries nothing (no strand, no person); without the app, `/chat/open/` is a static page saying how to get it |
 
 **Custom scheme — `sereus://`** for QR codes, in-app links and local testing, where there is no
 browser in the way. `chat://` remains as an alias.
@@ -76,7 +79,9 @@ browser in the way. `chat://` remains as an alias.
 |------|---------|
 | `sereus://invite/{token}` | InvitationAcceptance |
 | `sereus://strand/{id}` | ChatInterface |
+| `sereus://strand/{id}/drive` | Drive |
 | `sereus://relay?addr={multiaddr}` | Relay offer |
+| `sereus://strands` | StrandList (the `/chat/open` page's "Open" button) |
 | `sereus://screen/{Route}?variant={…}` | Mock builds only |
 
 ### What App Links need

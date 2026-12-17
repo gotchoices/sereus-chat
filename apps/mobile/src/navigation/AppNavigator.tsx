@@ -14,6 +14,7 @@ import Profile from '../screens/Profile';
 import Settings from '../screens/Settings';
 import StrandDetail from '../screens/StrandDetail';
 import StrandMedia from '../screens/StrandMedia';
+import Drive from '../screens/Drive';
 import MediaViewer from '../screens/MediaViewer';
 import RelayOffer from '../screens/RelayOffer';
 import QrScanner from '../screens/QrScanner';
@@ -85,10 +86,12 @@ export default function AppNavigator() {
     prefixes: ['https://sereus.org/chat', 'sereus://', 'chat://'],
     config: {
       screens: {
-        StrandList: 'strands',
+        // `open`: the link in a notice (story 44), https://sereus.org/chat/open — the inbox.
+        StrandList: { path: 'strands', alias: ['open'] },
         ChatInterface: 'strand/:strandId',
         StrandDetail: 'strand/:strandId/about',
         StrandMedia: 'strand/:strandId/shared',
+        Drive: 'strand/:strandId/drive',
         SearchInterface: 'search',
         InvitationGenerator: 'invite',
         InvitationAcceptance: 'invite/:token',
@@ -160,6 +163,7 @@ export default function AppNavigator() {
           options={({ route }: any) => ({ title: route?.params?.title ?? 'About' })}
         />
         <Stack.Screen name="StrandMedia" component={StrandMedia} options={{ title: 'Shared here' }} />
+        <Stack.Screen name="Drive" component={Drive} options={{ title: 'Drive' }} />
         <Stack.Screen
           name="MediaViewer"
           component={MediaViewer}
@@ -227,6 +231,8 @@ export default function AppNavigator() {
                   {/* Calls are parked (story 90) — kept visible so the objective
                       is not forgotten, honest about not being built. */}
                   <IconButton name="call-outline" size={20} accessibilityLabel="Voice call" onPress={() => showToast('Calls are not built yet')} />
+                  <IconButton name="folder-outline" size={20} accessibilityLabel="Drive" testID="chat-drive"
+                    onPress={() => navigation.navigate('Drive', { strandId: params.strandId })} />
                   <IconButton name="search-outline" size={20} accessibilityLabel="Search in strand"
                     onPress={() => navigation.navigate('SearchInterface', { strandId: params.strandId })} />
                 </View>
@@ -258,6 +264,8 @@ function RelaySection() {
   const view = useStore(store);
   const addrs = view.value?.relays ?? NO_RELAYS;
   const status = view.value?.relayStatus ?? null;
+  /** One of this person's always-on machines answers invitations: no relay is needed. */
+  const ownMachineAnswers = view.value?.via === 'own-machine';
 
   const drop = async (a: string) => {
     await model.prefs.set({ relayAddrs: addrs.filter(x => x !== a) });
@@ -278,11 +286,17 @@ function RelaySection() {
       <Text style={{ ...typography.small, color: theme.textSecondary, textTransform: 'uppercase' }}>
         How you are reachable
       </Text>
-      {addrs.length === 0 ? (
+      {addrs.length === 0 && ownMachineAnswers ? (
         <Text style={{ ...typography.body, color: theme.textMuted, lineHeight: 22 }}>
-          No relay yet. A phone cannot accept connections from the Internet on its own, so nobody
-          you invite can answer until you have one — a machine with a public address that passes
-          connections through to your phone.
+          Through your own machine. It stays on and has a public address, so it answers the
+          people you invite for you, and you need no relay.
+        </Text>
+      ) : addrs.length === 0 ? (
+        <Text style={{ ...typography.body, color: theme.textMuted, lineHeight: 22 }}>
+          Not yet. A phone cannot accept connections from the Internet on its own, so nobody you
+          invite can answer until you have either a machine of your own that stays on and has a
+          public address (add one above), or a relay: a machine that passes connections through
+          to your phone.
         </Text>
       ) : (
         addrs.map(a => (
@@ -346,7 +360,13 @@ function ThemedCadreManager({ route, navigation }: any) {
   // A node code handed over by the scanner; cleared once the component has taken it.
   const nodeCode: string | undefined = route?.params?.nodeCode;
   const onNodeCodeHandled = React.useCallback(() => navigation.setParams({ nodeCode: undefined }), [navigation]);
-  const onScan = React.useCallback(() => navigation.navigate('QrScanner'), [navigation]);
+  const onScan = React.useCallback(() => navigation.navigate('QrScanner', { mode: 'node' }), [navigation]);
+  // The model's `cadrons` in the shape cadre-client's screen takes (its `invitations` view).
+  const invitations = React.useMemo(() => ({ invitations: model.cadrons, changes: { invitations: model.changes.cadrons } }), [model]);
+  // Notices for this device (story 44); `notices` opens their setup (the strand list's offer).
+  const notifier = React.useMemo(() => ({ notifier: model.notifier, changes: { notifier: model.changes.notifier } }), [model]);
+  const openNotifierSetup: boolean = !!route?.params?.notices;
+  const onNotifierSetupHandled = React.useCallback(() => navigation.setParams({ notices: undefined }), [navigation]);
   const cadreTheme = React.useMemo(() => ({
     background: theme.background,
     surface: theme.surfaceAlt,
@@ -358,6 +378,7 @@ function ThemedCadreManager({ route, navigation }: any) {
     accentText: theme.accentText,
     danger: theme.danger,
     online: theme.success,
+    recent: theme.warning,
     sectionLabel: theme.textSecondary,
     backdrop: theme.overlay,
   }), [theme]);
@@ -370,6 +391,10 @@ function ThemedCadreManager({ route, navigation }: any) {
       nodeCode={nodeCode}
       onNodeCodeHandled={onNodeCodeHandled}
       onScan={onScan}
+      invitations={invitations}
+      notifier={notifier}
+      openNotifierSetup={openNotifierSetup}
+      onNotifierSetupHandled={onNotifierSetupHandled}
     />
     <RelaySection />
     </ScrollView>

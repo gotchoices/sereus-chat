@@ -59,6 +59,27 @@ function storedNow(): string {
   return new Date().toISOString().replace('T', ' ').replace(/Z$/, '');
 }
 
+/** A DATETIME as epoch ms, whichever form it is in (`… 07:20:39.737`, `…T07:20:39.23Z`). */
+export function timeOf(stored: string): number {
+  if (!stored) return Number.NEGATIVE_INFINITY; // '' is "nothing read"
+  return Date.parse(stored.includes('T') ? stored : `${stored.replace(' ', 'T')}Z`);
+}
+
+/** A DATETIME in the form reads return (ISO, UTC), whichever form it was given in. */
+export function readForm(stored: string): string {
+  return stored.includes('T') ? stored : new Date(Date.parse(`${stored.replace(' ', 'T')}Z`)).toISOString();
+}
+
+/**
+ * One millisecond before a DATETIME as a read returns it, in the same form. Reads return ISO
+ * (`2026-12-12T08:44:29.293Z`) though writes give `2026-12-12 08:44:29.293`; both read as UTC.
+ */
+export function storedJustBefore(stored: string): string {
+  const iso = stored.includes('T') ? stored : `${stored.replace(' ', 'T')}Z`;
+  const before = new Date(Date.parse(iso) - 1).toISOString();
+  return stored.includes('T') ? before : before.replace('T', ' ').replace(/Z$/, '');
+}
+
 function getDb(strand: StrandInstance): Database {
   if (!strand.database) {
     throw new Error(
@@ -123,6 +144,32 @@ export async function upsertMember(
     return writeTx(db, 'insert or ignore into App.Member (Id, Name) values (?, ?) returning StampId() as Tx', [id, name]);
   }
   return writeTx(db, 'update App.Member set Name = ? where Id = ? returning StampId() as Tx', [name, id]);
+}
+
+/** A cap on an unread count: past it the badge says "99+", and the read stops early. */
+export const UNREAD_COUNT_CAP = 100;
+
+/**
+ * How many messages from others are newer than `position` (a Timestamp), up to
+ * {@link UNREAD_COUNT_CAP}.
+ */
+export async function countUnread(strand: StrandInstance, position: string, me: string): Promise<number> {
+  const db = getDb(strand);
+  let n = 0;
+  for await (const _row of db.eval(
+    'select Id from App.Message where Timestamp > ? and MemberId <> ? limit ?',
+    [position, me, UNREAD_COUNT_CAP],
+  )) n++;
+  return n;
+}
+
+/** The Timestamp of the newest message from someone else, or null. */
+export async function newestFromOthers(strand: StrandInstance, me: string): Promise<string | null> {
+  const db = getDb(strand);
+  for await (const row of db.eval(
+    'select Timestamp from App.Message where MemberId <> ? order by Timestamp desc limit 1', [me],
+  )) return row.Timestamp as string;
+  return null;
 }
 
 export async function queryMembers(strand: StrandInstance): Promise<ChatMember[]> {
@@ -261,9 +308,9 @@ export async function queryReactions(strand: StrandInstance): Promise<ReactionRo
 }
 
 export interface AttachmentRow {
-  Id: string; MessageId: string; Type: string; Uri: string | null;
+  Id: string; MessageId: string; Type: string;
   MimeType?: string; Name?: string; ByteSize?: number | null; DurationMs?: number | null;
-  /** The content's blob ref (docs/blobs.md); null on rows written before 0.4.0. */
+  /** The file: its reference in the strand's blob service (a `blobref`, docs/blobs.md). */
   Blob?: string | null;
 }
 
@@ -271,14 +318,13 @@ export async function queryAttachments(strand: StrandInstance): Promise<Attachme
   const db = getDb(strand);
   const out: AttachmentRow[] = [];
   for await (const r of db.eval(
-    `select Id, MessageId, Type, Uri, MimeType, Name, ByteSize, DurationMs, Blob
+    `select Id, MessageId, Type, MimeType, Name, ByteSize, DurationMs, Blob
      from App.Attachment`,
   )) {
     out.push({
       Id: r.Id as string,
       MessageId: r.MessageId as string,
       Type: r.Type as string,
-      Uri: (r.Uri as string) ?? null,
       MimeType: (r.MimeType as string) ?? undefined,
       Name: (r.Name as string) ?? undefined,
       ByteSize: (r.ByteSize as number) ?? null,
@@ -295,7 +341,7 @@ export async function insertAttachments(
   strand: StrandInstance,
   messageId: string,
   attachments: Array<{
-    type: string; uri?: string | null; mimeType?: string; name?: string;
+    type: string; mimeType?: string; name?: string;
     byteSize?: number | null; durationMs?: number | null; blob?: string | null;
   }>,
 ): Promise<AttachmentRow[]> {
@@ -305,13 +351,13 @@ export async function insertAttachments(
   for (const a of attachments) {
     const id = newId();
     await db.exec(
-      `insert into App.Attachment (Id, MessageId, Type, Uri, MimeType, Name, ByteSize, DurationMs, Blob)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, messageId, a.type, a.uri ?? null, a.mimeType ?? null, a.name ?? null,
+      `insert into App.Attachment (Id, MessageId, Type, MimeType, Name, ByteSize, DurationMs, Blob)
+       values (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, messageId, a.type, a.mimeType ?? null, a.name ?? null,
        a.byteSize ?? null, a.durationMs ?? null, a.blob ?? null],
     );
     rows.push({
-      Id: id, MessageId: messageId, Type: a.type, Uri: a.uri ?? null,
+      Id: id, MessageId: messageId, Type: a.type,
       MimeType: a.mimeType, Name: a.name,
       ByteSize: a.byteSize ?? null, DurationMs: a.durationMs ?? null,
       Blob: a.blob ?? null,

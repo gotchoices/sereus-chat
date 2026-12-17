@@ -13,7 +13,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, TextInput, FlatList, Pressable, Image, StyleSheet, Alert, ActivityIndicator,
+  View, Text, TextInput, FlatList, Pressable, Image, StyleSheet, Alert, ActivityIndicator, AppState,
 } from 'react-native';
 import { KeyboardEvents } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,6 +33,12 @@ import { durabilityLabel } from '../components/DurabilityMark';
 
 const EMPTY_MESSAGES: Message[] = [];
 const EMPTY_MEMBERS: Member[] = [];
+/**
+ * A message time in ms. Times come in two forms (a read returns `…T06:17:40.23Z`, what this
+ * device wrote comes back as `… 06:18:02.512`) and with varying digits, so never compare text.
+ */
+const isoTime = (t: string) => (t ? Date.parse(t.includes('T') ? t : `${t.replace(' ', 'T')}Z`) : Number.NEGATIVE_INFINITY);
+
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
 const dayOf = (iso: string) => new Date(iso).toDateString();
@@ -155,7 +161,9 @@ export default function ChatInterface() {
   }, [model, strandId, errorText]);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
-  const [readCursor, setReadCursor] = useState<string | null>(null);
+  // Where the user had read to when the strand opened (story 10): the line stays there while they
+  // read, even as reading moves the mark on.
+  const [readPosition, setReadPosition] = useState<string | null>(null);
   const [atEnd, setAtEnd] = useState(true);
 
   const me = members.find(m => m.isMe);
@@ -165,10 +173,11 @@ export default function ChatInterface() {
     [members],
   );
 
-  // Draft and read cursor are device-local.  Nothing unsent leaves the phone.
+  // The draft is device-local: nothing unsent leaves the phone. The read position is the user's
+  // own on all their devices.
   useEffect(() => {
     void model.messages.draft(strandId).then(r => { if (r.ok && r.value) setDraft(r.value); });
-    void model.messages.readCursor(strandId).then(r => { if (r.ok) setReadCursor(r.value); });
+    void model.messages.readPosition(strandId).then(r => { if (r.ok) setReadPosition(r.value); });
   }, [model, strandId]);
   useEffect(() => { void model.messages.saveDraft(strandId, draft); }, [model, draft, strandId]);
 
@@ -180,7 +189,7 @@ export default function ChatInterface() {
       const prev = shown[i - 1];
       const day = dayOf(m.timestamp);
       if (day !== lastDay) { out.push({ kind: 'day', label: day }); lastDay = day; }
-      if (!unreadPlaced && readCursor && m.id > readCursor && m.memberId !== me?.id) {
+      if (!unreadPlaced && readPosition !== null && isoTime(m.timestamp) > isoTime(readPosition) && m.memberId !== me?.id) {
         out.push({ kind: 'unread' });
         unreadPlaced = true;
       }
@@ -202,7 +211,30 @@ export default function ChatInterface() {
       });
     });
     return out.reverse();
-  }, [shown, readCursor, me?.id, isGroup]);
+  }, [shown, readPosition, me?.id, isGroup]);
+
+  // Seen to the end: read. Only while the newest message is on screen, so nothing the user has
+  // not seen is marked read (story 10).
+  // By time, not position: the list ends with this device's own sends, which can be older than
+  // what arrived since.
+  // A message still being saved is left out: its time is this device's clock, in another form.
+  // Only others' messages move the mark: it is compared with times their clocks wrote, never
+  // this device's (clocks differ by seconds, and a reply stamped "earlier" than one's own last
+  // message would read as already read).
+  const newest = useMemo(() => shown.reduce<Message | null>(
+    (a, m) => (m.memberId === me?.id || m.delivery?.state === 'saving' || (a && isoTime(m.timestamp) <= isoTime(a.timestamp)) ? a : m), null), [shown, me?.id]);
+  // And only while this screen is the one in front: a conversation left under another screen
+  // stays mounted, and what arrives there has not been seen.
+  const focused = useIsFocused();
+  // `unknown` at first on Android until the first change: only background and inactive are away.
+  const [appActive, setAppActive] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => setAppActive(s !== 'background' && s !== 'inactive'));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (focused && appActive && atEnd && newest) void model.messages.markRead(strandId, newest.timestamp);
+  }, [focused, appActive, atEnd, newest, model, strandId]);
 
   const doSend = async () => {
     const text = draft.trim();

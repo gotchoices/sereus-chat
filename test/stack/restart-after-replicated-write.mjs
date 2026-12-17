@@ -28,12 +28,12 @@ import { FileTrustedOwnerStore } from '@serfab/cadre-core/trusted-owner-store-fi
 import { FileBootstrapPeerStore } from '@serfab/cadre-core/bootstrap-peer-store-file';
 import { FileEnrolledMachineStore } from '@serfab/cadre-core/enrolled-machine-store-file';
 import { FileStrandNetworkStateStore } from '@serfab/cadre-core/strand-network-state-file';
-import { FileKVStore, FileRawStorage } from '@optimystic/db-p2p-storage-fs';
+import { FileKVStore, fileNodeStorage } from '@optimystic/db-p2p-storage-fs';
 
 const OFFLINE = process.env.OFFLINE === '1';
 const SAPP_ID = 'org.example.offline-restart';
 const SAPP = {
-  id: SAPP_ID, version: '1.0.0', signature: '', latencyHint: 'interactive',
+  id: SAPP_ID, version: '1.0.0', signature: '', schemaVersion: 1, latencyHint: 'interactive',
   schema: 'table Message (Id text primary key, Content text not null) with tags ("optimystic.network_watch" = true);',
 };
 
@@ -49,9 +49,9 @@ async function party(tag, partyId) {
   const node = new CadreNode({
     keyStore, identityKeyId: DEFAULT_IDENTITY_KEY_ID,
     controlNetwork: { partyId, bootstrapNodes: [] },
-    profile: 'transaction',
-    // The embedder that builds a storage closes it (Optimystic IRawStorage.close); CLOSE=0 skips it.
-    storage: { provider: scope => { const st = new FileRawStorage(join(dir, 'blocks', scope)); built.push(st); return st; } },
+    nodeClass: 'device',
+    // The embedder that builds a storage closes it (Optimystic OpenNodeStorage.close); CLOSE=0 skips it.
+    storage: { open: async scope => { const st = fileNodeStorage(join(dir, 'blocks', scope)); built.push(st); return st; } },
     network: { transports: [webSockets()], listenAddrs: ['/ip4/127.0.0.1/tcp/0/ws'], relayAddrs: [], requireRelay: false,
       connectionGater: { denyDialMultiaddr: () => false } },
     strandFilter: { mode: 'sAppId', sAppId: SAPP_ID },
@@ -124,6 +124,7 @@ const outcome = await new Promise(resolve => {
     }
   });
 });
+let lastRead = [];
 log(outcome.ok ? `addStrand OK in ${outcome.ms} ms` : `addStrand FAILED after ${outcome.ms ?? '?'} ms: ${outcome.error}`);
 if (outcome.ok) {
   const db = A.getStrands().get(strandId)?.database;
@@ -136,7 +137,9 @@ if (outcome.ok) {
     const again = [];
     try { for await (const r of db.getDatabase().eval('select Id from App.Message')) again.push(r.Id); } catch (e) { log('read failed:', e.message); }
     log(`… ${wait} s later: ${again.join(', ')}`);
+    lastRead = again;
   }
 }
 await A.stop();
-process.exit(0);
+// The check (test/stack suite): after its restart A still reads both rows, B's included.
+process.exit(outcome.ok && lastRead.length >= 2 ? 0 : 1);
