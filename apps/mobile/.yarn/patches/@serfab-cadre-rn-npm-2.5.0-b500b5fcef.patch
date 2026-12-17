@@ -1,0 +1,29 @@
+diff --git a/polyfills/event.js b/polyfills/event.js
+index 9a6a1225fe0006c59cf6499a6e6464a3974eaa67..0aa40da99dc45a2d8917b0130353d8c9b2d6de46 100644
+--- a/polyfills/event.js
++++ b/polyfills/event.js
+@@ -20,6 +20,24 @@ const hadEventTarget = typeof globalThis.EventTarget !== 'undefined';
+ require('event-target-polyfill');
+ if (!hadEventTarget) markPolyfilled('EventTarget');
+ 
++// React Native 0.89 provides its own Event, whose `type` is a getter with no setter. Code written
++// for browsers sets it anyway: `progress-events` (libp2p's dial progress) declares a `type` field
++// and assigns it in its constructor, which Babel compiles to an assignment that throws "Cannot
++// assign to property 'type' which has only a getter", failing every dial. Give the getter a
++// setter that keeps the value on the event itself, as a browser's own field would.
++{
++	const desc = Object.getOwnPropertyDescriptor(globalThis.Event.prototype, 'type');
++	if (desc && desc.get && !desc.set && desc.configurable) {
++		Object.defineProperty(globalThis.Event.prototype, 'type', {
++			...desc,
++			set(value) {
++				Object.defineProperty(this, 'type', { value, writable: true, enumerable: true, configurable: true });
++			},
++		});
++		markPolyfilled('Event.type');
++	}
++}
++
+ if (typeof globalThis.CustomEvent === 'undefined') {
+ 	globalThis.CustomEvent = class CustomEvent extends Event {
+ 		constructor(type, params) {

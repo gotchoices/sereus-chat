@@ -1,0 +1,104 @@
+diff --git a/android/src/main/jni/rnsvg.cpp b/android/src/main/jni/rnsvg.cpp
+index 1ca73ac6f8c93224c8ebb44a64b2037659a340fb..4e45471543dcc8d14c7ca2bfba67f83c609395f0 100644
+--- a/android/src/main/jni/rnsvg.cpp
++++ b/android/src/main/jni/rnsvg.cpp
+@@ -17,8 +17,7 @@ static facebook::jsi::Value __hostFunction_NativeSvgRenderableModuleSpecJSI_isPo
+ #if REACT_NATIVE_MINOR_VERSION >= 89
+   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, BooleanKind, "isPointInFill", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Z", args, count);
+ #else
+-  static jmethodID cachedMethodId = nullptr;
+-  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, BooleanKind, "isPointInFill", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Z", args, count, cachedMethodId);
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, BooleanKind, "isPointInFill", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Z", args, count);
+ #endif
+ }
+ 
+@@ -26,8 +25,7 @@ static facebook::jsi::Value __hostFunction_NativeSvgRenderableModuleSpecJSI_isPo
+ #if REACT_NATIVE_MINOR_VERSION >= 89
+   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, BooleanKind, "isPointInStroke", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Z", args, count);
+ #else
+-  static jmethodID cachedMethodId = nullptr;
+-  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, BooleanKind, "isPointInStroke", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Z", args, count, cachedMethodId);
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, BooleanKind, "isPointInStroke", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Z", args, count);
+ #endif
+ }
+ 
+@@ -35,8 +33,7 @@ static facebook::jsi::Value __hostFunction_NativeSvgRenderableModuleSpecJSI_getT
+ #if REACT_NATIVE_MINOR_VERSION >= 89
+   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, NumberKind, "getTotalLength", "(Ljava/lang/Double;)D", args, count);
+ #else
+-  static jmethodID cachedMethodId = nullptr;
+-  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, NumberKind, "getTotalLength", "(Ljava/lang/Double;)D", args, count, cachedMethodId);
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, NumberKind, "getTotalLength", "(Ljava/lang/Double;)D", args, count);
+ #endif
+ }
+ 
+@@ -44,8 +41,7 @@ static facebook::jsi::Value __hostFunction_NativeSvgRenderableModuleSpecJSI_getP
+ #if REACT_NATIVE_MINOR_VERSION >= 89
+   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getPointAtLength", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Lcom/facebook/react/bridge/WritableMap;", args, count);
+ #else
+-  static jmethodID cachedMethodId = nullptr;
+-  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getPointAtLength", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Lcom/facebook/react/bridge/WritableMap;", args, count, cachedMethodId);
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getPointAtLength", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Lcom/facebook/react/bridge/WritableMap;", args, count);
+ #endif
+ }
+ 
+@@ -53,8 +49,7 @@ static facebook::jsi::Value __hostFunction_NativeSvgRenderableModuleSpecJSI_getB
+ #if REACT_NATIVE_MINOR_VERSION >= 89
+   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getBBox", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Lcom/facebook/react/bridge/WritableMap;", args, count);
+ #else
+-  static jmethodID cachedMethodId = nullptr;
+-  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getBBox", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Lcom/facebook/react/bridge/WritableMap;", args, count, cachedMethodId);
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getBBox", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;)Lcom/facebook/react/bridge/WritableMap;", args, count);
+ #endif
+ }
+ 
+@@ -62,8 +57,7 @@ static facebook::jsi::Value __hostFunction_NativeSvgRenderableModuleSpecJSI_getC
+ #if REACT_NATIVE_MINOR_VERSION >= 89
+   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getCTM", "(Ljava/lang/Double;)Lcom/facebook/react/bridge/WritableMap;", args, count);
+ #else
+-  static jmethodID cachedMethodId = nullptr;
+-  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getCTM", "(Ljava/lang/Double;)Lcom/facebook/react/bridge/WritableMap;", args, count, cachedMethodId);
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getCTM", "(Ljava/lang/Double;)Lcom/facebook/react/bridge/WritableMap;", args, count);
+ #endif
+ }
+ 
+@@ -71,8 +65,7 @@ static facebook::jsi::Value __hostFunction_NativeSvgRenderableModuleSpecJSI_getS
+ #if REACT_NATIVE_MINOR_VERSION >= 89
+   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getScreenCTM", "(Ljava/lang/Double;)Lcom/facebook/react/bridge/WritableMap;", args, count);
+ #else
+-  static jmethodID cachedMethodId = nullptr;
+-  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getScreenCTM", "(Ljava/lang/Double;)Lcom/facebook/react/bridge/WritableMap;", args, count, cachedMethodId);
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, ObjectKind, "getScreenCTM", "(Ljava/lang/Double;)Lcom/facebook/react/bridge/WritableMap;", args, count);
+ #endif
+ }
+ 
+@@ -80,8 +73,7 @@ static facebook::jsi::Value __hostFunction_NativeSvgRenderableModuleSpecJSI_getR
+ #if REACT_NATIVE_MINOR_VERSION >= 89
+   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, PromiseKind, "getRawResource", "(Ljava/lang/String;Lcom/facebook/react/bridge/Promise;)V", args, count);
+ #else
+-  static jmethodID cachedMethodId = nullptr;
+-  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, PromiseKind, "getRawResource", "(Ljava/lang/String;Lcom/facebook/react/bridge/Promise;)V", args, count, cachedMethodId);
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, PromiseKind, "getRawResource", "(Ljava/lang/String;Lcom/facebook/react/bridge/Promise;)V", args, count);
+ #endif
+ }
+ 
+@@ -100,8 +92,7 @@ static facebook::jsi::Value __hostFunction_NativeSvgSoundModuleSpecJSI_playTouch
+ #if REACT_NATIVE_MINOR_VERSION >= 89
+   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, VoidKind, "playTouchSound", "()V", args, count);
+ #else
+-  static jmethodID cachedMethodId = nullptr;
+-  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, VoidKind, "playTouchSound", "()V", args, count, cachedMethodId);
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, VoidKind, "playTouchSound", "()V", args, count);
+ #endif
+ }
+ 
+@@ -113,8 +104,7 @@ static facebook::jsi::Value __hostFunction_NativeSvgViewModuleSpecJSI_toDataURL(
+ #if REACT_NATIVE_MINOR_VERSION >= 89
+   return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, VoidKind, "toDataURL", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;Lcom/facebook/react/bridge/Callback;)V", args, count);
+ #else
+-  static jmethodID cachedMethodId = nullptr;
+-  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, VoidKind, "toDataURL", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;Lcom/facebook/react/bridge/Callback;)V", args, count, cachedMethodId);
++  return static_cast<JavaTurboModule &>(turboModule).invokeJavaMethod(rt, VoidKind, "toDataURL", "(Ljava/lang/Double;Lcom/facebook/react/bridge/ReadableMap;Lcom/facebook/react/bridge/Callback;)V", args, count);
+ #endif
+ }
+ 

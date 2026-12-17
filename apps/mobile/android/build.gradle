@@ -1,11 +1,11 @@
 buildscript {
     ext {
-        buildToolsVersion = "36.0.0"
+        buildToolsVersion = "37.0.0"
         minSdkVersion = 24
-        compileSdkVersion = 36
-        targetSdkVersion = 36
-        ndkVersion = "27.1.12297006"
-        kotlinVersion = "2.1.20"
+        compileSdkVersion = 37
+        targetSdkVersion = 37
+        ndkVersion = "28.2.13676358"
+        kotlinVersion = "2.3.21"
     }
     repositories {
         google()
@@ -16,6 +16,18 @@ buildscript {
         classpath("com.facebook.react:react-native-gradle-plugin")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
     }
+}
+
+// React Native 0.89's fbjni needs libraries compiled against SDK 36 or later; some (e.g.
+// react-native-image-picker 8.3.0) still fix 35 in their own build.gradle. Raise any such
+// library to ours. compileSdk only: it does not change any library's runtime behavior.
+subprojects { sp ->
+    def raise = {
+        if (sp.plugins.hasPlugin("com.android.library") && (sp.android.compileSdk ?: 0) < rootProject.ext.compileSdkVersion) {
+            sp.android.compileSdk = rootProject.ext.compileSdkVersion
+        }
+    }
+    if (sp.state.executed) raise() else sp.afterEvaluate(raise)
 }
 
 apply plugin: "com.facebook.react.rootproject"
