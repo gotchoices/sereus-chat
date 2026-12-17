@@ -8,6 +8,7 @@
  *   LOG=<path>   also write the run's lines there (and the recipient cadron's, as <path>.recipient)
  *   REPEAT_6=<n> run check 6 (bring the app forward, leave, a message) n times
  *   CADRON_DEBUG=<namespaces>  the recipient cadron's DEBUG (default: extension host, strand activity)
+ *   PHONE_LOG=<path>  the app's log (logcat, ReactNativeJS) for the run
  *
  * The cast, all but the device on this machine:
  *   - the device: the person, with a fresh cadre whose cadron ("recipient") runs the notifier
@@ -101,6 +102,24 @@ try {
   // ── The device: fresh, its cadron claimed ──
   await setUpDevice(dev, { name: 'Rig', cadron: recipient });
   log('device set up; its cadron claimed');
+  if (process.env.PHONE_LOG) {
+    // Streamed, not dumped, and restarted when it ends: a Maestro flow clears the buffer.
+    const { spawn } = await import('node:child_process');
+    const { createWriteStream } = await import('node:fs');
+    const { homedir } = await import('node:os');
+    const { join } = await import('node:path');
+    const adb = join(process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk'), 'platform-tools/adb');
+    const out = createWriteStream(process.env.PHONE_LOG);
+    let cat = null;
+    let stopped = false;
+    const stream = () => {
+      cat = spawn(adb, ['-s', DEVICE, 'logcat', '-v', 'time', 'ReactNativeJS:V', '*:S'], { stdio: ['ignore', 'pipe', 'ignore'] });
+      cat.stdout.setEncoding('utf8').on('data', (d) => out.write(d.split('\n').filter((l) => !/sereus-join|https?:\/\/|chat:\/\/invite/.test(l)).join('\n')));
+      cat.on('exit', () => { if (!stopped) setTimeout(stream, 500); });
+    };
+    stream();
+    cleanup.push(async () => { stopped = true; cat?.kill(); out.end(); });
+  }
 
   // ── Notices on, to the capture server ──
   dev.open('chat://machines');

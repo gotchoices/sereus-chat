@@ -1488,7 +1488,26 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         off reaches the cadron with the deletion, a queued write: on the S7 over 2 minutes, so
         check 7 waits `TURN_OFF_SETTLE_MS` (accepted; sereus `docs/cadre/notifier.md`, limits).
 
-- [ ] **Next: React Native 0.82.1 → 0.89 (planned 2026-12-15).** Surveyed 2026-12-15:
+- [ ] **Next (2026-12-17):**
+      - **The slow "notices on" (S21): found, filed as sereus#95.** The phone's registration reaches the
+        cadron, but the cadron's notifier does not see it: its first read of `notifier.Registration`
+        comes at the first arrival and returns the table as it was (empty), the first-row hole in
+        sereus `debt-table-watch-misses-a-tables-first-row`. Measured with the quick notifier rig on
+        the S21: a cadron that reads the notifier tables every 10 s, 4 of 4 runs pass check 2;
+        without it, 0 of 3 (main's build fails the same way). With the app simply open, 13 on/off
+        cycles each reached the cadron in 5–16 s. The same hole would affect chat's private tables
+        once they are an extension (`private-extension` branch): hold that branch until it is
+        settled upstream.
+      - **Waiting on the next sereus release** (both on master): the cadre-rn `Event.type` fix
+        (8767cd57; then drop our patch) and the background runner's 30 s hibernate grace
+        (c487183f; a return within 30 s of leaving rebuilds no strand; automatic, no chat change).
+        Then: bump the stack, drop the patch, the suite; sereus#93's `saving` clock if it ships.
+      - **File transfer on 0.89 passes** (S21, `phone-joins-serchat.mjs` with `FILE=` and
+        `PHONE_FILE=1`): serchat's 1 MB image committed in 5.1 s and showed on the phone 16 s
+        after the text; the phone's 1.7 MB photo was at serchat 31 s after sending.
+      - **Phones are shared:** reserve one with `alloc-res` (`~/bin/alloc-res`) before using it.
+
+- [x] **React Native 0.82.1 → 0.89.0 (merged 2026-12-17, PR #3).** Surveyed 2026-12-15:
          - minSdk stays 24 (the S7, API 26, keeps working);
          - reanimated 4.8 and worklets 0.14 need React Native 0.87–0.89;
          - major bumps: async-storage 3, keychain 11, document picker 12, vision-camera 5,
@@ -1500,7 +1519,7 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
          hook in `apps/mobile/ios/Podfile` (from PR #1, for nitro on React Native ≤ 0.83) goes
          then.
 
-      **Branch `rn-0.89` (2026-12-17):** React Native 0.89.0, React 19.3, reanimated 4.8.1,
+      **Done (branch `rn-0.89`, merged):** React Native 0.89.0, React 19.3, reanimated 4.8.1,
       worklets 0.14.1, CLI 21.1.2; Android SDK 37, NDK 28.2, Kotlin 2.3.21, Gradle 9.4.1; iOS
       starts in a `SceneDelegate` (the 0.89 template). webrtc 124 builds and works on both.
       - **Bumped where the build demanded it:** safe-area-context 5.11.1 and screens 4.31.0
@@ -1520,9 +1539,14 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         - `react-native-vision-camera` 4.7.3 (iOS): two Swift overrides lose their `!`
           (5.x is a rewrite of the scanner API).
       - **Checked:** the regression suite on the S7 (all pass, on svg 15.15.1); joining by link and
-        making an invitation on svg 15.16.2 by hand; iOS simulator join-and-talk (Release).
-      - **Left:** the suite on the final build, a device build on iOS, the remaining major bumps
-        above (none needed to build), and dropping the glog hook.
+        making an invitation on svg 15.16.2 by hand; on the S21 with the final build, invite-join
+        and writes-away pass and the notifier scenario matches main's build (check 2 fails on both:
+        the slow "notices on" above); iOS simulator join-and-talk (Release).
+      - **The iOS workflow runs on demand only** (Actions → Build iOS → Run workflow), for
+        milestone builds; a local build on Xcode 16.2 needs `IPHONEOS_DEPLOYMENT_TARGET=16.0`
+        (nitro), which Xcode 16.4 or later does not.
+      - **Left:** a device build on iOS, the remaining major bumps above (none needed to build),
+        and dropping the glog hook.
 
 - [x] **Stack 2026-12-10: sereus 2.3.0, optimystic 1.32.0, quereus 6.1.1, libp2p 3.5.6.** The
       whole stack moves together: sereus now requires Quereus 6 and Optimystic 1.32, which bring

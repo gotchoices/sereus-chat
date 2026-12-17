@@ -81,6 +81,8 @@ yarn android
 
 ### iOS
 
+The full steps, from a fresh checkout to TestFlight, are in [docs/ios-build.md](../../docs/ios-build.md).
+
 For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
 
 The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
