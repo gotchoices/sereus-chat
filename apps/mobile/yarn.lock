@@ -3775,6 +3775,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@react-native-camera-roll/camera-roll@npm:^7.10.2":
+  version: 7.10.2
+  resolution: "@react-native-camera-roll/camera-roll@npm:7.10.2"
+  peerDependencies:
+    react-native: ">=0.59"
+  checksum: 10c0/840d37102ce1f6291036e224e2d23757b71279b10aafb5feef59509bcfa16c362934774d01c53579f12673209298ff0c6fcd1e1106b97992a812a752007104f5
+  languageName: node
+  linkType: hard
+
 "@react-native-clipboard/clipboard@npm:^1.16.3":
   version: 1.16.3
   resolution: "@react-native-clipboard/clipboard@npm:1.16.3"
@@ -10287,6 +10296,7 @@ __metadata:
     "@optimystic/quereus-plugin-optimystic": "npm:1.34.0"
     "@quereus/quereus": "npm:6.3.0"
     "@react-native-async-storage/async-storage": "npm:^2.1.0"
+    "@react-native-camera-roll/camera-roll": "npm:^7.10.2"
     "@react-native-clipboard/clipboard": "npm:^1.16.3"
     "@react-native-community/cli": "npm:21.1.2"
     "@react-native-documents/picker": "npm:^11.0.0"
@@ -10329,6 +10339,7 @@ __metadata:
     react-native-reanimated: "npm:4.8.1"
     react-native-safe-area-context: "npm:^5.11.1"
     react-native-screens: "npm:^4.31.0"
+    react-native-share: "npm:^12.3.1"
     react-native-svg: "patch:react-native-svg@npm%3A15.16.2#~/.yarn/patches/react-native-svg-npm-15.16.2-c95bcb6a23.patch"
     react-native-vector-icons: "npm:^10.3.0"
     react-native-vision-camera: "patch:react-native-vision-camera@npm%3A4.7.3#~/.yarn/patches/react-native-vision-camera-npm-4.7.3-dc361fe55c.patch"
@@ -11619,6 +11630,13 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10c0/ef07f465effe2317cc35ea7061a7e2a266f3c6adf06b294cb1c4cfdd1694c5a23a91a85f87fa985de7a57f0452b341c0b5b11ea91109d1ef7085d91bef131977
+  languageName: node
+  linkType: hard
+
+"react-native-share@npm:^12.3.1":
+  version: 12.3.1
+  resolution: "react-native-share@npm:12.3.1"
+  checksum: 10c0/4ee8a64e5a992ecf16bcf59a4d1384b3310d590d5fb0e7b07f60073635cc9de8fd3adf31bcbd93500252690bdf59a45ca6d01f3a834b32842768e1a02e5e5524
   languageName: node
   linkType: hard
 

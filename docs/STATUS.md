@@ -2397,9 +2397,21 @@ Basic chat works. In order, stepping through one at a time:
           - serchat → phone, 843 KB: the reply **committed in 111.7 s**, and the photo showed
             46 s after the text;
           - phone → serchat, 1.0 MB PNG: **at serchat 204 s after sending**, fetched in 98 ms.
-      - [ ] **Phone, rest:** the "too large" path on screen; the outgoing limit in Settings
-        (story 41); files, video and voice in the bubble and MediaViewer (open with another
-        app); saving to the phone (MediaViewer `save` is still a stub).
+      - [x] *(2026-12-18)* **The size limit is the sender's own** (story 20 C, 41): Settings →
+        Storage, 10/25/100 MB or none; over it, the conversation states the file, its size and
+        the limit, with Send anyway and Change the limit.
+      - [x] *(2026-12-18)* **Save and share from the viewer** (story 21): Save puts a picture or
+        video in the phone's photo library (`@react-native-camera-roll/camera-roll`), another file
+        in Downloads on Android or the share sheet on iOS; a refusal is stated as the phone's.
+        Share sends the file itself (`react-native-share`; React Native's own `Share` sends only
+        text on Android). Checked on the S21 (Android 14) and the S7 (Android 8): the library
+        gained the picture, and the share sheet opened. The S7's storage permission was already
+        granted by its group, so the request itself was not seen. iOS builds; the camera usage
+        string that was missing from `Info.plist` (the QR scanner would have been stopped) is in.
+      - [ ] **Phone, rest:** video playing in the viewer (today a still or nothing;
+        `react-native-video`); voice messages (record, hear back, discard, send; a player with its
+        length shown); files in the bubble with their kind and size; "open with" for kinds the
+        phone cannot show (a viewer intent, not the share sheet).
       - [x] *(2026-11-13)* Native blobs requested as **gotchoices/quereus#40** (use case, this
         workaround, measurements, and ideas from SQLite, PostgreSQL, Fossil and git LFS/IPFS).
         There was no backlog ticket for it.
