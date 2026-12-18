@@ -3991,6 +3991,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@react-native-documents/viewer@npm:^4.1.0":
+  version: 4.1.0
+  resolution: "@react-native-documents/viewer@npm:4.1.0"
+  peerDependencies:
+    react: "*"
+    react-native: ">=0.79.0"
+  checksum: 10c0/66c69bc1afe8ffb344a4147c8f2f0feeabd25741e2b04a9504234afe5e59699eb0a91c483c0fb500594a34b4c0eee8f3f4929278ed1e79c151b627cb4de62718
+  languageName: node
+  linkType: hard
+
 "@react-native/asset-utils@npm:0.89.0":
   version: 0.89.0
   resolution: "@react-native/asset-utils@npm:0.89.0"
@@ -10300,6 +10310,7 @@ __metadata:
     "@react-native-clipboard/clipboard": "npm:^1.16.3"
     "@react-native-community/cli": "npm:21.1.2"
     "@react-native-documents/picker": "npm:^11.0.0"
+    "@react-native-documents/viewer": "npm:^4.1.0"
     "@react-native/babel-preset": "npm:0.89.0"
     "@react-native/community-cli-plugin": "npm:0.89.0"
     "@react-native/eslint-config": "npm:0.89.0"
@@ -10342,6 +10353,7 @@ __metadata:
     react-native-share: "npm:^12.3.1"
     react-native-svg: "patch:react-native-svg@npm%3A15.16.2#~/.yarn/patches/react-native-svg-npm-15.16.2-c95bcb6a23.patch"
     react-native-vector-icons: "npm:^10.3.0"
+    react-native-video: "npm:^6.20.0"
     react-native-vision-camera: "patch:react-native-vision-camera@npm%3A4.7.3#~/.yarn/patches/react-native-vision-camera-npm-4.7.3-dc361fe55c.patch"
     react-native-webrtc: "npm:124.0.8"
     react-native-worklets: "npm:0.14.1"
@@ -11678,6 +11690,16 @@ __metadata:
     fa6-upgrade: bin/fa6-upgrade.sh
     generate-icon: bin/generate-icon.js
   checksum: 10c0/247804affcf74906062ed088d755c3d4632e3f2b62c38226ccb05e2a8dc42414c2378040a4acb474704bed09cd06cb285770c765ffff67fb2d3b896cd46e76ca
+  languageName: node
+  linkType: hard
+
+"react-native-video@npm:^6.20.0":
+  version: 6.20.0
+  resolution: "react-native-video@npm:6.20.0"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/5e95ed17f8669bbcdd2f1a276397a8da42e007530e72dea86551880c88102a7cc296b3397ff01c050a63213157dc0836375e166ea89e418e52171143c7c923f9
   languageName: node
   linkType: hard
 

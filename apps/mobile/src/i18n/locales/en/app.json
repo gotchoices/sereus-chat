@@ -52,6 +52,8 @@
     "savedDownloads": "Saved to Downloads",
     "refusedTitle": "Your phone said no",
     "refused": "This phone has not allowed the app to save there. That is the phone's decision: you can allow it in the phone's settings for this app.",
-    "notHere": "This is not on this phone yet. Try again once it has arrived."
+    "notHere": "This is not on this phone yet. Try again once it has arrived.",
+    "openWith": "Open in another app",
+    "noApp": "Nothing on this phone can open this kind of file. You can still save it, or share it to somewhere that can."
   }
 }

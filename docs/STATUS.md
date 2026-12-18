@@ -2408,10 +2408,18 @@ Basic chat works. In order, stepping through one at a time:
         gained the picture, and the share sheet opened. The S7's storage permission was already
         granted by its group, so the request itself was not seen. iOS builds; the camera usage
         string that was missing from `Info.plist` (the QR scanner would have been stopped) is in.
-      - [ ] **Phone, rest:** video playing in the viewer (today a still or nothing;
-        `react-native-video`); voice messages (record, hear back, discard, send; a player with its
-        length shown); files in the bubble with their kind and size; "open with" for kinds the
-        phone cannot show (a viewer intent, not the share sheet).
+      - [x] *(2026-12-18)* **Video, files and "open with"** (story 21): a video plays in the viewer
+        (`react-native-video`; paused when swiped away); a bubble's attachment shows its kind (icon),
+        name and size; a file of another kind opens in the phone's own app for it
+        (`@react-native-documents/viewer`), from the bubble or the viewer, or the app says nothing
+        on the phone can open it. Checked on the S21: a video from serchat opened in the player, a
+        PDF opened in the phone's PDF viewer. iOS builds.
+      - [ ] **Voice messages** (stories 20 B, 21 F): not built. Hold to record, hear it back, discard
+        or send; in the bubble, a player with the length shown before it starts, playing on while
+        the person does something else. Needs a recorder/player library and the microphone
+        permission (asked only when they first record).
+      - [ ] **Phone, rest:** a video's length in its bubble before it is opened (story 21 step 1;
+        today kind and size only); several files in one message from the picker (story 20 A).
       - [x] *(2026-11-13)* Native blobs requested as **gotchoices/quereus#40** (use case, this
         workaround, measurements, and ideas from SQLite, PostgreSQL, Fossil and git LFS/IPFS).
         There was no backlog ticket for it.

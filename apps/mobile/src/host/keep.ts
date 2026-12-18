@@ -6,6 +6,8 @@
  * - Pictures and videos go to the photo library (`@react-native-camera-roll/camera-roll`).
  * - Other files go to Downloads on Android (`react-native-file-access`'s `cpExternal`). iOS has no
  *   Downloads folder an app may write to: there the share sheet's "Save to Files" keeps them.
+ * - Opening a kind the app cannot show hands it to whatever on the phone can
+ *   (`@react-native-documents/viewer`: a viewer intent on Android, a preview on iOS).
  * - Sharing uses `react-native-share`, which sends the file itself. React Native's own `Share`
  *   sends only text on Android.
  *
@@ -16,6 +18,7 @@ import { PermissionsAndroid, Platform } from 'react-native';
 import Share from 'react-native-share';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import { FileSystem } from 'react-native-file-access';
+import { viewDocument } from '@react-native-documents/viewer';
 import type { Attachment } from '@chat/core';
 
 /** Where a saved attachment went, or why it did not: the phone refused, or the person cancelled. */
@@ -65,4 +68,19 @@ export async function shareOut(a: Attachment): Promise<boolean> {
     failOnCancel: false,
   });
   return !result.dismissedAction;
+}
+
+/**
+ * Open an attachment in another app on the phone (story 21, path B). False when nothing on the phone
+ * can open it: the caller says so plainly rather than showing a broken frame.
+ */
+export async function openWith(a: Attachment): Promise<boolean> {
+  if (!a.uri) throw new Error('This is not on this phone yet.');
+  try {
+    await viewDocument({ uri: a.uri, grantPermissions: 'read', headerTitle: fileName(a), ...(a.mimeType ? { mimeType: a.mimeType } : {}) });
+    return true;
+  } catch (err) {
+    if (/no activity|ActivityNotFound|no app|cannot open|unable to open/i.test(String((err as Error)?.message ?? err))) return false;
+    throw err;
+  }
 }
