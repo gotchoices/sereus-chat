@@ -4,14 +4,15 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Image, FlatList, useWindowDimensions, StyleSheet, Alert } from 'react-native';
+import { View, Text, Image, FlatList, Pressable, useWindowDimensions, StyleSheet, Alert } from 'react-native';
+import Video from 'react-native-video';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { Attachment } from '@chat/core';
 import { orThrow, useModel } from '../data/bind';
 import { useErrorText, useT } from '../i18n';
 import { IconButton, Banner } from '../components';
 import { useTheme, typography, spacing } from '../theme';
-import { saveToPhone, shareOut as shareFile } from '../host/keep';
+import { openWith, saveToPhone, shareOut as shareFile } from '../host/keep';
 
 /** Chrome colour for the dark viewer ground — not a theme token on purpose. */
 const ON_DARK = '#e8eaec';
@@ -72,7 +73,15 @@ export default function MediaViewer() {
     }
   };
 
-  const body = (a: Attachment) => {
+  const openElsewhere = async (a: Attachment) => {
+    try {
+      if (!(await openWith(a))) Alert.alert(t('viewer.noApp'));
+    } catch (e) {
+      setError(errorText(e, 'That could not be opened'));
+    }
+  };
+
+  const body = (a: Attachment, shown: boolean) => {
     if (a.locality === 'fetching') {
       return <Text style={[typography.body, styles.msg, styles.onDark]}>{t('viewer.fetching')}</Text>;
     }
@@ -83,14 +92,28 @@ export default function MediaViewer() {
         </Text>
       );
     }
-    if ((a.type === 'image' || a.type === 'video') && a.uri) {
+    if (a.type === 'video' && a.uri) {
+      // Plays only while its page is the one shown; swiping away pauses it.
+      return (
+        <Video testID="viewer-video" source={{ uri: a.uri }} style={{ width, height: height * 0.7 }}
+          resizeMode="contain" controls paused={!shown} repeat={false} />
+      );
+    }
+    if (a.type === 'image' && a.uri) {
       return <Image source={{ uri: a.uri }} style={{ width, height: height * 0.7 }} resizeMode="contain" />;
     }
     return (
-      <Text style={[typography.body, styles.msg, styles.onDark]}>
-        {a.name ? `${a.name}\n\n` : ''}
-        {t('viewer.unsupported')}
-      </Text>
+      <View style={styles.unsupported}>
+        <Text style={[typography.body, styles.msg, styles.onDark]}>
+          {a.name ? `${a.name}\n\n` : ''}
+          {t('viewer.unsupported')}
+        </Text>
+        {a.uri && a.locality === 'local' ? (
+          <Pressable testID="viewer-open-with" onPress={() => void openElsewhere(a)} style={styles.openWith}>
+            <Text style={[typography.body, styles.onDark]}>{t('viewer.openWith')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
     );
   };
 
@@ -119,9 +142,10 @@ export default function MediaViewer() {
         initialScrollIndex={index}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         keyExtractor={a => a.id}
+        extraData={index}
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={e => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
-        renderItem={({ item }) => <View style={[styles.page, { width }]}>{body(item)}</View>}
+        renderItem={({ item, index: i }) => <View style={[styles.page, { width }]}>{body(item, i === index)}</View>}
       />
 
       {current ? (
@@ -145,4 +169,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing[3] },
   msg: { textAlign: 'center', lineHeight: 22 },
   footer: { alignItems: 'center', padding: spacing[2] },
+  unsupported: { alignItems: 'center', gap: spacing[3] },
+  openWith: { borderWidth: 1, borderColor: ON_DARK, borderRadius: 8, paddingVertical: spacing[1], paddingHorizontal: spacing[3] },
 });

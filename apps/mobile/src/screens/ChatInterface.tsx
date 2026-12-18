@@ -30,6 +30,8 @@ import { ActionSheet,
 } from '../components';
 import { useTheme, typography, spacing, radius } from '../theme';
 import { durabilityLabel } from '../components/DurabilityMark';
+import Ionicons from 'react-native-vector-icons/Ionicons';
+import { openWith } from '../host/keep';
 
 /** A size for the too-large dialog: whole megabytes, one decimal under ten. */
 const megabytes = (bytes: number) => {
@@ -56,6 +58,14 @@ const clock = (iso: string) =>
  * and neither is a broken image — a null uri never means the thing is absent
  * (design/specs/domain/overview.md).
  */
+/** The icon for each kind of attachment, in a bubble's chip. */
+const ATTACHMENT_ICONS: Record<string, string> = {
+  image: 'image-outline', video: 'videocam-outline', voice: 'mic-outline', file: 'document-outline',
+};
+/** A rough size for a chip: KB under a megabyte, else MB. */
+const attachmentSize = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
+
 function AttachmentView({ a, onPress, fetch }: { a: Attachment; onPress: () => void; fetch: () => void }) {
   const theme = useTheme();
   // A photo still arriving is fetched as soon as it is shown (docs/blobs.md): the copy lands in
@@ -70,14 +80,18 @@ function AttachmentView({ a, onPress, fetch }: { a: Attachment; onPress: () => v
       </Pressable>
     );
   }
+  // Story 21: what it is and roughly how big, before it is opened.
   const label =
     a.locality === 'fetching' ? 'Coming…'
       : a.locality === 'unreachable' ? 'Not reachable right now'
         : a.name ?? a.type;
+  const size = a.byteSize ? attachmentSize(a.byteSize) : null;
   return (
-    <Pressable onPress={onPress}
+    <Pressable onPress={onPress} accessibilityLabel={a.name ?? a.type}
       style={[styles.attachChip, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
-      <Text style={[typography.small, { color: theme.textMuted }]} numberOfLines={1}>{label}</Text>
+      <Ionicons name={ATTACHMENT_ICONS[a.type] ?? 'document-outline'} size={18} color={theme.textMuted} />
+      <Text style={[typography.small, styles.attachLabel, { color: theme.textMuted }]} numberOfLines={1}>{label}</Text>
+      {size ? <Text style={[typography.small, { color: theme.textMuted }]}>{size}</Text> : null}
     </Pressable>
   );
 }
@@ -385,6 +399,14 @@ export default function ChatInterface() {
                 <AttachmentView key={a.id} a={a} fetch={() => fetchAttachment(a.id)}
                   onPress={() => {
                     if (a.locality !== 'local' && a.blob) { fetchAttachment(a.id); return; }
+                    // A picture or video opens in the viewer; anything else goes to the phone's own
+                    // app for that kind (story 21, path B), or says nothing here can open it.
+                    if (a.type !== 'image' && a.type !== 'video' && a.locality === 'local' && a.uri) {
+                      void openWith(a).then(
+                        opened => { if (!opened) Alert.alert(t('viewer.noApp')); },
+                        e => setActionError(errorText(e, 'That could not be opened')));
+                      return;
+                    }
                     navigation.navigate('MediaViewer', { strandId, attachmentId: a.id, setFilter: 'all', title });
                   }} />
               ))
@@ -573,5 +595,7 @@ const styles = StyleSheet.create({
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[1], padding: spacing[2], borderTopWidth: StyleSheet.hairlineWidth },
   input: { flex: 1, maxHeight: 120, minHeight: 38, borderRadius: radius.control, paddingHorizontal: spacing[2], paddingVertical: spacing[1] },
   attachImage: { width: 200, height: 140, borderRadius: radius.control },
-  attachChip: { paddingHorizontal: spacing[2], paddingVertical: spacing[1], borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth },
+  attachChip: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], maxWidth: 260,
+    paddingHorizontal: spacing[2], paddingVertical: spacing[1], borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth },
+  attachLabel: { flexShrink: 1 },
 });

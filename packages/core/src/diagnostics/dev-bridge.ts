@@ -32,6 +32,12 @@ import type { ChatModel, Result } from '../model/index.js';
 import type { NodeHost } from '../sereus/host.js';
 import { benchStrand, type BenchResult } from '../sereus/bench.js';
 
+/** The kinds a test hands the bridge, by extension: the attachment's type and MIME type follow. */
+const BRIDGE_MIME_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+  mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', pdf: 'application/pdf', txt: 'text/plain',
+};
+
 export type DevBridgeMethod = 'strands' | 'send' | 'files' | 'fetchFile' | 'drive' | 'arm' | 'seen' | 'prepare' | 'invite' | 'accept' | 'traffic' | 'relays' | 'bench';
 
 export interface DevBridge {
@@ -125,10 +131,14 @@ export function createDevBridge(model: ChatModel, host?: NodeHost): DevBridge {
     },
     async send(strandId, text, files) {
       const t0 = Date.now();
-      const attachments = (files ?? []).map((uri, i) => ({
-        id: `file-${i}`, type: /\.(jpe?g|png|gif|webp)$/i.test(uri) ? 'image' as const : 'file' as const,
-        uri, name: uri.split('/').pop(), locality: 'local' as const,
-      }));
+      const attachments = (files ?? []).map((uri, i) => {
+        const ext = (uri.match(/\.([a-z0-9]+)$/i)?.[1] ?? '').toLowerCase();
+        const mimeType = BRIDGE_MIME_TYPES[ext];
+        return {
+          id: `file-${i}`, type: mimeType?.startsWith('image/') ? 'image' as const : mimeType?.startsWith('video/') ? 'video' as const : 'file' as const,
+          uri, name: uri.split('/').pop(), locality: 'local' as const, ...(mimeType ? { mimeType } : {}),
+        };
+      });
       value(await model.messages.send(strandId, { content: text, replyToId: null, ...(attachments.length ? { attachments } : {}) }));
       return { ms: Date.now() - t0 };
     },
