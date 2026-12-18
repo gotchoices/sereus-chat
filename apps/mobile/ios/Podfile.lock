@@ -1591,6 +1591,29 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - react-native-cameraroll (7.10.2):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - react-native-document-picker (11.0.4):
     - hermes-engine
     - RCTRequired
@@ -2505,6 +2528,29 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - RNShare (12.3.1):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - RNSVG (15.16.2):
     - hermes-engine
     - RCTRequired
@@ -2712,6 +2758,7 @@ DEPENDENCIES:
   - React-Mapbuffer (from `../node_modules/react-native/ReactCommon`)
   - React-microtasksnativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/microtasks`)
   - React-mutationobservernativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver`)
+  - "react-native-cameraroll (from `../node_modules/@react-native-camera-roll/camera-roll`)"
   - "react-native-document-picker (from `../node_modules/@react-native-documents/picker`)"
   - react-native-get-random-values (from `../node_modules/react-native-get-random-values`)
   - react-native-image-picker (from `../node_modules/react-native-image-picker`)
@@ -2764,6 +2811,7 @@ DEPENDENCIES:
   - RNPermissions (from `../node_modules/react-native-permissions`)
   - RNReanimated (from `../node_modules/react-native-reanimated`)
   - RNScreens (from `../node_modules/react-native-screens`)
+  - RNShare (from `../node_modules/react-native-share`)
   - RNSVG (from `../node_modules/react-native-svg`)
   - RNVectorIcons (from `../node_modules/react-native-vector-icons`)
   - RNWorklets (from `../node_modules/react-native-worklets`)
@@ -2876,6 +2924,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native/ReactCommon/react/nativemodule/microtasks"
   React-mutationobservernativemodule:
     :path: "../node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver"
+  react-native-cameraroll:
+    :path: "../node_modules/@react-native-camera-roll/camera-roll"
   react-native-document-picker:
     :path: "../node_modules/@react-native-documents/picker"
   react-native-get-random-values:
@@ -2980,6 +3030,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-reanimated"
   RNScreens:
     :path: "../node_modules/react-native-screens"
+  RNShare:
+    :path: "../node_modules/react-native-share"
   RNSVG:
     :path: "../node_modules/react-native-svg"
   RNVectorIcons:
@@ -3003,7 +3055,7 @@ SPEC CHECKSUMS:
   hermes-engine: 319297c29f3f1ae72ab9c015de2a23b212be4cc2
   JitsiWebRTC: b47805ab5668be38e7ee60e2258f49badfe8e1d0
   NitroModules: 40b75f5cef921dbf1cff8d294a19a4e79a147af0
-  QuickCrypto: 5f672f15143cfe01e2f1601c89b10f9588575097
+  QuickCrypto: 2ccff8029ed1ab4924847626c6969c7ab2a1fe90
   RCT-Folly: d173e541eeb78cad5c81011c1bbf62d5b86b9778
   RCTDeprecation: 5810b506f3302bbb2ea1c2445d8d41f13eacb14a
   RCTRequired: bae6bf8840dbb1daa979c57c534c958d8a63bc9d
@@ -3044,6 +3096,7 @@ SPEC CHECKSUMS:
   React-Mapbuffer: 452c74b61b6d83eb5354fe3002be394bb35482f0
   React-microtasksnativemodule: 7eb2d35841ae4b557a848ac2d069fee64c3d82b9
   React-mutationobservernativemodule: eec686827a6819ad4fb250e5fc7c9166a400a316
+  react-native-cameraroll: 106ddaca5224772fc2678b7f398ee8ec961bc531
   react-native-document-picker: 039e0ada3dfeb84075456ba5e589c0112892e180
   react-native-get-random-values: 21325b2244dfa6b58878f51f9aa42821e7ba3d06
   react-native-image-picker: 66cd75a9cefcc14448c30080e36d965ac3053790
@@ -3096,6 +3149,7 @@ SPEC CHECKSUMS:
   RNPermissions: be89e26f0babbf0450ac4b74358ecaa6ce88f59a
   RNReanimated: aea9add3d1f739d4b0c98cafd2efe4fe67ed8642
   RNScreens: 2958a12770d7a8e31859d6bce241cb5228c6e06c
+  RNShare: 7db7588165b20f7e97ec28cf9b1e7bffcdb7bd5f
   RNSVG: cfd5bf0d3f12ec691318dfda139d1ac5c7535481
   RNVectorIcons: acb8d939285078bd71c885f9fe8829d9fdbafa27
   RNWorklets: 8c3b5fe123fb079668041ce8fc773633166f2bfd

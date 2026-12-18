@@ -44,6 +44,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera scans the QR code of an invitation or a machine, and takes pictures and videos to send.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>To save a picture or video someone sent you into your own photo library.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string></string>
 	<key>RCTNewArchEnabled</key>

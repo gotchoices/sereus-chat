@@ -48,6 +48,10 @@
     "saved": "Saved to your phone",
     "savedNote": "It is in your own library now, outside this app.",
     "share": "Share",
-    "unsupported": "Nothing on this phone can display this. You can still keep it, or open it elsewhere."
+    "unsupported": "Nothing on this phone can display this. You can still keep it, or open it elsewhere.",
+    "savedDownloads": "Saved to Downloads",
+    "refusedTitle": "Your phone said no",
+    "refused": "This phone has not allowed the app to save there. That is the phone's decision: you can allow it in the phone's settings for this app.",
+    "notHere": "This is not on this phone yet. Try again once it has arrived."
   }
 }

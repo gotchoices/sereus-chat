@@ -4,13 +4,14 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Image, FlatList, useWindowDimensions, StyleSheet, Share, Alert } from 'react-native';
+import { View, Text, Image, FlatList, useWindowDimensions, StyleSheet, Alert } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { Attachment } from '@chat/core';
 import { orThrow, useModel } from '../data/bind';
 import { useErrorText, useT } from '../i18n';
 import { IconButton, Banner } from '../components';
 import { useTheme, typography, spacing } from '../theme';
+import { saveToPhone, shareOut as shareFile } from '../host/keep';
 
 /** Chrome colour for the dark viewer ground — not a theme token on purpose. */
 const ON_DARK = '#e8eaec';
@@ -46,15 +47,29 @@ export default function MediaViewer() {
 
   const current = items[index];
 
-  const save = () => Alert.alert(
-    t('viewer.saved'),
-    t('viewer.savedNote'),
-  );
+  // Into the phone's own library (story 21, step 4): the person's, outside the app.
+  const save = async () => {
+    if (!current) return;
+    if (!current.uri || current.locality !== 'local') { Alert.alert(t('viewer.notHere')); return; }
+    try {
+      const outcome = await saveToPhone(current);
+      if (outcome === 'photos') Alert.alert(t('viewer.saved'), t('viewer.savedNote'));
+      else if (outcome === 'downloads') Alert.alert(t('viewer.savedDownloads'), t('viewer.savedNote'));
+      else if (outcome === 'refused') Alert.alert(t('viewer.refusedTitle'), t('viewer.refused'));
+    } catch (e) {
+      setError(errorText(e, 'That could not be saved'));
+    }
+  };
 
   const shareOut = async () => {
-    if (!current?.uri) return;
-    // Leaves the app entirely.  Nothing here follows it.
-    await Share.share({ url: current.uri, message: current.name ?? '' });
+    if (!current) return;
+    if (!current.uri || current.locality !== 'local') { Alert.alert(t('viewer.notHere')); return; }
+    try {
+      // Leaves the app entirely.  Nothing here follows it.
+      await shareFile(current);
+    } catch (e) {
+      setError(errorText(e, 'That could not be shared'));
+    }
   };
 
   const body = (a: Attachment) => {

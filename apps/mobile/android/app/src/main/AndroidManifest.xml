@@ -11,6 +11,9 @@
          `required="false"` so a device with no camera can still install and use
          links instead. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Saving an attachment to the photo library or Downloads (src/host/keep.ts): needed only up to
+         Android 9; from 10 an app adds its own files there without it. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- A short buzz when the scanner finds a code (QrScanner). -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
