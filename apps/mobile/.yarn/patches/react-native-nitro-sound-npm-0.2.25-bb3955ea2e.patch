@@ -1,0 +1,58 @@
+diff --git a/ios/Sound.swift b/ios/Sound.swift
+index f100d69a4cc5183e7b7b83564ab9c2616faa9db3..5535486b38543281e16db1cc2daf9a217dd8d610 100644
+--- a/ios/Sound.swift
++++ b/ios/Sound.swift
+@@ -211,7 +211,7 @@ final class HybridSound: HybridSoundSpec_base, HybridSoundSpec_protocol {
+                 let sessionMode = audioSets?.AVModeIOS.map(self.getAudioSessionMode) ?? .default
+                 try session.setCategory(.playAndRecord,
+                                         mode: sessionMode,
+-                                        options: [.defaultToSpeaker, .allowBluetoothHFP])
++                                        options: [.defaultToSpeaker, .allowBluetooth])
+                 try session.setActive(true)
+             } catch {
+                 print("🎙️ Audio session setup failed: \(error)")
+@@ -364,7 +364,7 @@ final class HybridSound: HybridSoundSpec_base, HybridSoundSpec_protocol {
+                                             do {
+                                                 // Reuse existing session instance (singleton)
+                                                 let sessionMode = audioSets?.AVModeIOS.map(self.getAudioSessionMode) ?? .default
+-                                                try audioSession.setCategory(.playAndRecord, mode: sessionMode, options: [.defaultToSpeaker, .allowBluetoothHFP, .mixWithOthers])
++                                                try audioSession.setCategory(.playAndRecord, mode: sessionMode, options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers])
+                                                 try audioSession.setActive(true, options: [])
+                                                 print("🎙️ ✅ Audio session recovered successfully")
+                                             } catch {
+@@ -378,7 +378,7 @@ final class HybridSound: HybridSoundSpec_base, HybridSoundSpec_protocol {
+                                             do {
+                                                 let sessionMode = audioSets?.AVModeIOS.map(self.getAudioSessionMode) ?? .default
+                                                 try audioSession.setActive(false, options: .notifyOthersOnDeactivation)
+-                                                try audioSession.setCategory(.playAndRecord, mode: sessionMode, options: [.defaultToSpeaker, .allowBluetoothHFP])
++                                                try audioSession.setCategory(.playAndRecord, mode: sessionMode, options: [.defaultToSpeaker, .allowBluetooth])
+                                                 try audioSession.setActive(true)
+                                                 print("🎙️ ✅ Forced immediate session takeover")
+                                             } catch {
+@@ -433,7 +433,7 @@ final class HybridSound: HybridSoundSpec_base, HybridSoundSpec_protocol {
+                                                 let sessionMode = audioSets?.AVModeIOS.map(self.getAudioSessionMode) ?? .default
+                                                 try audioSession.setCategory(.playAndRecord,
+                                                                            mode: sessionMode,
+-                                                                           options: [.defaultToSpeaker, .allowBluetoothHFP])
++                                                                           options: [.defaultToSpeaker, .allowBluetooth])
+                                                 try audioSession.setActive(true)
+                                                 print("🎙️ Audio session fully reset for retry")
+                                             } catch {
+@@ -496,7 +496,7 @@ final class HybridSound: HybridSoundSpec_base, HybridSoundSpec_protocol {
+                                                     let sessionMode = audioSets?.AVModeIOS.map(self.getAudioSessionMode) ?? .default
+                                                     try audioSession.setCategory(.playAndRecord,
+                                                                                mode: sessionMode,
+-                                                                               options: [.defaultToSpeaker, .allowBluetoothHFP, .mixWithOthers])
++                                                                               options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers])
+                                                     try audioSession.setActive(true, options: [])
+                                                 } catch {
+                                                     print("🎙️ Warning: Could not set mixing category: \(error)")
+@@ -509,7 +509,7 @@ final class HybridSound: HybridSoundSpec_base, HybridSoundSpec_protocol {
+                                                             let sessionMode = audioSets?.AVModeIOS.map(self.getAudioSessionMode) ?? .default
+                                                             try audioSession.setCategory(.playAndRecord,
+                                                                                        mode: sessionMode,
+-                                                                                       options: [.defaultToSpeaker, .allowBluetoothHFP])
++                                                                                       options: [.defaultToSpeaker, .allowBluetooth])
+                                                             try audioSession.setActive(true)
+                                                             print("🎙️ Audio session corrected and exclusively activated")
+                                                         } catch let error as NSError {

@@ -23,12 +23,16 @@
     "usage": "{{n}} things · {{size}} on this phone"
   },
   "mediaPicker": {
-    "camera": "Camera",
+    "camera": "Take a photo",
     "close": "Close picker",
     "file": "File",
     "gallery": "Gallery",
     "location": "Location",
-    "title": "Attach"
+    "noCamera": "This phone has no camera the app can use.",
+    "refused": "This phone has not allowed the app to use the camera or the library. That is the phone's decision: you can allow it in the phone's settings for this app. Nothing you were writing is lost.",
+    "refusedTitle": "Your phone said no",
+    "title": "Attach",
+    "video": "Record a video"
   },
   "profile": {
     "changePhoto": "Change photo",
@@ -55,5 +59,14 @@
     "notHere": "This is not on this phone yet. Try again once it has arrived.",
     "openWith": "Open in another app",
     "noApp": "Nothing on this phone can open this kind of file. You can still save it, or share it to somewhere that can."
+  },
+  "chat": {
+    "voice": {
+      "recording": "Recording {{time}} — let go to stop",
+      "holdHint": "Hold the microphone while you speak, and let go to stop.",
+      "staged": "Your recording",
+      "refusedTitle": "Your phone said no",
+      "refused": "This phone has not allowed the app to use the microphone. That is the phone's decision: you can allow it in the phone's settings for this app."
+    }
   }
 }

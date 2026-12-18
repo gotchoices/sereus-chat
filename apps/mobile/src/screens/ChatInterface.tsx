@@ -32,6 +32,8 @@ import { useTheme, typography, spacing, radius } from '../theme';
 import { durabilityLabel } from '../components/DurabilityMark';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { openWith } from '../host/keep';
+import { discardRecording, mayRecord, startRecording, stopRecording } from '../host/voice';
+import { VoicePlayer } from '../components/VoicePlayer';
 
 /** A size for the too-large dialog: whole megabytes, one decimal under ten. */
 const megabytes = (bytes: number) => {
@@ -66,6 +68,12 @@ const ATTACHMENT_ICONS: Record<string, string> = {
 const attachmentSize = (bytes: number) =>
   bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
+/** A length for a chip: m:ss. */
+const playingTime = (ms: number) => {
+  const s = Math.max(1, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
 function AttachmentView({ a, onPress, fetch }: { a: Attachment; onPress: () => void; fetch: () => void }) {
   const theme = useTheme();
   // A photo still arriving is fetched as soon as it is shown (docs/blobs.md): the copy lands in
@@ -73,6 +81,9 @@ function AttachmentView({ a, onPress, fetch }: { a: Attachment; onPress: () => v
   useEffect(() => {
     if (a.blob && a.locality !== 'local' && a.type === 'image') fetch();
   }, [a.blob, a.locality, a.type, fetch]);
+  if (a.locality === 'local' && a.uri && a.type === 'voice') {
+    return <VoicePlayer uri={a.uri} durationMs={a.durationMs} label={a.name ?? 'Voice message'} testID="attachment-voice" />;
+  }
   if (a.locality === 'local' && a.uri && a.type === 'image') {
     return (
       <Pressable onPress={onPress}>
@@ -85,7 +96,8 @@ function AttachmentView({ a, onPress, fetch }: { a: Attachment; onPress: () => v
     a.locality === 'fetching' ? 'Coming…'
       : a.locality === 'unreachable' ? 'Not reachable right now'
         : a.name ?? a.type;
-  const size = a.byteSize ? attachmentSize(a.byteSize) : null;
+  // A video's or a recording's length first (story 21: "how long"), else its size.
+  const size = a.durationMs ? playingTime(a.durationMs) : a.byteSize ? attachmentSize(a.byteSize) : null;
   return (
     <Pressable onPress={onPress} accessibilityLabel={a.name ?? a.type}
       style={[styles.attachChip, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}>
@@ -256,6 +268,45 @@ export default function ChatInterface() {
     if (focused && appActive && atEnd && newest) void model.messages.markRead(strandId, newest.timestamp);
   }, [focused, appActive, atEnd, newest, model, strandId]);
 
+  // Recording a voice message: hold the mic to record; release to stop and attach it, where it can
+  // be heard back and removed before sending (story 20 B). A tap too short to be a message says how.
+  const [recordingMs, setRecordingMs] = useState<number | null>(null);
+  const holding = useRef(false);
+  const beginRecording = async () => {
+    holding.current = true;
+    if (!(await mayRecord())) {
+      holding.current = false;
+      Alert.alert(t('chat.voice.refusedTitle'), t('chat.voice.refused'));
+      return;
+    }
+    if (!holding.current) return; // let go while the phone was asking
+    try {
+      setRecordingMs(0);
+      await startRecording(ms => setRecordingMs(ms));
+    } catch (e) {
+      setRecordingMs(null);
+      setActionError(errorText(e, 'Could not record'));
+    }
+  };
+  const endRecording = async () => {
+    holding.current = false;
+    if (recordingMs === null) return;
+    const took = recordingMs;
+    setRecordingMs(null);
+    if (took < 700) {
+      await discardRecording();
+      Alert.alert(t('chat.voice.holdHint'));
+      return;
+    }
+    try {
+      const r = await stopRecording();
+      if (r) setStaged(list => [...list, { id: `voice-${Date.now()}`, type: 'voice', uri: r.uri, name: r.name,
+        mimeType: 'audio/mp4', size: r.byteSize, durationMs: r.durationMs }]);
+    } catch (e) {
+      setActionError(errorText(e, 'Could not record'));
+    }
+  };
+
   const doSend = async () => {
     const text = draft.trim();
     if (!text && (editing || !staged.length)) return;
@@ -284,6 +335,7 @@ export default function ChatInterface() {
     const attachments: Attachment[] = files.filter(f => f.uri).map(f => ({
       id: f.id, type: f.type === 'location' ? 'file' : f.type, uri: f.uri!, name: f.name,
       mimeType: f.mimeType, byteSize: f.size ?? null, locality: 'local',
+      ...(f.durationMs ? { durationMs: f.durationMs } : {}),
     }));
     // Shown at once as "Sending…"; the store swaps in the stored message when the write returns.
     const sent = await store.send({ content: text, replyToId: pendingReply, memberId: me?.id,
@@ -519,14 +571,28 @@ export default function ChatInterface() {
           <View style={styles.flex1}>
             {staged.map(f => (
               <View key={f.id} style={styles.stagedRow}>
-                <Text numberOfLines={1} style={[typography.small, styles.flex1, { color: theme.textPrimary }]}>
-                  {f.name ?? f.type}{f.size ? ` · ${(f.size / 1024 / 1024).toFixed(1)} MB` : ''}
-                </Text>
+                {f.type === 'voice' && f.uri ? (
+                  <View style={styles.flex1}>
+                    <VoicePlayer uri={f.uri} durationMs={f.durationMs} label={t('chat.voice.staged')} testID="staged-voice" />
+                  </View>
+                ) : (
+                  <Text numberOfLines={1} style={[typography.small, styles.flex1, { color: theme.textPrimary }]}>
+                    {f.name ?? f.type}{f.size ? ` · ${(f.size / 1024 / 1024).toFixed(1)} MB` : ''}
+                  </Text>
+                )}
                 <IconButton name="close-outline" size={18} accessibilityLabel={t('common.remove')}
                   testID={`staged-remove-${f.id}`} onPress={() => setStaged(list => list.filter(x => x.id !== f.id))} />
               </View>
             ))}
           </View>
+        </View>
+      ) : null}
+
+      {recordingMs !== null ? (
+        <View testID="recording-bar" style={[styles.replyBar, { backgroundColor: theme.surfaceAlt, borderTopColor: theme.divider }]}>
+          <Text style={[typography.small, { color: theme.textPrimary }]}>
+            {t('chat.voice.recording').replace('{{time}}', playingTime(recordingMs || 1))}
+          </Text>
         </View>
       ) : null}
 
@@ -543,7 +609,7 @@ export default function ChatInterface() {
       ) : null}
 
       <View style={[styles.composer, { borderTopColor: theme.divider, backgroundColor: theme.surface }]}>
-        <IconButton name="add-outline" size={22} accessibilityLabel={t('actions.attach')}
+        <IconButton name="add-outline" size={22} accessibilityLabel={t('actions.attach')} testID="composer-attach"
           onPress={() => navigation.navigate('MediaPicker', { purpose: 'attachment', strandId })} />
         <TextInput
           testID="composer"
@@ -560,12 +626,13 @@ export default function ChatInterface() {
             testID="composer-send"
             onPress={doSend} />
         ) : (
-          // Empty composer shows the mic (human spec).  Recording is not built,
-          // and says so rather than sitting there inert.
-          <IconButton name="mic-outline" size={22}
-            accessibilityLabel={t('actions.record')}
-            onPress={() => Alert.alert(t('chat.micTitle'),
-              t('chat.micBody'))} />
+          // Empty composer shows the mic (human spec): hold to record, release to stop (story 20 B).
+          <Pressable testID="composer-mic" accessibilityRole="button" accessibilityLabel={t('actions.record')}
+            onPressIn={() => void beginRecording()} onPressOut={() => void endRecording()} hitSlop={8}
+            style={[styles.mic, recordingMs !== null && { backgroundColor: theme.accent }]}>
+            <Ionicons name={recordingMs !== null ? 'mic' : 'mic-outline'} size={22}
+              color={recordingMs !== null ? theme.accentText : theme.textSecondary} />
+          </Pressable>
         )}
       </View>
       <ActionSheet
@@ -598,4 +665,5 @@ const styles = StyleSheet.create({
   attachChip: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], maxWidth: 260,
     paddingHorizontal: spacing[2], paddingVertical: spacing[1], borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth },
   attachLabel: { flexShrink: 1 },
+  mic: { padding: spacing[1], borderRadius: 20 },
 });
