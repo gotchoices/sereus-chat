@@ -2414,12 +2414,24 @@ Basic chat works. In order, stepping through one at a time:
         (`@react-native-documents/viewer`), from the bubble or the viewer, or the app says nothing
         on the phone can open it. Checked on the S21: a video from serchat opened in the player, a
         PDF opened in the phone's PDF viewer. iOS builds.
-      - [ ] **Voice messages** (stories 20 B, 21 F): not built. Hold to record, hear it back, discard
-        or send; in the bubble, a player with the length shown before it starts, playing on while
-        the person does something else. Needs a recorder/player library and the microphone
-        permission (asked only when they first record).
-      - [ ] **Phone, rest:** a video's length in its bubble before it is opened (story 21 step 1;
-        today kind and size only); several files in one message from the picker (story 20 A).
+      - [x] *(2026-12-18)* **Voice messages** (stories 20 B, 21 F), Android checked on the S21: hold the
+        mic to record (a bar shows the time; a tap too short says to hold), let go to stage it,
+        where it can be heard back or removed (never sent); the bubble plays it in place, with its
+        length before it starts, a bar to tap to move within it, and it plays on while the person
+        scrolls (one recording at a time, app-wide). `react-native-nitro-sound`, AAC in `.m4a`,
+        a new file per recording; the microphone is asked for on the first hold. A local file plays
+        from a plain path (the library would not play a `file://` URI). Not yet seen: the
+        microphone permission prompt itself (granted before the test looked).
+      - [x] *(2026-12-18)* **Recording a video** (story 20): the attach sheet's "Record a video" opens
+        the phone's camera app in video mode on the front camera (the person can switch); the
+        gallery offers videos too; a video's length is kept (`durationMs`) and shown in its bubble.
+        A refused camera or library is stated as the phone's decision. Checked on the S21:
+        Samsung's camera opened in video mode.
+      - [ ] **iOS for voice:** `react-native-nitro-sound` crashes the Swift 6.0.3 compiler (Xcode 16.2)
+        in its C++ interop with NitroModules, in Debug and Release; and it uses
+        `.allowBluetoothHFP` (iOS 26 SDK), patched to `.allowBluetooth` so Xcode 16 can compile it.
+        Build on Xcode 16.4 or 26 (the manual GitHub workflow uses 16.4) before an iOS release.
+      - [ ] **Phone, rest:** several files in one message from the picker (story 20 A).
       - [x] *(2026-11-13)* Native blobs requested as **gotchoices/quereus#40** (use case, this
         workaround, measurements, and ideas from SQLite, PostgreSQL, Fossil and git LFS/IPFS).
         There was no backlog ticket for it.

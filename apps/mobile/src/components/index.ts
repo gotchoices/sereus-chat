@@ -8,6 +8,7 @@ export type { AvatarProps } from './Avatar';
 export { ListRow } from './ListRow';
 export type { ListRowProps } from './ListRow';
 export { MessageBubble } from './MessageBubble';
+export { VoicePlayer } from './VoicePlayer';
 export type { MessageBubbleProps, ReplyQuote } from './MessageBubble';
 export { Badge } from './Badge';
 export { StrandStatus, strandStatusKind } from './StrandStatus';

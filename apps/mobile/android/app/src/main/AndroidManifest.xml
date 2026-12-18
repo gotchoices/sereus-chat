@@ -11,6 +11,8 @@
          `required="false"` so a device with no camera can still install and use
          links instead. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Voice messages (src/host/voice.ts): asked for only when the person first holds to record. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Saving an attachment to the photo library or Downloads (src/host/keep.ts): needed only up to
          Android 9; from 10 an app adds its own files there without it. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />

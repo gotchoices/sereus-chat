@@ -15,8 +15,33 @@ PODS:
     - hermes-engine/Pre-built (= 260318099.0.9)
   - hermes-engine/Pre-built (260318099.0.9)
   - JitsiWebRTC (124.0.2)
-  - NitroModules (0.37.1):
+  - NitroModules (0.37.2):
     - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-callinvoker
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
+  - NitroSound (0.2.25):
+    - hermes-engine
+    - NitroModules
     - RCTRequired
     - RCTTypeSafety
     - React-bridging
@@ -2810,6 +2835,7 @@ DEPENDENCIES:
   - glog (from `build/rndeps-facades/glog`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - NitroModules (from `../node_modules/react-native-nitro-modules`)
+  - NitroSound (from `../node_modules/react-native-nitro-sound`)
   - QuickCrypto (from `../node_modules/react-native-quick-crypto`)
   - RCT-Folly (from `build/rndeps-facades/RCT-Folly`)
   - RCTDeprecation (from `build/rncore-facades/RCTDeprecation`)
@@ -2938,6 +2964,8 @@ EXTERNAL SOURCES:
     :tag: hermes-v260318099.0.9
   NitroModules:
     :path: "../node_modules/react-native-nitro-modules"
+  NitroSound:
+    :path: "../node_modules/react-native-nitro-sound"
   QuickCrypto:
     :path: "../node_modules/react-native-quick-crypto"
   RCT-Folly:
@@ -3154,7 +3182,8 @@ SPEC CHECKSUMS:
   glog: b4427c3119645da795ff09985ba9da909c940c96
   hermes-engine: 319297c29f3f1ae72ab9c015de2a23b212be4cc2
   JitsiWebRTC: b47805ab5668be38e7ee60e2258f49badfe8e1d0
-  NitroModules: 40b75f5cef921dbf1cff8d294a19a4e79a147af0
+  NitroModules: 1bc37a3fda659b918114f6c34855688e617496e5
+  NitroSound: e6a382f17b42a4fb92e015a5461530f068027e53
   QuickCrypto: 2ccff8029ed1ab4924847626c6969c7ab2a1fe90
   RCT-Folly: d173e541eeb78cad5c81011c1bbf62d5b86b9778
   RCTDeprecation: 5810b506f3302bbb2ea1c2445d8d41f13eacb14a
