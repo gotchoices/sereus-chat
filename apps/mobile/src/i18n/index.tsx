@@ -42,7 +42,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         const initial = await Linking.getInitialURL();
-        const loc = parseLocaleFromUrl(initial);
+        const loc = parseLocaleFromUrl(initial ?? null);
         if (mounted && loc) setLocale(loc);
       } catch {}
     })();

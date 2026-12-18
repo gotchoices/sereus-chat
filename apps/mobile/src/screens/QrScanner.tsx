@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   panel: { padding: spacing[4], gap: spacing[1] },
   panelOverCamera: { backgroundColor: 'rgba(0,0,0,0.55)' },
   title: { ...typography.title },
-  guideLayer: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  guideLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   guide: { width: GUIDE, height: GUIDE, borderWidth: 3, borderRadius: 12 },
   found: { borderRadius: radius.control, paddingVertical: spacing[2], paddingHorizontal: spacing[3] },
   foundText: { color: '#ffffff', fontWeight: '600' },

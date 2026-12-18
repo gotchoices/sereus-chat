@@ -275,7 +275,7 @@ export default function StrandList() {
               <View style={styles.nothingNew}>
                 <Banner variant="info" message={t('strands.nothingNew')} />
               </View>
-            ) : null
+            ) : undefined
           }
           renderItem={({ item }: any) => {
             const s = item as StrandSummary;

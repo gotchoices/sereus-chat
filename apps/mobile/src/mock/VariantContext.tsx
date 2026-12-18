@@ -55,7 +55,7 @@ export function VariantProvider({ children }: { children: React.ReactNode }) {
     const init = async () => {
       try {
         const initial = await Linking.getInitialURL();
-        const v = parseVariantFromUrl(initial);
+        const v = parseVariantFromUrl(initial ?? null);
         if (isMounted && v) setVariant(v);
       } catch {}
     };

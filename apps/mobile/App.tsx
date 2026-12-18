@@ -77,7 +77,6 @@ function ThemedShell({ format }: { format: DataFormatCheck | null }) {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar
         barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.background}
       />
       {format === null ? (
         <View style={styles.checking}><ActivityIndicator color={theme.textMuted} /></View>

@@ -41,7 +41,7 @@ export default function Diagnostics() {
   const [lines, setLines] = useState<string[]>([]);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [twoParty, setTwoParty] = useState<TwoPartyResult | null>(null);
-  const scroller = useRef<ScrollView | null>(null);
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // How writes are acknowledged: the one switch for timing the stack on a phone.
   const [sendMode, setSendModeState] = useState<SendMode>(cadreService.sendMode);
