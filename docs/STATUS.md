@@ -2430,7 +2430,8 @@ Basic chat works. In order, stepping through one at a time:
       - [ ] **iOS for voice:** `react-native-nitro-sound` crashes the Swift 6.0.3 compiler (Xcode 16.2)
         in its C++ interop with NitroModules, in Debug and Release; and it uses
         `.allowBluetoothHFP` (iOS 26 SDK), patched to `.allowBluetooth` so Xcode 16 can compile it.
-        Build on Xcode 16.4 or 26 (the manual GitHub workflow uses 16.4) before an iOS release.
+        The manual GitHub workflow (Xcode 16.4) builds it (2026-12-18). Left: run recording and
+        playback on an iPhone or a simulator under Xcode 16.4 or later.
       - [ ] **Phone, rest:** several files in one message from the picker (story 20 A).
       - [x] *(2026-11-13)* Native blobs requested as **gotchoices/quereus#40** (use case, this
         workaround, measurements, and ideas from SQLite, PostgreSQL, Fossil and git LFS/IPFS).
