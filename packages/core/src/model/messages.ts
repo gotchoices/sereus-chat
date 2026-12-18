@@ -77,6 +77,8 @@ export type SendInput = {
   content: string;
   attachments?: Attachment[];
   replyToId?: string | null;
+  /** Send attachments over the person's own limit (`Prefs.sendLimitBytes`) this once. */
+  overLimit?: boolean;
 };
 
 export type ListMessagesOptions = {

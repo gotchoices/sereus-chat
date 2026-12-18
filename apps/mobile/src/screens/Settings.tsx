@@ -20,6 +20,15 @@ import { useTheme, useThemeContext, typography, spacing, radius } from '../theme
 const MB = 1024 * 1024;
 const size = (b: number) => (b >= 1024 * MB ? `${(b / (1024 * MB)).toFixed(1)} GB` : `${Math.round(b / MB)} MB`);
 
+/** The send limits offered, in MB; a limit set elsewhere (serchat) is shown as one more choice. */
+const SEND_LIMITS_MB = [10, 25, 100];
+const sendLimitValue = (bytes: number | null) => (bytes === null ? 'none' : String(Math.round(bytes / MB)));
+function sendLimitOptions(bytes: number | null, noLimit: string): Array<{ value: string; label: string }> {
+  const mbs = [...SEND_LIMITS_MB];
+  if (bytes !== null && !mbs.includes(Math.round(bytes / MB))) mbs.push(Math.round(bytes / MB));
+  return [...mbs.sort((a, b) => a - b).map(n => ({ value: String(n), label: `${n} MB` })), { value: 'none', label: noLimit }];
+}
+
 function Choice<T extends string>({ options, value, onChange }: {
   options: Array<{ value: T; label: string }>; value: T; onChange: (v: T) => void;
 }) {
@@ -141,6 +150,17 @@ export default function Settings() {
       ) : null}
       <Text style={[typography.small, styles.note, { color: theme.textMuted }]}>
         {t('settings.ceilingNote')}
+      </Text>
+
+      {/* Story 20, path C: the largest attachment sent without asking, the person's own setting. */}
+      <Text style={[typography.body, { color: theme.textPrimary }]}>{t('settings.sendLimit')}</Text>
+      <Choice
+        value={sendLimitValue(prefs.sendLimitBytes)}
+        onChange={v => patch({ sendLimitBytes: v === 'none' ? null : Number(v) * MB })}
+        options={sendLimitOptions(prefs.sendLimitBytes, t('settings.noLimit'))}
+      />
+      <Text style={[typography.small, styles.note, { color: theme.textMuted }]}>
+        {t('settings.sendLimitNote')}
       </Text>
 
       {/* Dev-only.  Deliberately untranslated and outside the story set: this is a

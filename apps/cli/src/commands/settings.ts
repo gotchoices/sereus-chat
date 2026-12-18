@@ -50,7 +50,8 @@ const profile: Command = {
   },
 };
 
-const PREF_KEYS = ['theme', 'language', 'notifyDefault', 'storageCeilingBytes'] as const;
+const PREF_KEYS = ['theme', 'language', 'notifyDefault', 'storageCeilingBytes', 'sendLimitBytes'] as const;
+const BYTE_KEYS: readonly string[] = ['storageCeilingBytes', 'sendLimitBytes'];
 
 const prefs: Command = {
   name: 'prefs',
@@ -61,7 +62,7 @@ const prefs: Command = {
       const patch: Partial<Prefs> = {};
       for (const [key, value] of assignments(prefs, args.slice(1))) {
         if (!(PREF_KEYS as readonly string[]).includes(key)) throw new UsageError(`prefs: keys are ${PREF_KEYS.join(', ')} (relays: use "relay")`);
-        (patch as Record<string, unknown>)[key] = key === 'storageCeilingBytes' ? (value === '' || value === 'none' ? null : Number(value)) : value;
+        (patch as Record<string, unknown>)[key] = BYTE_KEYS.includes(key) ? (value === '' || value === 'none' ? null : Number(value)) : value;
       }
       session.unwrap(await session.model.prefs.set(patch));
       return;

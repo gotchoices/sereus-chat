@@ -249,7 +249,7 @@ export class JoinedStrands {
 // ── Profile, prefs, drafts, read cursors ─────────────────────────────────────────
 
 export const DEFAULT_PREFS: Omit<Prefs, 'relayAddrs'> = {
-  theme: 'system', language: 'en', notifyDefault: 'all', storageCeilingBytes: null, perStrandOverrides: 0,
+  theme: 'system', language: 'en', notifyDefault: 'all', storageCeilingBytes: null, sendLimitBytes: 25 * 1024 * 1024, perStrandOverrides: 0,
 };
 
 export class LocalRecords {

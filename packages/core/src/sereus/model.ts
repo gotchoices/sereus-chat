@@ -364,6 +364,19 @@ export function createSereusModel(host: ChatHost): SereusModel {
     }));
   }
 
+  /** The person's own limit for what they send (`Prefs.sendLimitBytes`); `null` is no limit. */
+  async function sendLimit(): Promise<number | null> {
+    const prefs = await records.prefs();
+    return prefs.sendLimitBytes === undefined ? DEFAULT_MAX_ATTACHMENT_BYTES : prefs.sendLimitBytes;
+  }
+
+  /** A file over the person's own limit, refused before any bytes move, with both sizes. */
+  function overSendLimit(name: string, bytes: number, limitBytes: number): ChatFailure {
+    const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
+    return new ChatFailure('too-large', `${name} is ${mb(bytes)} MB; your limit is ${mb(limitBytes)} MB.`,
+      { retryable: false, tooLarge: { name, bytes, limitBytes } });
+  }
+
   /**
    * Fetch attachments that have arrived as records but not as files, in the background, so a file
    * spreads to the members who are online while its sender still is. Later lists retry what
@@ -387,17 +400,14 @@ export function createSereusModel(host: ChatHost): SereusModel {
    * copy where any member's would be. Sizes are checked first, so nothing moves for a send that one
    * file over the limit refuses. Without a host that keeps files the attachments pass as they are.
    */
-  async function storeAttachmentFiles(strand: StrandInstance, attachments: Attachment[]): Promise<Array<Attachment & { blob?: string | null }>> {
+  async function storeAttachmentFiles(strand: StrandInstance, attachments: Attachment[], overLimit = false): Promise<Array<Attachment & { blob?: string | null }>> {
     const toStore = strandFiles ? attachments.filter(a => a.uri && !a.blob) : [];
     if (!strandFiles || !toStore.length) return attachments;
-    const max = host.maxAttachmentBytes ?? DEFAULT_MAX_ATTACHMENT_BYTES;
+    const limit = overLimit ? null : await sendLimit();
     const sizes = new Map<Attachment, number>();
     for (const a of toStore) {
       const size = await strandFiles.size(a.uri!);
-      if (size > max) {
-        const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
-        throw new ChatFailure('too-large', `${a.name ?? 'That file'} is ${mb(size)} MB; the limit is ${mb(max)} MB.`, { retryable: false });
-      }
+      if (limit !== null && size > limit) throw overSendLimit(a.name ?? 'That file', size, limit);
       sizes.set(a, size);
     }
     const out: Array<Attachment & { blob?: string | null }> = [];
@@ -810,7 +820,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
     return listed;
   }
 
-  async function send(strandId: string, input: { content: string; attachments?: Attachment[]; replyToId?: string | null }): Promise<Message> {
+  async function send(strandId: string, input: { content: string; attachments?: Attachment[]; replyToId?: string | null; overLimit?: boolean }): Promise<Message> {
     const t0 = Date.now();
     let t = t0;
     const step = (name: string) => { const n = Date.now(); perf('send', name, n - t, 'ms'); t = n; };
@@ -836,7 +846,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
     }
     // THE BYTES FIRST (docs/blobs.md): each file's chunks and `Blob` row are written before the
     // message, so whoever sees the attachment can read every part it names, or soon will.
-    const attachments = await storeAttachmentFiles(strand, input.attachments ?? []);
+    const attachments = await storeAttachmentFiles(strand, input.attachments ?? [], input.overLimit);
     if (attachments.some(a => a.blob)) step('blobs');
     const row = await retryAfterRestart(() => insertMessage(strand, peerId, input.content, input.replyToId), perf);
     step('insertMessage');
@@ -1324,11 +1334,8 @@ export function createSereusModel(host: ChatHost): SereusModel {
         const drive = driveFor(strandId);
         // Refused before any bytes move: a folder only its creator adds to, or a file over the limit.
         const size = await strandFiles.size(file.uri);
-        const max = host.maxAttachmentBytes ?? DEFAULT_MAX_ATTACHMENT_BYTES;
-        if (size > max) {
-          const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
-          throw new ChatFailure('too-large', `${file.name} is ${mb(size)} MB; the limit is ${mb(max)} MB.`, { retryable: false });
-        }
+        const limit = await sendLimit();
+        if (limit !== null && size > limit) throw overSendLimit(file.name, size, limit);
         if (folderId) {
           const here = await drive.list(folderId);
           if (!here.canAdd) throw new DriveError('not-allowed', `Only the person who made "${here.folder?.name}" can add to it.`);

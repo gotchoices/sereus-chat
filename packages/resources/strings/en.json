@@ -85,6 +85,12 @@
       "title": "Messages not sent yet",
       "body": "You have unsent messages here ({{n}}). Leaving withdraws them.",
       "confirm": "Leave anyway"
+    },
+    "tooLarge": {
+      "title": "Larger than your limit",
+      "body": "{{name}} is {{size}}. Your limit for attachments is {{limit}}, a setting of your own: send it anyway, or change the limit.",
+      "sendAnyway": "Send anyway",
+      "changeLimit": "Change the limit"
     }
   },
   "common": {
@@ -377,10 +383,13 @@
     "languageNote": "Only the app's own words change. Messages are never translated.",
     "light": "Light",
     "mentions": "When named",
+    "noLimit": "No limit",
     "none": "Nothing",
     "notifications": "Notifications",
     "overCeiling": "You are at the limit you set. Nothing has been deleted — raise the limit, trim what you are holding, or add a machine.",
     "overrides": "{{n}} strands have their own setting, which this does not change.",
+    "sendLimit": "Attachments you send",
+    "sendLimitNote": "Anything larger asks you first. The limit is yours; nobody else sets one.",
     "storage": "Storage",
     "system": "System",
     "title": "Settings"

@@ -1488,24 +1488,47 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         off reaches the cadron with the deletion, a queued write: on the S7 over 2 minutes, so
         check 7 waits `TURN_OFF_SETTLE_MS` (accepted; sereus `docs/cadre/notifier.md`, limits).
 
-- [ ] **Next (2026-12-17):**
-      - **The slow "notices on" (S21): found, filed as sereus#95.** The phone's registration reaches the
-        cadron, but the cadron's notifier does not see it: its first read of `notifier.Registration`
-        comes at the first arrival and returns the table as it was (empty), the first-row hole in
-        sereus `debt-table-watch-misses-a-tables-first-row`. Measured with the quick notifier rig on
-        the S21: a cadron that reads the notifier tables every 10 s, 4 of 4 runs pass check 2;
-        without it, 0 of 3 (main's build fails the same way). With the app simply open, 13 on/off
-        cycles each reached the cadron in 5–16 s. The same hole would affect chat's private tables
-        once they are an extension (`private-extension` branch): hold that branch until it is
-        settled upstream.
-      - **Waiting on the next sereus release** (both on master): the cadre-rn `Event.type` fix
-        (8767cd57; then drop our patch) and the background runner's 30 s hibernate grace
-        (c487183f; a return within 30 s of leaving rebuilds no strand; automatic, no chat change).
-        Then: bump the stack, drop the patch, the suite; sereus#93's `saving` clock if it ships.
+- [ ] **Waiting on upstream (check on every sereus release and every reply).** Each item says
+      what to do when it lands.
+      - **sereus release after 2.5.0** carrying, from master, the cadre-rn `Event.type` fix
+        (8767cd57) and the background runner's 30 s hibernate grace (c487183f; automatic, no chat
+        change). Then: bump the stack (`use-stack.sh`), delete the cadre-rn patch, run the suite.
+      - **sereus#95, the slow first notice** (S21): an extension's reads on a cadron are served from
+        its own view while the phone is away (the gate is closed), and that view lacks a
+        registration it helped commit until a read refreshes with the phone reachable. Measured:
+        0 of 3 runs pass check 2 as shipped, 3 of 3 with a read on each presence message. Asked:
+        let reads refresh past the commit gate, or refresh the view on a storage change.
+        - **sereus#97** (log what an evaluation saw) and **sereus#98** (refresh on presence; 3 of 3 on
+          the S21): our PRs to cadre-notifier. When merged and released: nothing to change in chat;
+          the notifier rig's check 2 should pass on the S21.
+        - **The `private-extension` branch waits on #95's seam fix:** chat's private tables in an
+          extension would be read stale on a machine whose gate is closed. Re-check, then merge.
+      - **sereus#93, the notifier's `saving` status** (our PR): if merged, a clock on the
+        Notifications card. It may be replaced by `settingsSavedStore` (below): close it then.
+      - **sereus#76 and Nate's action-progress tickets** (`tickets/implement/action-progress-*`,
+        `control-commit-durability-and-attribution`, `strand-founding-reported-as-an-action`,
+        `invitation-reported-as-an-action`, `machine-added-reported-as-an-action`,
+        `cadre-client-action-progress`): one stored "how far has it got" record per action. Our
+        comments (via Discord): extension writes must feed `control-writes`, or chat's settings show
+        "saved" while still queued. When they land: a "reaching your machines" mark on a new strand
+        and on settings; the invitation screen keeps `invitationReadinessStore`, which moves onto it.
+      - **Optimystic#63** (large-write cost) and **quereus#40** (native blobs): file transfer speed;
+        see "Upstream bugs we live with".
+      - **Library patches** (`apps/mobile/.yarn/patches/`, listed under React Native 0.89 below):
+        each to report to its library; drop on the release that fixes it.
+- [ ] **Small things not to forget:**
+      - **iOS Universal Links:** `mobile/mobile.entitlements` declares `applinks:sereus.org` but may not
+        be wired into the target, and the site's apple-app-site-association must name the signing
+        team. Check at the first TestFlight build (`docs/ios-build.md` → "Invitation links").
+      - **The S7 (`6a61c968`)** carries unrelated apps (games, Temu, NewsBreak, a notepad, Verizon
+        apps) that load it in the background and slowed the rig; the owner decides what goes.
+      - **The rig types a 744-character node code** one character at a time, which a busy S7 does not
+        finish. Revisit only if it recurs on a quiet phone (a clipboard helper or a link that fills
+        the field).
+      - **Phones are shared:** reserve one with `alloc-res` (`~/bin/alloc-res`) before using it.
       - **File transfer on 0.89 passes** (S21, `phone-joins-serchat.mjs` with `FILE=` and
         `PHONE_FILE=1`): serchat's 1 MB image committed in 5.1 s and showed on the phone 16 s
         after the text; the phone's 1.7 MB photo was at serchat 31 s after sending.
-      - **Phones are shared:** reserve one with `alloc-res` (`~/bin/alloc-res`) before using it.
 
 - [x] **React Native 0.82.1 → 0.89.0 (merged 2026-12-17, PR #3).** Surveyed 2026-12-15:
          - minSdk stays 24 (the S7, API 26, keeps working);

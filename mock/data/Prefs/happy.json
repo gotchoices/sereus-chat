@@ -3,6 +3,7 @@
   "language": "en",
   "notifyDefault": "all",
   "storageCeilingBytes": 2147483648,
+  "sendLimitBytes": 26214400,
   "perStrandOverrides": 3,
   "relayAddrs": []
 }

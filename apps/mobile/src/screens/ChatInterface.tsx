@@ -31,6 +31,12 @@ import { ActionSheet,
 import { useTheme, typography, spacing, radius } from '../theme';
 import { durabilityLabel } from '../components/DurabilityMark';
 
+/** A size for the too-large dialog: whole megabytes, one decimal under ten. */
+const megabytes = (bytes: number) => {
+  const mb = bytes / 1024 / 1024;
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+};
+
 const EMPTY_MESSAGES: Message[] = [];
 const EMPTY_MEMBERS: Member[] = [];
 /**
@@ -255,6 +261,11 @@ export default function ChatInterface() {
     setReplyTo(null);
     const files = staged;
     setStaged([]);
+    await sendMessage(text, files, pendingReply, false);
+  };
+
+  /** Send what was written and picked; `overLimit` lets attachments over the person's own limit through once. */
+  const sendMessage = async (text: string, files: ProvisionalAttachment[], pendingReply: string | null, overLimit: boolean) => {
     // Picked files travel as blobs (docs/blobs.md): the model stores their bytes before the message.
     const attachments: Attachment[] = files.filter(f => f.uri).map(f => ({
       id: f.id, type: f.type === 'location' ? 'file' : f.type, uri: f.uri!, name: f.name,
@@ -262,13 +273,29 @@ export default function ChatInterface() {
     }));
     // Shown at once as "Sending…"; the store swaps in the stored message when the write returns.
     const sent = await store.send({ content: text, replyToId: pendingReply, memberId: me?.id,
-      ...(attachments.length ? { attachments } : {}) });
-    if (!sent.ok) {
-      // A genuine write failure (or a file over the limit): keep what they wrote and picked.
-      setDraft(text);
-      setStaged(files);
+      ...(attachments.length ? { attachments } : {}), ...(overLimit ? { overLimit } : {}) });
+    if (sent.ok) return;
+    // A genuine write failure (or a file over the limit): keep what they wrote and picked.
+    setDraft(text);
+    setStaged(files);
+    const big = sent.error.kind === 'too-large' ? sent.error.tooLarge : undefined;
+    if (!big) {
       setActionError(errorText(sent.error));
+      return;
     }
+    // Story 20, path C: the size and the person's own limit, both stated, and theirs to override.
+    Alert.alert(t('chat.tooLarge.title'),
+      t('chat.tooLarge.body').replace('{{name}}', big.name).replace('{{size}}', megabytes(big.bytes))
+        .replace('{{limit}}', megabytes(big.limitBytes)),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('chat.tooLarge.changeLimit'), onPress: () => navigation.navigate('Settings') },
+        { text: t('chat.tooLarge.sendAnyway'), onPress: () => {
+          setDraft('');
+          setStaged([]);
+          void sendMessage(text, files, pendingReply, true);
+        } },
+      ]);
   };
 
   /**

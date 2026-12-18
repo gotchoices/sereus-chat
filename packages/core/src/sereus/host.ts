@@ -101,7 +101,10 @@ export interface ChatHost {
   dev?: boolean;
   /** The device's files: attachments and the drive's files (docs/blobs.md, `strand-files.ts`). */
   files?: FileAccess;
-  /** The largest attachment this device sends, in bytes (story 20: the user's own limit). Default 25 MB. */
+  /**
+   * The largest attachment fetched as soon as it arrives, before anyone opens it, in bytes. Default
+   * 25 MB. What this person SENDS is their own setting instead (`Prefs.sendLimitBytes`).
+   */
   maxAttachmentBytes?: number;
   /**
    * How a slow device brings strands up (docs/STATUS.md, 2026-11-17): at start-up and after a

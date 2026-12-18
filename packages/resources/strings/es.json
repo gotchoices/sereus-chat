@@ -12,6 +12,12 @@
       "unconfirmed": "Enviado, entrega sin confirmar",
       "failed": "No enviado",
       "mayFail": "Puede que no se envíe"
+    },
+    "tooLarge": {
+      "title": "Más grande que tu límite",
+      "body": "{{name}} ocupa {{size}}. Tu límite para adjuntos es {{limit}}, un ajuste tuyo: envíalo igualmente o cambia el límite.",
+      "sendAnyway": "Enviar igualmente",
+      "changeLimit": "Cambiar el límite"
     }
   }
 }

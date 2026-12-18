@@ -85,7 +85,8 @@ describe('files in a strand', () => {
     expect(again.attachments[0].blob).toBe(firstRef);
   }, 60_000);
 
-  it('refuses a file over the limit before writing anything', async () => {
+  it('refuses a file over the sender\'s own limit before writing anything, with both sizes', async () => {
+    value(await a.model.prefs.set({ sendLimitBytes: 3_000_000 }));
     const big = join(dir, 'big.bin');
     writeFileSync(big, new Uint8Array(3_100_000));
     const before = value(await a.model.messages.list(strandId)).length;
@@ -93,6 +94,22 @@ describe('files in a strand', () => {
       content: 'too big', attachments: [{ id: 'x', type: 'file', uri: big, name: 'big.bin', locality: 'local' }],
     });
     expect(r.ok ? 'ok' : r.error.kind).toBe('too-large');
+    expect(r.ok ? null : r.error.tooLarge).toEqual({ name: 'big.bin', bytes: 3_100_000, limitBytes: 3_000_000 });
     expect(value(await a.model.messages.list(strandId)).length).toBe(before);
   }, 60_000);
+
+  it('sends a file over the limit when told to this once, and with no limit at all', async () => {
+    const big = join(dir, 'big2.bin');
+    writeFileSync(big, new Uint8Array(randomBytes(3_100_000)));
+    value(await a.model.prefs.set({ sendLimitBytes: 3_000_000 }));
+    const once = await a.model.messages.send(strandId, {
+      content: 'anyway', attachments: [{ id: 'y', type: 'file', uri: big, name: 'big2.bin', locality: 'local' }], overLimit: true,
+    });
+    expect(once.ok ? 'ok' : once.error.kind).toBe('ok');
+    value(await a.model.prefs.set({ sendLimitBytes: null }));
+    const none = await a.model.messages.send(strandId, {
+      content: 'no limit', attachments: [{ id: 'z', type: 'file', uri: big, name: 'big2.bin', locality: 'local' }],
+    });
+    expect(none.ok ? 'ok' : none.error.kind).toBe('ok');
+  }, 120_000);
 });

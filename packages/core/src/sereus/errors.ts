@@ -20,11 +20,11 @@ import { defaultRetryable, ok } from '../model/index.js';
 
 export class ChatFailure extends Error {
   readonly chatError: ChatError;
-  constructor(kind: ChatErrorKind, message: string, opts: { retryable?: boolean; cause?: unknown; reason?: string } = {}) {
+  constructor(kind: ChatErrorKind, message: string, opts: { retryable?: boolean; cause?: unknown; reason?: string; tooLarge?: ChatError['tooLarge'] } = {}) {
     super(message);
     this.name = 'ChatFailure';
     this.chatError = { kind, message, retryable: opts.retryable ?? defaultRetryable(kind), cause: opts.cause,
-      ...(opts.reason ? { reason: opts.reason } : {}) };
+      ...(opts.reason ? { reason: opts.reason } : {}), ...(opts.tooLarge ? { tooLarge: opts.tooLarge } : {}) };
     Object.setPrototypeOf(this, ChatFailure.prototype);
   }
 }

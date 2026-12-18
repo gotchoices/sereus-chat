@@ -85,6 +85,8 @@ export interface ChatError {
   message: string;
   /** A finer, stable code within the kind (e.g. a claim refusal), for the UI to choose words. */
   reason?: string;
+  /** `too-large`: the file, its size and the limit it is over, so the UI can state both. */
+  tooLarge?: { name: string; bytes: number; limitBytes: number };
   /** The underlying error, for logs. */
   cause?: unknown;
 }
