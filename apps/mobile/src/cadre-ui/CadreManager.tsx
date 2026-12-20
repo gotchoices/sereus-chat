@@ -43,6 +43,7 @@ import {
 } from '@serfab/cadre-client';
 import SecretDisplayModal from './SecretDisplayModal';
 import CadronNameModal from './CadronNameModal';
+import CadronDetailModal from './CadronDetailModal';
 import NodeCodeModal from './NodeCodeModal';
 import NotifierSetupModal, { NOTIFIER_STRINGS } from './NotifierSetupModal';
 import {
@@ -74,6 +75,7 @@ const STRINGS = {
   exportTitle: 'Owner key',
   exportHint: 'This is your owner private key. Anyone with it controls your machines. Write it down or store it somewhere secure and offline.',
   thisDevice: 'This device',
+  a11yOpenDetail: 'Shows everything known about this machine',
   machine: 'Machine',
   alwaysOn: 'Always on',
   presence: {
@@ -212,6 +214,8 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
     { visible: false, value: null, error: null },
   );
   const [naming, setNaming] = useState<CadreMachine | null>(null);
+  /** The cadron whose detail card is open (story 42, step 10). */
+  const [opened, setOpened] = useState<CadreMachine | null>(null);
   const [prefs, setPrefs] = useState<CadronPreferences | null>(null);
   useEffect(() => {
     if (!invitations) return;
@@ -466,6 +470,7 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
         <MachineRow
           key={machine.peerId}
           machine={machine}
+          onOpen={setOpened}
           onCopy={copy}
           onRemove={onRemove}
           onTogglePreferred={invitations && prefs ? togglePreferred : undefined}
@@ -560,6 +565,15 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
         <NotifierSetupModal visible={notifySetup} notifier={notifier.notifier} onClose={() => setNotifySetup(false)} />
       )}
 
+      <CadronDetailModal
+        visible={opened !== null}
+        // The list's latest copy of it, so the card follows a refresh while it is open.
+        machine={opened ? status.machines.find(m => m.peerId === opened.peerId) ?? opened : null}
+        model={model}
+        onClose={() => setOpened(null)}
+        onCopy={copy}
+      />
+
       <CadronNameModal
         visible={naming !== null}
         initial={naming?.name ?? (naming ? suggestedName(naming) ?? '' : '')}
@@ -619,12 +633,15 @@ function SectionHeader({
 
 function MachineRow({
   machine,
+  onOpen,
   onCopy,
   onRemove,
   onTogglePreferred,
   onRename,
 }: {
   machine: CadreMachine;
+  /** Touching the card opens its detail. */
+  onOpen: (machine: CadreMachine) => void;
   onCopy: (peerId: string) => void;
   onRemove: (machine: CadreMachine) => Promise<void>;
   /** Given: a star to name it first in invitations. */
@@ -641,7 +658,8 @@ function MachineRow({
     : presence === 'recent' ? theme.recent
     : presence === 'quiet' ? theme.textMuted : theme.border;
   return (
-    <View style={styles.card} testID={`cadre-machine-${machine.peerId}`}>
+    <TouchableOpacity style={styles.card} testID={`cadre-machine-${machine.peerId}`} onPress={() => onOpen(machine)}
+      accessibilityRole="button" accessibilityHint={STRINGS.a11yOpenDetail} activeOpacity={0.7}>
       <Ionicons
         name={machine.thisDevice ? 'phone-portrait-outline' : 'server-outline'}
         size={20}
@@ -687,7 +705,7 @@ function MachineRow({
           <Ionicons name="trash-outline" size={20} color={theme.danger} />
         </TouchableOpacity>
       )}
-    </View>
+    </TouchableOpacity>
   );
 }
 

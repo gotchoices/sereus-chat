@@ -37,6 +37,9 @@ notices and why they would act.
 8. So he adds a machine of his own: it shows a code, and he scans or pastes it on his phone. Those
    three things change, and he stops depending on anybody else's goodwill to be reachable at all.
 9. He can remove a machine later, and is told what he would be giving back.
+10. He can open any one of his machines to see what sereus knows about it — how it came to be his,
+    where it can be reached from, how it is connected now, what it holds for him — in sereus's own
+    terms. The list stays a summary; this is for when he, or somebody helping him, needs more.
 
 ### Alternative Path A: the borrowed one goes away
 
@@ -63,6 +66,8 @@ notices and why they would act.
 8.2. What he can see is that it was last heard from some time ago. Whether it is unplugged, out of
      signal, or gone for good is not something anything here can know, and the app does not guess on
      his behalf ([31](31-whos-in-this-strand.md) takes the same line about people).
+8.3. Opening it shows what is known — when it was last heard from and where it said it could be
+     reached — which is what he, or whoever helps him, needs to go and look.
 
 ### Alternative Path E: it is not only about chat
 
@@ -86,6 +91,7 @@ notices and why they would act.
 - [ ] A user can remove one, and is told the consequence
 - [ ] Each machine shows when it was last heard from, without the app claiming to know why it is
       quiet
+- [ ] Each machine can be opened to show the details sereus holds about it, beyond the summary
 - [ ] It is clear that these machines are the user's own and serve every sereus app they run
 
 ## Variants

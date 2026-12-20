@@ -57,6 +57,15 @@ The code carries a one-time claim secret: it is never logged or displayed back.
   heard from (its own record's last re-publish, not a live probe), remove
   (confirmed). `+` offers
   *Scan its code* (when the host gave `onScan`) or *Paste its code*.
+- **One machine in full** (`CadronDetailModal`, story 42 step 10) — touching a
+  card opens everything known about it, in sereus's own terms: status (presence,
+  exact last-heard time, always on, verified, named first), identity (full peer
+  id and identity key, tap to copy), and each published address with where it
+  reaches from. When the model has `cadre.detail` (cadre-client after 2.5.0) it
+  adds how the machine joined, the connection this device holds to it, what it
+  announced (software, whether it relays), and the strands it holds — read when
+  the card opens, never for the list. The modal looks for `detail`, so those
+  sections appear once that release is installed.
 
 Status is best-effort and never blocks: the list comes from a bounded read of
 the control network and fills in when it answers.
