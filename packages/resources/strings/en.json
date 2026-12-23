@@ -342,15 +342,10 @@
     "unreachable": "Not reachable right now"
   },
   "profile": {
-    "emailLabel": "Email",
     "nameLabel": "Name",
     "namePlaceholder": "What your friends call you",
     "nameRequired": "A name is needed so people recognise you.",
     "noAccount": "No account is being created. There is no password and nothing to sign in to.",
-    "notesLabel": "Notes / bio",
-    "phoneLabel": "Phone",
-    "private": "Stays on this device",
-    "shared": "What others see",
     "sharedNote": "Your name and picture go to the people in your strands. In a strand that can still grow, people you have not met may come to see them."
   },
   "relay": {

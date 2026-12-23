@@ -13,7 +13,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { Profile as ProfileT } from '@chat/core';
 import { orThrow, useModel } from '../data/bind';
 import { useErrorText, useT } from '../i18n';
-import { Avatar, Banner, IconButton, ListRow, SectionHeader } from '../components';
+import { Avatar, Banner, IconButton, ListRow } from '../components';
 import { useTheme, typography, spacing, radius } from '../theme';
 
 export default function Profile() {
@@ -128,7 +128,6 @@ export default function Profile() {
         ) : null}
       </View>
 
-      <SectionHeader label={t('profile.shared')} />
       <View style={[styles.field, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}>
         <Text style={[typography.small, { color: theme.textMuted }]}>
           {t('profile.nameLabel')}
@@ -148,26 +147,6 @@ export default function Profile() {
 
       {!firstRun ? (
         <>
-          <SectionHeader label={t('profile.private')} />
-          {([
-            ['email', t('profile.emailLabel'), false],
-            ['phone', t('profile.phoneLabel'), false],
-            ['notes', t('profile.notesLabel'), true],
-          ] as Array<[keyof ProfileT, string, boolean]>).map(([key, label, multi]) => (
-            <View key={key} style={[styles.field, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}>
-              <Text style={[typography.small, { color: theme.textMuted }]}>{label}</Text>
-              <TextInput
-                value={(profile[key] as string) ?? ''}
-                onChangeText={v => update({ [key]: v } as Partial<ProfileT>)}
-                multiline={multi}
-                style={[typography.body, { color: theme.textPrimary }]}
-              />
-            </View>
-          ))}
-          <Text style={[typography.small, styles.note, { color: theme.textMuted }]}>
-            {t('profile.privateNote')}
-          </Text>
-
           <View style={styles.rows}>
             <ListRow title={t('settings.title')} onPress={() => navigation.navigate('Settings')} />
             <ListRow

@@ -28,7 +28,7 @@ const status: Command = {
   },
 };
 
-const PROFILE_FIELDS = ['name', 'email', 'phone', 'notes'] as const;
+const PROFILE_FIELDS = ['name'] as const;
 
 const profile: Command = {
   name: 'profile',

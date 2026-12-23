@@ -38,7 +38,6 @@
     "changePhoto": "Change photo",
     "machines": "My network",
     "machinesHint": "How you are reachable, and what acts for you",
-    "privateNote": "This never leaves your phone and is never sent to anyone.",
     "removePhoto": "Remove photo"
   },
   "relay": {

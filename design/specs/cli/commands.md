@@ -101,7 +101,7 @@ Key/value: `profile`, `peer`, `party`, `owner` (`yes`/`no`), `reachable` (`yes`/
 `settling` (`yes`/`no`). An empty multi-valued key prints no line.
 
 ### `profile [set <field>=<value> ...]`
-Show or change name, email, phone, notes. Key/value.
+Show or change the name. Key/value.
 
 ### `prefs [set <key>=<value> ...]`
 Show or change preferences (`notifyDefault`, `language`, …). Key/value.

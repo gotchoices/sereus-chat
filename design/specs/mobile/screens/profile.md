@@ -13,7 +13,8 @@ Story 40.
 
 - **Header**: back, "Profile", Save
 - **Avatar**: large, with an edit pencil → media picker
-- **Fields**: Name (required), Email, Phone, Notes/Bio
+- **Fields**: Name (required). Nothing else is collected: this screen is what others see, and a
+  field nobody else would see has no place on it
 - **Privacy notice**: inline text about what is shared with peers
 - **Rows**: Settings, My network
 

@@ -33,19 +33,16 @@ CadreManager.
 
 ## Data Requirements
 
-`Profile.get()` / `Profile.save(data)` — `{ name, avatarUri, email?, phone?, notes? }`, device-local
-storage only (`domain/schema.md`).
+`Profile.get()` / `Profile.save(data)` — `{ name, avatarUri }`, kept on the device and shared as
+the user's `Member` row in each strand (`domain/schema.md`).
 
-The human spec fixes the field list: **Name (required), Email, Phone, Notes/Bio**, with the avatar
-carrying an edit affordance. Email, phone and notes never leave the device.
-
-**Only `name` and `avatarUri` are shared** — they become the user's `Member` row in each strand.
-Everything else never leaves the device. The screen must mark this distinction visibly; it is the
-one place the user can see what they are disclosing.
+The human spec fixes the field list: **Name (required)**, with the avatar carrying an edit
+affordance. Both become the user's `Member` row in each strand, so everything on this screen is
+shared; the screen says so, since it is the one place the user sees what they disclose.
 
 ## Implementation Notes
 
-- First run: same screen, `firstRun` mode — name field, Continue, and an option to fill in more.
+- First run: same screen, `firstRun` mode — name field and Continue.
   No account language anywhere; the absence of a password field is the point (story 01).
 - Avatar change → MediaPicker (camera / library / files) → crop → preview → save.
   Oversized images offer downscaling rather than refusal.

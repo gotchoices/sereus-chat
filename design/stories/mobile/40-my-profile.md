@@ -68,6 +68,8 @@ wants that to be what people see.
 
 ## Open
 
-Only name and picture are shared today (`specs/domain/schema.md`); email, phone and notes stay
-local. If per-strand disclosure is ever wanted, it is a schema change, not a UI one. Device and cadre management is reached from here but is not this story's subject:
+The profile is a name and a picture, and both are shared (`specs/domain/schema.md`). Nothing else
+is collected: email, phone and notes fields once sat here, stored on the phone alone and shown to
+nobody, which only muddied a screen about what others see. Anything more about a person — a line
+about themselves, say — would be shared, per strand, and is a schema change, not a UI one. Device and cadre management is reached from here but is not this story's subject:
 [42](42-staying-connected.md).

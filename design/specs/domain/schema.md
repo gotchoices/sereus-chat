@@ -10,9 +10,6 @@ The chat app owns two pieces of data: device-local profile, and the per-strand c
 |--------|------|-------|
 | id | text | Single row, this device |
 | name | text | Required |
-| email | text | Optional |
-| phone | text | Optional |
-| notes | text | Optional |
 | avatar_uri | text | Local file or blob ref |
 
 Profile is purely device-local (AsyncStorage / MMKV). Sereus's view of identity is the libp2p Peer ID; the chat app surfaces a friendlier name on top.

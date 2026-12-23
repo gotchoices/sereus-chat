@@ -1,7 +1,4 @@
 {
   "name": "Bob",
-  "avatarUri": null,
-  "email": "bob@example.com",
-  "phone": "",
-  "notes": ""
+  "avatarUri": null
 }
