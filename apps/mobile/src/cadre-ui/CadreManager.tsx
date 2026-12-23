@@ -650,6 +650,7 @@ function MachineRow({
   // Connected to this device now; else running elsewhere by its recent record; else quiet.
   const presence = cadronPresence(machine);
   const host = suggestedName(machine);
+  const title = machine.thisDevice ? STRINGS.thisDevice : machine.name || host || `${STRINGS.machine} ${shortPeerId(machine.peerId)}`;
   const presenceColor = presence === 'connected' ? theme.online
     : presence === 'recent' ? theme.recent
     : presence === 'quiet' ? theme.textMuted : theme.border;
@@ -663,12 +664,13 @@ function MachineRow({
       />
       <View style={styles.grow}>
         <Text style={styles.cardTitle} numberOfLines={1}>
-          {machine.thisDevice ? STRINGS.thisDevice : machine.name || host || `${STRINGS.machine} ${shortPeerId(machine.peerId)}`}
+          {title}
         </Text>
         {/* What it can be matched by on its own host: its host name and short id. Copying is in
             the detail view: here a tap anywhere on the card opens it. */}
         <Text style={[styles.cardSubtitle, styles.monoLike]} numberOfLines={1}>
-          {[host, shortPeerId(machine.peerId)].filter(Boolean).join(' · ')}
+          {/* The host name only when the title is not already it (a named cadron, or none at all). */}
+          {[host && host !== title ? host : null, shortPeerId(machine.peerId)].filter(Boolean).join(' · ')}
         </Text>
         {!machine.thisDevice ? (
           <View style={styles.presenceRow}>

@@ -17,6 +17,7 @@ import {
   ADDRESS_KIND_RANK,
   addressKind,
   cadronPresence,
+  isPublicAddress,
   reachesAnywhere,
   shortPeerId,
   suggestedName,
@@ -41,13 +42,45 @@ type CadronDetailLike = {
 };
 type DetailResult = { ok: true; value: CadronDetailLike } | { ok: false; error: { message: string } };
 
+/** One address as the card shows it: what it is, and where it sorts. */
+type AddressView = { address: string; label: string; rank: number; anywhere: boolean };
+
 /**
- * Most useful first: reachable from anywhere, relayed, WebRTC, then what cannot be judged, then
- * the home network and the machine itself — the order cadre-client's `detail` returns them in.
+ * `addressKind` judges only what a phone can dial (WebSocket, WebRTC, relay). A plain TCP address
+ * is for other machines; its host is still worth judging, so it is labelled by that and sorted
+ * after everything a phone can use.
  */
-function byUsefulness(addresses: readonly string[]): string[] {
-  const rank = (a: string) => { const kind = addressKind(a); return kind === null ? 2.5 : ADDRESS_KIND_RANK[kind]; };
-  return [...addresses].sort((a, b) => rank(a) - rank(b));
+function describeAddress(address: string): AddressView {
+  const kind = addressKind(address);
+  if (kind) return { address, label: STRINGS.kind[kind], rank: ADDRESS_KIND_RANK[kind], anywhere: reachesAnywhere(kind) };
+  const loopback = /\/ip4\/127\.|\/ip6\/::1\//.test(address);
+  const where = loopback ? 'loopback' : isPublicAddress(address) ? 'public' : 'private';
+  if (/\/tcp\/\d+(\/p2p\/|$)/.test(address)) {
+    return { address, label: STRINGS.tcp[where], rank: 5 + ['public', 'private', 'loopback'].indexOf(where), anywhere: false };
+  }
+  return { address, label: STRINGS.unknownKind, rank: 8, anywhere: false };
+}
+
+const isName = (address: string) => /^\/dns[46a]?\//.test(address);
+
+/**
+ * Most useful first: reachable from anywhere, relayed, WebRTC, home network, the machine itself, then
+ * TCP. Within a rank a name comes before a bare IP: it is what the person set up, and outlives the IP.
+ */
+function byUsefulness(addresses: readonly string[]): AddressView[] {
+  return [...new Set(addresses)].map(describeAddress)
+    .sort((a, b) => a.rank - b.rank || Number(isName(b.address)) - Number(isName(a.address)));
+}
+
+/** One row per distinct connection (libp2p can hold two to the same address), with how many. */
+function distinctConnections(list: CadronDetailLike['connections']): Array<CadronDetailLike['connections'][number] & { count: number }> {
+  const byKey = new Map<string, CadronDetailLike['connections'][number] & { count: number }>();
+  for (const c of list) {
+    const key = `${c.address}|${c.direction}|${c.path}`;
+    const seen = byKey.get(key);
+    if (seen) seen.count += 1; else byKey.set(key, { ...c, count: 1 });
+  }
+  return [...byKey.values()];
 }
 
 /** The model's `cadre.detail`, when this cadre-client has it. */
@@ -83,6 +116,14 @@ const STRINGS = {
   identityKey: 'Identity key',
   tapToCopy: 'tap to copy',
   noAddresses: 'It has not published an address this device has seen.',
+  selfNoAddresses: 'A phone has no address of its own. People reach it through a relay, or through your machines that stay on.',
+  moreAddresses: (n: number) => `Show ${n} more address${n === 1 ? '' : 'es'}`,
+  fewerAddresses: 'Show fewer',
+  tcp: {
+    public: 'TCP, for other machines (not phones): a public address',
+    private: 'TCP, for other machines (not phones): home network only',
+    loopback: 'TCP, for other machines (not phones): that machine itself',
+  },
   kind: {
     relay: 'Through a relay',
     webrtc: 'WebRTC, signalled through a relay',
@@ -97,14 +138,16 @@ const STRINGS = {
   byInvitation: (fp: string | null) => `Joined by invitation${fp ? `, issued by owner key ${fp}` : ''}`,
   admissionUnknown: 'Its record does not say.',
   notConnected: 'This device holds no connection to it right now.',
-  connectionLine: (c: CadronDetailLike['connections'][number]) =>
-    `${c.path === 'direct' ? 'Direct' : 'Through a relay'} · ${c.transport} · ${c.direction === 'outbound' ? 'this device dialed it' : 'it dialed this device'}`
-    + (c.since ? ` · since ${new Date(c.since).toLocaleTimeString()}` : ''),
+  transport: { websocket: 'WebSocket', webrtc: 'WebRTC', 'webrtc-direct': 'WebRTC (direct)', 'circuit-relay': 'relay', tcp: 'TCP' } as Record<string, string>,
+  connectionLine: (c: CadronDetailLike['connections'][number] & { count: number }) =>
+    `${c.path === 'direct' ? 'Direct' : 'Through a relay'} · ${STRINGS.transport[c.transport] ?? c.transport} · ${c.direction === 'outbound' ? 'this device dialed it' : 'it dialed this device'}`
+    + (c.since ? ` · since ${new Date(c.since).toLocaleTimeString()}` : '')
+    + (c.count > 1 ? ` (${c.count} connections)` : ''),
   software: (agent: string | null) => `Software: ${agent ?? 'not stated'}`,
   relays: (yes: boolean) => (yes ? 'Offers a relay: other machines can reach your network through it' : 'Does not offer a relay'),
   protocols: (n: number) => `${n} protocol${n === 1 ? '' : 's'} announced`,
   notIdentified: 'Nothing announced yet: it is identified over a live connection.',
-  strandsLine: (s: NonNullable<CadronDetailLike['strands']>) =>
+  strandsLine: (s: NonNullable<CadronDetailLike['strands']>) => s.total === 0 ? 'You have no strands yet.' :
     `Holds ${s.serves.length} of your ${s.total} strand${s.total === 1 ? '' : 's'}`
     + (s.reads.length ? `; takes part in ${s.reads.length} more without storing them` : ''),
   strandsUnknown: 'Could not read which strands it holds just now.',
@@ -125,12 +168,14 @@ interface Props {
 export default function CadronDetailModal({ visible, machine, model, onClose, onCopy }: Props) {
   const theme = useCadreTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
+  const [allAddresses, setAllAddresses] = useState(false);
   const [more, setMore] = useState<{ state: 'idle' | 'loading' | 'failed' } | { state: 'ready'; value: CadronDetailLike }>({ state: 'idle' });
 
   // The rest, from cadre-client's `detail`, read each time the card opens: it changes as the
   // cadron connects and drops, and costs one read per strand, so it is never read for the list.
   useEffect(() => {
     const call = detailCall(model);
+    if (!visible) setAllAddresses(false);
     if (!visible || !machine || !call) { setMore({ state: 'idle' }); return; }
     let live = true;
     setMore({ state: 'loading' });
@@ -145,7 +190,12 @@ export default function CadronDetailModal({ visible, machine, model, onClose, on
   const title = machine.thisDevice ? STRINGS.thisDevice : machine.name || host || `${STRINGS.machine} ${shortPeerId(machine.peerId)}`;
   const presence = cadronPresence(machine);
   const detail = more.state === 'ready' ? more.value : null;
-  const addresses = detail ? detail.addresses.map(a => a.address) : byUsefulness(machine.addresses);
+  // Sorted here whatever cadre-client returned (3.0.0's `detail` does not sort).
+  const addresses = byUsefulness(detail ? detail.addresses.map(a => a.address) : machine.addresses);
+  // The ones that reach from anywhere, or all when none does; the rest behind "Show more".
+  const primary = addresses.some(a => a.anywhere) ? addresses.filter(a => a.anywhere) : addresses;
+  const shown = allAddresses ? addresses : primary;
+  const hidden = addresses.length - primary.length;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -177,20 +227,22 @@ export default function CadronDetailModal({ visible, machine, model, onClose, on
             </Section>
 
             <Section label={STRINGS.addresses} styles={styles}>
-              {addresses.length === 0 ? <Line styles={styles} muted>{STRINGS.noAddresses}</Line> : null}
-              {addresses.map(address => {
-                const kind = addressKind(address);
-                return (
-                  <View key={address} style={styles.item}>
-                    <Text style={[styles.line, reachesAnywhere(kind) ? null : styles.muted]}>
-                      {kind ? STRINGS.kind[kind] : STRINGS.unknownKind}
-                    </Text>
-                    <TouchableOpacity onPress={() => onCopy(address)} accessibilityRole="button" accessibilityLabel={`${address}, ${STRINGS.tapToCopy}`}>
-                      <Text style={[styles.mono]} selectable>{address}</Text>
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
+              {addresses.length === 0
+                ? <Line styles={styles} muted>{machine.thisDevice ? STRINGS.selfNoAddresses : STRINGS.noAddresses}</Line>
+                : null}
+              {shown.map(({ address, label, anywhere }) => (
+                <View key={address} style={styles.item}>
+                  <Text style={[styles.line, anywhere ? null : styles.muted]}>{label}</Text>
+                  <TouchableOpacity onPress={() => onCopy(address)} accessibilityRole="button" accessibilityLabel={`${address}, ${STRINGS.tapToCopy}`}>
+                    <Text style={[styles.mono]} selectable>{address}</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+              {hidden > 0 ? (
+                <TouchableOpacity onPress={() => setAllAddresses(v => !v)} accessibilityRole="button" testID="cadron-more-addresses">
+                  <Text style={styles.link}>{allAddresses ? STRINGS.fewerAddresses : STRINGS.moreAddresses(hidden)}</Text>
+                </TouchableOpacity>
+              ) : null}
             </Section>
 
             {more.state === 'loading' ? (
@@ -215,8 +267,8 @@ export default function CadronDetailModal({ visible, machine, model, onClose, on
             {detail && !machine.thisDevice ? (
               <Section label={STRINGS.connection} styles={styles}>
                 {detail.connections.length === 0 ? <Line styles={styles} muted>{STRINGS.notConnected}</Line> : null}
-                {detail.connections.map(c => (
-                  <View key={`${c.address}-${c.direction}`} style={styles.item}>
+                {distinctConnections(detail.connections).map(c => (
+                  <View key={`${c.address}|${c.direction}|${c.path}`} style={styles.item}>
                     <Text style={styles.line}>{STRINGS.connectionLine(c)}</Text>
                     <Text style={styles.mono} selectable>{c.address}</Text>
                   </View>
@@ -288,6 +340,7 @@ function makeStyles(theme: CadreManagerTheme) {
     line: { fontSize: 14, color: theme.textPrimary },
     muted: { color: theme.textMuted },
     mono: { fontSize: 12, fontFamily: 'monospace', color: theme.textSecondary },
+    link: { fontSize: 14, color: theme.accent, marginTop: 6 },
     loading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   });
 }
