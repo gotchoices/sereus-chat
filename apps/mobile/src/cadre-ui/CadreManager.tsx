@@ -115,7 +115,6 @@ const STRINGS = {
   a11yRename: 'Rename this machine',
   a11yStar: (on: boolean) => (on ? 'Stop preferring this machine for invitations' : 'Prefer this machine for invitations'),
   a11yRemove: 'Remove this machine',
-  a11yCopyId: 'Copy its full id',
   a11yFewer: 'Fewer addresses per invitation',
   a11yMore: 'More addresses per invitation',
   addFailed: 'Could not add the machine',
@@ -471,7 +470,6 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
           key={machine.peerId}
           machine={machine}
           onOpen={setOpened}
-          onCopy={copy}
           onRemove={onRemove}
           onTogglePreferred={invitations && prefs ? togglePreferred : undefined}
           onRename={invitations && prefs ? setNaming : undefined}
@@ -634,7 +632,6 @@ function SectionHeader({
 function MachineRow({
   machine,
   onOpen,
-  onCopy,
   onRemove,
   onTogglePreferred,
   onRename,
@@ -642,7 +639,6 @@ function MachineRow({
   machine: CadreMachine;
   /** Touching the card opens its detail. */
   onOpen: (machine: CadreMachine) => void;
-  onCopy: (peerId: string) => void;
   onRemove: (machine: CadreMachine) => Promise<void>;
   /** Given: a star to name it first in invitations. */
   onTogglePreferred?: (machine: CadreMachine) => void;
@@ -669,13 +665,11 @@ function MachineRow({
         <Text style={styles.cardTitle} numberOfLines={1}>
           {machine.thisDevice ? STRINGS.thisDevice : machine.name || host || `${STRINGS.machine} ${shortPeerId(machine.peerId)}`}
         </Text>
-        {/* What it can be matched by on its own host: its host name and short id (tap: copy the full id). */}
-        <TouchableOpacity onPress={() => onCopy(machine.peerId)} hitSlop={HIT_SLOP}
-          accessibilityRole="button" accessibilityLabel={STRINGS.a11yCopyId}>
-          <Text style={[styles.cardSubtitle, styles.monoLike]} numberOfLines={1}>
-            {[host, shortPeerId(machine.peerId)].filter(Boolean).join(' · ')}
-          </Text>
-        </TouchableOpacity>
+        {/* What it can be matched by on its own host: its host name and short id. Copying is in
+            the detail view: here a tap anywhere on the card opens it. */}
+        <Text style={[styles.cardSubtitle, styles.monoLike]} numberOfLines={1}>
+          {[host, shortPeerId(machine.peerId)].filter(Boolean).join(' · ')}
+        </Text>
         {!machine.thisDevice ? (
           <View style={styles.presenceRow}>
             <View style={[styles.presenceDot, { backgroundColor: presenceColor }]} testID={`cadron-presence-${presence}`} />

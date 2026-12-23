@@ -14,6 +14,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import {
+  ADDRESS_KIND_RANK,
   addressKind,
   cadronPresence,
   reachesAnywhere,
@@ -31,12 +32,23 @@ import { useCadreTheme, type CadreManagerTheme } from './theme';
  * local copy, and call `model.cadre.detail?.(peerId)` directly instead of through `detailCall`.
  */
 type CadronDetailLike = {
+  /** Most useful first (from cadre-client after 2.5.0). */
+  addresses: Array<{ address: string; reach: 'anywhere' | 'home-network'; relayed: boolean }>;
   admission: { kind: 'owner'; ownerFingerprint: string; byThisDevice: boolean } | { kind: 'invitation'; issuerFingerprint: string | null } | null;
   connections: Array<{ address: string; path: 'direct' | 'relayed'; transport: string; direction: 'inbound' | 'outbound'; since: number | null }>;
   identity: { agent: string | null; relays: boolean; protocols: string[] } | null;
   strands: { serves: string[]; reads: string[]; total: number } | null;
 };
 type DetailResult = { ok: true; value: CadronDetailLike } | { ok: false; error: { message: string } };
+
+/**
+ * Most useful first: reachable from anywhere, relayed, WebRTC, then what cannot be judged, then
+ * the home network and the machine itself — the order cadre-client's `detail` returns them in.
+ */
+function byUsefulness(addresses: readonly string[]): string[] {
+  const rank = (a: string) => { const kind = addressKind(a); return kind === null ? 2.5 : ADDRESS_KIND_RANK[kind]; };
+  return [...addresses].sort((a, b) => rank(a) - rank(b));
+}
 
 /** The model's `cadre.detail`, when this cadre-client has it. */
 function detailCall(model: CadreView): ((peerId: string) => Promise<DetailResult>) | null {
@@ -133,6 +145,7 @@ export default function CadronDetailModal({ visible, machine, model, onClose, on
   const title = machine.thisDevice ? STRINGS.thisDevice : machine.name || host || `${STRINGS.machine} ${shortPeerId(machine.peerId)}`;
   const presence = cadronPresence(machine);
   const detail = more.state === 'ready' ? more.value : null;
+  const addresses = detail ? detail.addresses.map(a => a.address) : byUsefulness(machine.addresses);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -164,8 +177,8 @@ export default function CadronDetailModal({ visible, machine, model, onClose, on
             </Section>
 
             <Section label={STRINGS.addresses} styles={styles}>
-              {machine.addresses.length === 0 ? <Line styles={styles} muted>{STRINGS.noAddresses}</Line> : null}
-              {machine.addresses.map(address => {
+              {addresses.length === 0 ? <Line styles={styles} muted>{STRINGS.noAddresses}</Line> : null}
+              {addresses.map(address => {
                 const kind = addressKind(address);
                 return (
                   <View key={address} style={styles.item}>
