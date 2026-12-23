@@ -11,7 +11,7 @@ import { webSockets } from '@libp2p/websockets';
 import { circuitRelayTransport } from '@libp2p/circuit-relay-v2';
 import { levelDbNodeStorage, openOptimysticRNDb } from '@optimystic/db-p2p-storage-rn';
 import type { OpenNodeStorage } from '@optimystic/db-p2p';
-import { LevelDB, LevelDBWriteBatch } from 'rn-leveldb';
+import { LevelDB, LevelDBWriteBatch } from '@optimystic/rn-leveldb';
 import { buildNoiseCrypto, DEFAULT_NOISE_CRYPTO_MODE } from '@serfab/cadre-rn/noise-crypto';
 import type { CreateExtraNode } from '@chat/core/sereus';
 import type { FoundStrandPlatform } from '@chat/core/diagnostics';

@@ -18,7 +18,6 @@ const STACK = [
   'p2p-fret',
   '@chainsafe/*',
   '@multiformats/*',
-  'rn-leveldb',
 ];
 
 module.exports = {

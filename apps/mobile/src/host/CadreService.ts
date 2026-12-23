@@ -40,7 +40,7 @@ import {
   type NoiseCryptoMode,
 } from '@serfab/cadre-rn/noise-crypto';
 import { createBackgroundRunner, phoneNodeLifecycle } from '@serfab/cadre-rn/lifecycle';
-import { LevelDB, LevelDBWriteBatch } from 'rn-leveldb';
+import { LevelDB, LevelDBWriteBatch } from '@optimystic/rn-leveldb';
 import { AppState } from 'react-native';
 
 import { keychainSecureStore } from './keychain';

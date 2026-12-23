@@ -491,12 +491,12 @@ export function createMockModel(fixtures: FixtureSource): { model: ChatModel; co
       async claimNode(text) {
         if (!text.trim().startsWith('sereus-join:')) return cadreFail('invalid-node-code', 'This is not a node code.', { reason: 'not-node-code' });
         if (isUnreachable()) return cadreFail('node-unreachable', 'Could not reach that machine.', { reason: 'home-network' });
-        return cadreOk();
+        return cadreOk({ holdsControlDatabase: true, actionId: 'mock-claim' });
       },
       async connectNode(address: string) {
         const peerId = address.split('/p2p/').pop() ?? '';
         if (!peerId || peerId === address) return cadreFail('invalid-address', 'The address must end in /p2p/<peer id>.', { reason: 'no-peer-id' });
-        return cadreOk({ peerId, delivered: true });
+        return cadreOk({ peerId, actionId: 'mock-connect', delivered: true });
       },
       async createSeed() { return cadreOk('mock-seed'); },
       async planRemoval() { return cadreOk({ refusal: null, alreadyRemoved: false, invitations: 0, closedStrands: [] }); },

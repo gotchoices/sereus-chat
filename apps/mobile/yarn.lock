@@ -3415,9 +3415,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@optimystic/db-core@npm:1.34.0":
-  version: 1.34.0
-  resolution: "@optimystic/db-core@npm:1.34.0"
+"@optimystic/db-core@npm:1.35.0":
+  version: 1.35.0
+  resolution: "@optimystic/db-core@npm:1.35.0"
   dependencies:
     "@ipld/dag-pb": "npm:^4.2.0"
     "@noble/hashes": "npm:^2.0.1"
@@ -3425,57 +3425,57 @@ __metadata:
     ipfs-unixfs: "npm:^13.1.2"
     multiformats: "npm:^14.0.5"
     uint8arrays: "npm:^6.1.1"
-  checksum: 10c0/0c60f6510405c003e516f749d899cd027258932de010c779d62248f6244574c31c9e5d5cacb8dc5b526ab690c9ed59f641df3b7018980bc5c31b193ab43d6f14
+  checksum: 10c0/5086fdb6da1c03896a6c7887501b4599cd840058f3a80a88a0932d959293abee502214c09df45710e4dbb01d0e221b644f1072d37cae0bd33f5c2ef17ebc2bdf
   languageName: node
   linkType: hard
 
-"@optimystic/db-p2p-storage-fs@npm:1.34.0":
-  version: 1.34.0
-  resolution: "@optimystic/db-p2p-storage-fs@npm:1.34.0"
+"@optimystic/db-p2p-storage-fs@npm:1.35.0":
+  version: 1.35.0
+  resolution: "@optimystic/db-p2p-storage-fs@npm:1.35.0"
   dependencies:
-    "@optimystic/db-core": "npm:^1.34.0"
-    "@optimystic/db-p2p": "npm:^1.34.0"
+    "@optimystic/db-core": "npm:^1.35.0"
+    "@optimystic/db-p2p": "npm:^1.35.0"
     debug: "npm:^4.4.3"
-  checksum: 10c0/0d5146de88c62d42dfdc3e8512affab955ac900b5329132319df30748f22ad3ebe20d47a4fc07eca69b74f8c4af034862917c1cfac4481822601e6af972d93ca
+  checksum: 10c0/e143af7e23b33690da64ad6c606581d640b7b794e41d2b6e364bc06311b6074e9e2215634c20ebb8ba94c8577ec76cefb66656292837300637d444685aa49754
   languageName: node
   linkType: hard
 
-"@optimystic/db-p2p-storage-rn@npm:1.34.0":
-  version: 1.34.0
-  resolution: "@optimystic/db-p2p-storage-rn@npm:1.34.0"
+"@optimystic/db-p2p-storage-rn@npm:1.35.0":
+  version: 1.35.0
+  resolution: "@optimystic/db-p2p-storage-rn@npm:1.35.0"
   dependencies:
-    "@optimystic/db-core": "npm:^1.34.0"
-    "@optimystic/db-p2p": "npm:^1.34.0"
+    "@optimystic/db-core": "npm:^1.35.0"
+    "@optimystic/db-p2p": "npm:^1.35.0"
     debug: "npm:^4.4.3"
   peerDependencies:
     "@libp2p/crypto": ^5.1.23
     "@libp2p/interface": ^3.3.0
-    rn-leveldb: ^3.11.0
+    "@optimystic/rn-leveldb": ^3.12.0
   peerDependenciesMeta:
-    rn-leveldb:
+    "@optimystic/rn-leveldb":
       optional: false
-  checksum: 10c0/4caeae4bd44a617bc42db2535451ee97b7ea5d10fa9c8dc76ce47d0b98292019764056f2995790c02926eed42bec7b9032bbd35b8ac593d551461feffb7b6007
+  checksum: 10c0/6ebe25f53ff2b6d00625e262cf486900ec699dad180e87b6a2b2f9b90ee4287dd73a9c96f80f1b5680408324612c0fa4eed5c96ff4503c526360540ba4bead22
   languageName: node
   linkType: hard
 
-"@optimystic/db-p2p-storage-web@npm:^1.34.0":
-  version: 1.34.0
-  resolution: "@optimystic/db-p2p-storage-web@npm:1.34.0"
+"@optimystic/db-p2p-storage-web@npm:^1.35.0":
+  version: 1.35.0
+  resolution: "@optimystic/db-p2p-storage-web@npm:1.35.0"
   dependencies:
-    "@optimystic/db-core": "npm:^1.34.0"
-    "@optimystic/db-p2p": "npm:^1.34.0"
+    "@optimystic/db-core": "npm:^1.35.0"
+    "@optimystic/db-p2p": "npm:^1.35.0"
     debug: "npm:^4.4.3"
     idb: "npm:^8.0.3"
   peerDependencies:
     "@libp2p/crypto": ^5.1.23
     "@libp2p/interface": ^3.3.0
-  checksum: 10c0/33e6fe56c72690e4f9f8723f04d54086b1397f081717740bfafa31ab58a3a83ab02178a8927980a414f2e958024a18929c79f53c751f61e239b9338443ab0a32
+  checksum: 10c0/180da48b0fa168c0221cb74e6cb2a451ef20b96c57dfec80ef8598481b47c1db64b28ea695f1b30fce9d059cd781b03bdd4341170d8d7a8e7d198766c4cc5e30
   languageName: node
   linkType: hard
 
-"@optimystic/db-p2p@npm:1.34.0":
-  version: 1.34.0
-  resolution: "@optimystic/db-p2p@npm:1.34.0"
+"@optimystic/db-p2p@npm:1.35.0":
+  version: 1.35.0
+  resolution: "@optimystic/db-p2p@npm:1.35.0"
   dependencies:
     "@chainsafe/libp2p-noise": "npm:^17.0.0"
     "@chainsafe/libp2p-yamux": "npm:^8.0.1"
@@ -3494,7 +3494,7 @@ __metadata:
     "@multiformats/multiaddr": "npm:^13.0.1"
     "@noble/curves": "npm:^2.0.1"
     "@noble/hashes": "npm:^2.0.1"
-    "@optimystic/db-core": "npm:^1.34.0"
+    "@optimystic/db-core": "npm:^1.35.0"
     async-mutex: "npm:^0.5.0"
     debug: "npm:^4.4.3"
     it-all: "npm:^3.0.9"
@@ -3506,27 +3506,27 @@ __metadata:
     p2p-fret: "npm:^1.3.0"
     uint8arraylist: "npm:^3.0.2"
     uint8arrays: "npm:^6.1.1"
-  checksum: 10c0/9ee78bb7d550d92efca34c97703b735e541d2e5fee039dc068715e695f439452ee28b5e7e592ac6a210966fa509c736b2050920ef50569ad251da2b35758c1c6
+  checksum: 10c0/5678851cb8e2e5244f78ea9b00355fde2925a8b1363bc1c7b1d7142cae854c690ff7092f031ed4294d98f70da1c695079188d519dcb2958c7a19472191c9b125
   languageName: node
   linkType: hard
 
-"@optimystic/quereus-plugin-crypto@npm:1.34.0":
-  version: 1.34.0
-  resolution: "@optimystic/quereus-plugin-crypto@npm:1.34.0"
+"@optimystic/quereus-plugin-crypto@npm:1.35.0":
+  version: 1.35.0
+  resolution: "@optimystic/quereus-plugin-crypto@npm:1.35.0"
   dependencies:
     "@noble/curves": "npm:^2.0.1"
     "@noble/hashes": "npm:^2.0.1"
     multiformats: "npm:^14.0.5"
     uint8arrays: "npm:^6.1.1"
   peerDependencies:
-    "@quereus/quereus": ^6.3.0
-  checksum: 10c0/ea0b1e1e727d949af2b480bc5339565ccd288afeffc1b4315442ba36ff836619f8ff566ccb8587352535494cd3b792df8b23a53a037bf85c297dada676d48c39
+    "@quereus/quereus": ^6.4.0
+  checksum: 10c0/b6e3b1e04cc9b4ac00a4bd330b42d50a626cd1e4c67a6829c725a4376e92e6cf3a16e08a9394efd87c9ed4ebc88df4e66b7e8438deae71eaa5c741dba2f1407f
   languageName: node
   linkType: hard
 
-"@optimystic/quereus-plugin-optimystic@npm:1.34.0":
-  version: 1.34.0
-  resolution: "@optimystic/quereus-plugin-optimystic@npm:1.34.0"
+"@optimystic/quereus-plugin-optimystic@npm:1.35.0":
+  version: 1.35.0
+  resolution: "@optimystic/quereus-plugin-optimystic@npm:1.35.0"
   dependencies:
     "@chainsafe/libp2p-yamux": "npm:^8.0.1"
     "@libp2p/bootstrap": "npm:^12.0.32"
@@ -3537,14 +3537,34 @@ __metadata:
     "@libp2p/noise": "npm:^1.0.1"
     "@libp2p/tcp": "npm:^11.0.28"
     "@noble/hashes": "npm:^2.0.1"
-    "@optimystic/db-core": "npm:^1.34.0"
-    "@optimystic/db-p2p": "npm:^1.34.0"
+    "@optimystic/db-core": "npm:^1.35.0"
+    "@optimystic/db-p2p": "npm:^1.35.0"
     debug: "npm:^4.4.3"
     libp2p: "npm:^3.5.4"
     uint8arrays: "npm:^6.1.1"
   peerDependencies:
-    "@quereus/quereus": ^6.3.0
-  checksum: 10c0/44d4b55d7c02e5389b1e1e449681989717fbc573c9e3dd288b57e08ab6461edc16e49083165a98d49c3f7f147688a4c1f6268885234824f0fa117a2a3ff4494b
+    "@quereus/quereus": ^6.4.0
+  checksum: 10c0/86fd30e58b29863e7e00d70a833118190094911f88d8d3d136a3b7e3c5ed21a7230e71bbf14536e4ff5b2242cad58b565dab9d1a1051ebc90f1977374c5477e4
+  languageName: node
+  linkType: hard
+
+"@optimystic/rn-leveldb@npm:3.12.0":
+  version: 3.12.0
+  resolution: "@optimystic/rn-leveldb@npm:3.12.0"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/29f5141c7d56eb4bb51474c3fde72bd9a787a59310100657242cd44505d7bfc9dea801d8e323010f44952d85de3a405286ae154b85548337984ec921bb5c6c4d
+  languageName: node
+  linkType: hard
+
+"@optimystic/rn-leveldb@patch:@optimystic/rn-leveldb@npm%3A3.12.0#~/.yarn/patches/@optimystic-rn-leveldb-npm-3.12.0-507683921a.patch":
+  version: 3.12.0
+  resolution: "@optimystic/rn-leveldb@patch:@optimystic/rn-leveldb@npm%3A3.12.0#~/.yarn/patches/@optimystic-rn-leveldb-npm-3.12.0-507683921a.patch::version=3.12.0&hash=d1f73e"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/806d80ed7a902d8f12deb6ccc473fdd805bd9b6e946b75f588f1d5ca6720e9a7af9af6bd6e70351106ee210dd5c5b7027640ff7a6bd4c353c667ac6e8a3ee5eb
   languageName: node
   linkType: hard
 
@@ -3750,9 +3770,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@quereus/quereus@npm:6.3.0":
-  version: 6.3.0
-  resolution: "@quereus/quereus@npm:6.3.0"
+"@quereus/quereus@npm:6.4.0":
+  version: 6.4.0
+  resolution: "@quereus/quereus@npm:6.4.0"
   dependencies:
     debug: "npm:^4.4.3"
     fast-json-patch: "npm:^3.1.1"
@@ -3760,7 +3780,7 @@ __metadata:
     moat-maker: "npm:^2.2.0"
     temporal-polyfill: "npm:^0.3.0"
     uint8arrays: "npm:^6.1.1"
-  checksum: 10c0/1a411d3bbb4ee52b2982cc44beadbec8957fc70f7c52e315ee042c8a53ed8a2d03502469ecd4e9f1cde96b4d02d01ad82af2463ffaece5eff8dd37d43038be8b
+  checksum: 10c0/3bf7449fd58d92eddf93b0d9913995e2c3bba2a56974eea9ea9e3acafac84c4bf828f8ad4dd8ac43ee020ca72ad2bf2c80472fc3ca18d00e69afecfacb562bc7
   languageName: node
   linkType: hard
 
@@ -4346,22 +4366,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@serfab/cadre-client@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@serfab/cadre-client@npm:2.5.0"
+"@serfab/cadre-client@npm:3.0.0":
+  version: 3.0.0
+  resolution: "@serfab/cadre-client@npm:3.0.0"
   dependencies:
     "@multiformats/multiaddr": "npm:^13.0.3"
-    "@serfab/cadre-notifier": "npm:^2.5.0"
+    "@serfab/cadre-notifier": "npm:^3.0.0"
     uint8arrays: "npm:^6.1.1"
   peerDependencies:
-    "@serfab/cadre-core": ^2.5.0
-  checksum: 10c0/d79247ecb98ce8bb6b9f4646ee0b62d13b48f054c0684cd737213900c10db3e8ae2c1f7ac53f161e8f389956f15ba976b2b3065d76b6a197d5891113c2d90981
+    "@serfab/cadre-core": ^3.0.0
+  checksum: 10c0/7dc4e7184b9bd286337ab166382a80978054baaa67cbe43028cbec8169a162f36ab7884572f45c1492e03414461bb0eb440c82c7b5cec5f381b3f7253821f707
   languageName: node
   linkType: hard
 
-"@serfab/cadre-core@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@serfab/cadre-core@npm:2.5.0"
+"@serfab/cadre-core@npm:3.0.0":
+  version: 3.0.0
+  resolution: "@serfab/cadre-core@npm:3.0.0"
   dependencies:
     "@libp2p/circuit-relay-v2": "npm:^4.2.13"
     "@libp2p/crypto": "npm:^5.1.23"
@@ -4376,42 +4396,42 @@ __metadata:
     "@noble/ciphers": "npm:^2.0.1"
     "@noble/curves": "npm:^2.0.1"
     "@noble/hashes": "npm:^2.0.0"
-    "@optimystic/db-core": "npm:^1.34.0"
-    "@optimystic/db-p2p": "npm:^1.34.0"
-    "@optimystic/quereus-plugin-crypto": "npm:^1.34.0"
-    "@optimystic/quereus-plugin-optimystic": "npm:^1.34.0"
-    "@quereus/quereus": "npm:^6.3.0"
-    "@serfab/config-check": "npm:^2.5.0"
-    "@serfab/quereus-plugin-sereus": "npm:^2.5.0"
+    "@optimystic/db-core": "npm:^1.35.0"
+    "@optimystic/db-p2p": "npm:^1.35.0"
+    "@optimystic/quereus-plugin-crypto": "npm:^1.35.0"
+    "@optimystic/quereus-plugin-optimystic": "npm:^1.35.0"
+    "@quereus/quereus": "npm:^6.4.0"
+    "@serfab/config-check": "npm:^3.0.0"
+    "@serfab/quereus-plugin-sereus": "npm:^3.0.0"
     debug: "npm:^4.4.3"
     libp2p: "npm:^3.5.4"
     uint8arrays: "npm:^6.1.1"
-  checksum: 10c0/4737962b98cfff0177a688fb8d17b802b703b357d1db9fd38a93a1d2253581d50360cc26f45525b963ee33325e14d3096db1aa6f30d2da1409635918bc76ac72
+  checksum: 10c0/ce5d56c9855012311adb2bab7d5eae0324d61bb34e52f1b60ea5ce6a38e8583d229b6c45346468deee06dd590d2003f2bcb907e9fcc5238532e06418442e7141
   languageName: node
   linkType: hard
 
-"@serfab/cadre-notifier@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@serfab/cadre-notifier@npm:2.5.0"
+"@serfab/cadre-notifier@npm:3.0.0":
+  version: 3.0.0
+  resolution: "@serfab/cadre-notifier@npm:3.0.0"
   peerDependencies:
-    "@serfab/cadre-core": ^2.5.0
+    "@serfab/cadre-core": ^3.0.0
   peerDependenciesMeta:
     "@serfab/cadre-core":
       optional: true
-  checksum: 10c0/8a01f33d11a57d3ac659949a78c13f68cf47bb5d5ada1160b3639169d6330271fb2b0605913dd1aa6d03d0f478f2c2ca3df93df63c13a2fae00cdd94b6186a37
+  checksum: 10c0/23759b0a6f1f620b1a9ddccdeb32c8e6f151babb97e9088c50686a828a6f95cceab7551d732fd75b52e131ff996915b9338e7c488ce45957dccb8ffcbfa28ab4
   languageName: node
   linkType: hard
 
-"@serfab/cadre-rn@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@serfab/cadre-rn@npm:2.5.0"
+"@serfab/cadre-rn@npm:3.0.0":
+  version: 3.0.0
+  resolution: "@serfab/cadre-rn@npm:3.0.0"
   dependencies:
     "@libp2p/circuit-relay-v2": "npm:^4.2.13"
     "@libp2p/websockets": "npm:^10.1.21"
     "@noble/hashes": "npm:^2.0.0"
-    "@optimystic/db-p2p": "npm:^1.34.0"
-    "@optimystic/db-p2p-storage-rn": "npm:^1.34.0"
-    "@serfab/cadre-client": "npm:^2.5.0"
+    "@optimystic/db-p2p": "npm:^1.35.0"
+    "@optimystic/db-p2p-storage-rn": "npm:^1.35.0"
+    "@serfab/cadre-client": "npm:^3.0.0"
     "@ungap/structured-clone": "npm:^1.3.0"
     buffer: "npm:^6.0.3"
     event-target-polyfill: "npm:^0.0.4"
@@ -4420,13 +4440,13 @@ __metadata:
     web-streams-polyfill: "npm:^4.1.0"
   peerDependencies:
     "@craftzdog/react-native-buffer": ^6.1.2
-    "@serfab/cadre-core": ^2.5.0
+    "@serfab/cadre-core": ^3.0.0
     react-native: ">=0.79.0"
-    react-native-get-random-values: ^1.11.0
+    react-native-get-random-values: ^1.11.0 || ^2.0.0
     react-native-nitro-modules: ">=0.31.2"
     react-native-quick-base64: ">=3.0.0"
     react-native-quick-crypto: ^1.1.7
-    react-native-webrtc: ^124.0.6
+    react-native-webrtc: ">=124.0.6"
   peerDependenciesMeta:
     "@craftzdog/react-native-buffer":
       optional: true
@@ -4444,79 +4464,33 @@ __metadata:
       optional: true
     react-native-webrtc:
       optional: true
-  checksum: 10c0/e5e716a72391884e8ff5278d24adb981d78a6a8be3228e5ce3a01dfa9eaaaec8d66c8f458f96336c740bb5a7f2f3b5c07b4dc3f075580ea8f4f22a20992c2efd
+  checksum: 10c0/ddedb88349486c13fe9fdaf7c60b82499a64d9b3e95586525bf1913a8c41f8400a562cd171cca330741d1e9bed24258a6f371b25db5989719b4ec3c7a84be02e
   languageName: node
   linkType: hard
 
-"@serfab/cadre-rn@patch:@serfab/cadre-rn@npm%3A2.5.0#~/.yarn/patches/@serfab-cadre-rn-npm-2.5.0-b500b5fcef.patch":
-  version: 2.5.0
-  resolution: "@serfab/cadre-rn@patch:@serfab/cadre-rn@npm%3A2.5.0#~/.yarn/patches/@serfab-cadre-rn-npm-2.5.0-b500b5fcef.patch::version=2.5.0&hash=d72509"
-  dependencies:
-    "@libp2p/circuit-relay-v2": "npm:^4.2.13"
-    "@libp2p/websockets": "npm:^10.1.21"
-    "@noble/hashes": "npm:^2.0.0"
-    "@optimystic/db-p2p": "npm:^1.34.0"
-    "@optimystic/db-p2p-storage-rn": "npm:^1.34.0"
-    "@serfab/cadre-client": "npm:^2.5.0"
-    "@ungap/structured-clone": "npm:^1.3.0"
-    buffer: "npm:^6.0.3"
-    event-target-polyfill: "npm:^0.0.4"
-    readable-stream: "npm:^4.7.0"
-    uint8arrays: "npm:^6.1.1"
-    web-streams-polyfill: "npm:^4.1.0"
-  peerDependencies:
-    "@craftzdog/react-native-buffer": ^6.1.2
-    "@serfab/cadre-core": ^2.5.0
-    react-native: ">=0.79.0"
-    react-native-get-random-values: ^1.11.0
-    react-native-nitro-modules: ">=0.31.2"
-    react-native-quick-base64: ">=3.0.0"
-    react-native-quick-crypto: ^1.1.7
-    react-native-webrtc: ^124.0.6
-  peerDependenciesMeta:
-    "@craftzdog/react-native-buffer":
-      optional: true
-    "@serfab/cadre-core":
-      optional: true
-    react-native:
-      optional: true
-    react-native-get-random-values:
-      optional: true
-    react-native-nitro-modules:
-      optional: true
-    react-native-quick-base64:
-      optional: true
-    react-native-quick-crypto:
-      optional: true
-    react-native-webrtc:
-      optional: true
-  checksum: 10c0/a74a735dd845d97843f041a3a8f1a89f0980ca44c55ba945ec1d6116c49905a887794267f1879c8427520de35a151c0406e7e186217019404d76e6e5056b7d06
+"@serfab/config-check@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "@serfab/config-check@npm:3.0.0"
+  checksum: 10c0/f3fdad02d003fc25f0a4ad529447ab6a991807aa547c502bde58a889719d20550b9d74c28ac171c31bef1586a20f64d7d14abb9a91e899a330db4a2c333631fe
   languageName: node
   linkType: hard
 
-"@serfab/config-check@npm:^2.5.0":
-  version: 2.5.0
-  resolution: "@serfab/config-check@npm:2.5.0"
-  checksum: 10c0/c72eb32ef1e9fe3efc9aa69ba99b869cb2bfe08a0e3ce5bb5e110841fc95938e87bf925b5db11b8873f4c4f4c86d64d61b5c25ad7b3a0763c541fb4b05f768ec
-  languageName: node
-  linkType: hard
-
-"@serfab/quereus-plugin-sereus@npm:2.5.0":
-  version: 2.5.0
-  resolution: "@serfab/quereus-plugin-sereus@npm:2.5.0"
+"@serfab/quereus-plugin-sereus@npm:3.0.0":
+  version: 3.0.0
+  resolution: "@serfab/quereus-plugin-sereus@npm:3.0.0"
   dependencies:
     "@libp2p/circuit-relay-v2": "npm:^4.2.13"
     "@libp2p/interface": "npm:^3.3.0"
     "@libp2p/websockets": "npm:^10.1.21"
-    "@optimystic/db-core": "npm:^1.34.0"
-    "@optimystic/db-p2p": "npm:^1.34.0"
-    "@optimystic/db-p2p-storage-fs": "npm:^1.34.0"
-    "@optimystic/db-p2p-storage-web": "npm:^1.34.0"
-    "@optimystic/quereus-plugin-crypto": "npm:^1.34.0"
-    "@optimystic/quereus-plugin-optimystic": "npm:^1.34.0"
-    "@quereus/quereus": "npm:^6.3.0"
+    "@optimystic/db-core": "npm:^1.35.0"
+    "@optimystic/db-p2p": "npm:^1.35.0"
+    "@optimystic/db-p2p-storage-fs": "npm:^1.35.0"
+    "@optimystic/db-p2p-storage-web": "npm:^1.35.0"
+    "@optimystic/quereus-plugin-crypto": "npm:^1.35.0"
+    "@optimystic/quereus-plugin-optimystic": "npm:^1.35.0"
+    "@quereus/quereus": "npm:^6.4.0"
     debug: "npm:^4.4.3"
-  checksum: 10c0/4799d9ac805fdb255ae56a18dbee86d0261503c9493506a2695c2a648fb46d4a74c1a7d13d01c0e713df7f06ec75fd4429f7846c8fdeefbc157b65f862b6375d
+  checksum: 10c0/d7fa1c634c81c4c9d0cee926350b653d77dd5076f13fb08a337493eaa112be78d1613f6e79432a6f2d502e4ec45bde58642934bd805ff0b54ee786b126e8429f
   languageName: node
   linkType: hard
 
@@ -10299,12 +10273,13 @@ __metadata:
     "@noble/ciphers": "npm:^2.2.0"
     "@noble/curves": "npm:^2.2.0"
     "@noble/hashes": "npm:^2.0.0"
-    "@optimystic/db-core": "npm:1.34.0"
-    "@optimystic/db-p2p": "npm:1.34.0"
-    "@optimystic/db-p2p-storage-rn": "npm:1.34.0"
-    "@optimystic/quereus-plugin-crypto": "npm:1.34.0"
-    "@optimystic/quereus-plugin-optimystic": "npm:1.34.0"
-    "@quereus/quereus": "npm:6.3.0"
+    "@optimystic/db-core": "npm:1.35.0"
+    "@optimystic/db-p2p": "npm:1.35.0"
+    "@optimystic/db-p2p-storage-rn": "npm:1.35.0"
+    "@optimystic/quereus-plugin-crypto": "npm:1.35.0"
+    "@optimystic/quereus-plugin-optimystic": "npm:1.35.0"
+    "@optimystic/rn-leveldb": "patch:@optimystic/rn-leveldb@npm%3A3.12.0#~/.yarn/patches/@optimystic-rn-leveldb-npm-3.12.0-507683921a.patch"
+    "@quereus/quereus": "npm:6.4.0"
     "@react-native-async-storage/async-storage": "npm:^2.1.0"
     "@react-native-camera-roll/camera-roll": "npm:^7.10.2"
     "@react-native-clipboard/clipboard": "npm:^1.16.3"
@@ -10321,9 +10296,9 @@ __metadata:
     "@react-navigation/elements": "npm:^2.9.4"
     "@react-navigation/native": "npm:^7.1.19"
     "@react-navigation/native-stack": "npm:^7.6.2"
-    "@serfab/cadre-client": "npm:2.5.0"
-    "@serfab/cadre-core": "npm:2.5.0"
-    "@serfab/cadre-rn": "patch:@serfab/cadre-rn@npm%3A2.5.0#~/.yarn/patches/@serfab-cadre-rn-npm-2.5.0-b500b5fcef.patch"
+    "@serfab/cadre-client": "npm:3.0.0"
+    "@serfab/cadre-core": "npm:3.0.0"
+    "@serfab/cadre-rn": "npm:3.0.0"
     "@types/jest": "npm:^29.5.13"
     "@types/react": "npm:^19.2.0"
     "@types/react-test-renderer": "npm:^19.1.0"
@@ -10360,7 +10335,6 @@ __metadata:
     react-native-worklets: "npm:0.14.1"
     react-test-renderer: "npm:19.3.0"
     readable-stream: "npm:^3.6.2"
-    rn-leveldb: "patch:rn-leveldb@npm%3A3.11.1#~/.yarn/patches/rn-leveldb-npm-3.11.1-add1912081.patch"
     typescript: "npm:^5.8.3"
     uint8arrays: "npm:^6.1.1"
     web-streams-polyfill: "npm:^4.2.0"
@@ -12229,26 +12203,6 @@ __metadata:
   bin:
     rimraf: ./bin.js
   checksum: 10c0/5251a36053165d23248efec5077f9addc13ad7f742a02dcd9ac7adda9e208cbf7523901e96a9ca6c33059bd0b573b97eab3334cf1d9976cc5ddc8b3c24d9ddd7
-  languageName: node
-  linkType: hard
-
-"rn-leveldb@npm:3.11.1":
-  version: 3.11.1
-  resolution: "rn-leveldb@npm:3.11.1"
-  peerDependencies:
-    react: "*"
-    react-native: "*"
-  checksum: 10c0/cae970200a065ff16b93200362cd7fdec2ea91776f5d006e7c3c2a07057cbece11e8f919bbf0f1b1fd0891c5b3c1b360d9c18c767cc953c365400cd15700bb66
-  languageName: node
-  linkType: hard
-
-"rn-leveldb@patch:rn-leveldb@npm%3A3.11.1#~/.yarn/patches/rn-leveldb-npm-3.11.1-add1912081.patch":
-  version: 3.11.1
-  resolution: "rn-leveldb@patch:rn-leveldb@npm%3A3.11.1#~/.yarn/patches/rn-leveldb-npm-3.11.1-add1912081.patch::version=3.11.1&hash=4b9ca2"
-  peerDependencies:
-    react: "*"
-    react-native: "*"
-  checksum: 10c0/02679c7ca8b58ed00e984937aedd54fec1a93a7bc8dce556a93e8eedeec3e559513b77a0f71be545616c0a7740d871ce79a61840678cdf52c8bf1b4c2f2137bd
   languageName: node
   linkType: hard
 
