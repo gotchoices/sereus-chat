@@ -1488,11 +1488,32 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         off reaches the cadron with the deletion, a queued write: on the S7 over 2 minutes, so
         check 7 waits `TURN_OFF_SETTLE_MS` (accepted; sereus `docs/cadre/notifier.md`, limits).
 
+- [x] **Stack 2026-12-23: sereus 3.0.0, optimystic 1.35.0, quereus 6.4.0** (libp2p 3.5.6 and the
+      single-copy pins as before; sereus 3.0 did not move them). Branch `upgrade/sereus-3.0`.
+      - **A party upgrades together.** 3.0 migrates each machine's control database to schema 7 on
+        its first start, and an older release then refuses it; the engine id is `quereus@6.4.0`. The
+        cadre-host machines went first; every phone needs the new APK, with no way back to 2.5
+        short of wiping its data.
+      - **Native storage:** `rn-leveldb` → `@optimystic/rn-leveldb` 3.12.0 (a batch can wait for
+        the disk, so a commit survives a power cut once synced; write cost on the S7 not measured).
+        Its published `ios/Leveldb.mm` still uses `RCTCxxBridge`, gone in React Native 0.89, so
+        chat's iOS fix moved to a patch on the new package (`.yarn/patches/@optimystic-rn-leveldb-…`).
+        Report drafted, not filed: `apps/mobile/tmp/rn-leveldb-rn089-ios-issue.md`.
+      - **Dropped:** the cadre-rn patch (3.0 has the `Event.type` fix) and the cadre-client overlay.
+        Also in 3.0, automatically: the 30 s hibernate grace, cadron detail (`cadre.detail`).
+      - **API:** `claimNode` and `connectNode` return an `actionId` (the mock follows); 3.0's action
+        progress ("safe to close the app") is available and not yet used.
+      - **Checked:** stack suite as expected (14 checks); core, mobile and mobile-ns typecheck;
+        serchat builds; core 104 passed, 2 skipped, including a join through a claimed cadre member
+        with the inviter off. Not yet: an Android release build on a device, `pod install` and iOS.
+
 - [ ] **Waiting on upstream (check on every sereus release and every reply).** Each item says
       what to do when it lands.
-      - **sereus release after 2.5.0** carrying, from master, the cadre-rn `Event.type` fix
-        (8767cd57) and the background runner's 30 s hibernate grace (c487183f; automatic, no chat
-        change). Then: bump the stack (`use-stack.sh`), delete the cadre-rn patch, run the suite.
+      - **sereus release after 3.0.0** carrying cadre-client 9029189a: a slow read keeps the cadron
+        list (it emptied after the first detail view), a lighter `detail()`, addresses most useful
+        first. Then: bump the stack (`use-stack.sh`), run the suite.
+      - **`@optimystic/rn-leveldb` with the React Native 0.89 iOS fix** (report drafted in
+        `apps/mobile/tmp/rn-leveldb-rn089-ios-issue.md`). Then: drop chat's patch on it.
       - **sereus#95, the slow first notice** (S21): an extension's reads on a cadron are served from
         its own view while the phone is away (the gate is closed), and that view lacks a
         registration it helped commit until a read refreshes with the phone reachable. Measured:
