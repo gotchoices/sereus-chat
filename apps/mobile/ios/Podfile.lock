@@ -2401,7 +2401,7 @@ PODS:
     - ReactNativeDependencies
     - Yoga
     - ZIPFoundation
-  - rn-leveldb (3.11.1):
+  - rn-leveldb (3.12.0):
     - React-Core
   - RNCAsyncStorage (2.2.0):
     - hermes-engine
@@ -2926,7 +2926,7 @@ DEPENDENCIES:
   - ReactCommon/turbomodule/core (from `../node_modules/react-native/ReactCommon`)
   - ReactNativeDependencies (from `../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)
   - ReactNativeFileAccess (from `../node_modules/react-native-file-access`)
-  - rn-leveldb (from `../node_modules/rn-leveldb`)
+  - "rn-leveldb (from `../node_modules/@optimystic/rn-leveldb`)"
   - "RNCAsyncStorage (from `../node_modules/@react-native-async-storage/async-storage`)"
   - "RNCClipboard (from `../node_modules/@react-native-clipboard/clipboard`)"
   - RNKeychain (from `../node_modules/react-native-keychain`)
@@ -3145,7 +3145,7 @@ EXTERNAL SOURCES:
   ReactNativeFileAccess:
     :path: "../node_modules/react-native-file-access"
   rn-leveldb:
-    :path: "../node_modules/rn-leveldb"
+    :path: "../node_modules/@optimystic/rn-leveldb"
   RNCAsyncStorage:
     :path: "../node_modules/@react-native-async-storage/async-storage"
   RNCClipboard:
@@ -3184,7 +3184,7 @@ SPEC CHECKSUMS:
   JitsiWebRTC: b47805ab5668be38e7ee60e2258f49badfe8e1d0
   NitroModules: 1bc37a3fda659b918114f6c34855688e617496e5
   NitroSound: e6a382f17b42a4fb92e015a5461530f068027e53
-  QuickCrypto: 2ccff8029ed1ab4924847626c6969c7ab2a1fe90
+  QuickCrypto: 622504cec857452eb27aae2b5776ba148d4f1e34
   RCT-Folly: d173e541eeb78cad5c81011c1bbf62d5b86b9778
   RCTDeprecation: 5810b506f3302bbb2ea1c2445d8d41f13eacb14a
   RCTRequired: bae6bf8840dbb1daa979c57c534c958d8a63bc9d
@@ -3273,7 +3273,7 @@ SPEC CHECKSUMS:
   ReactCommon: 953ad389b681f008f8c929b11705bef782532f47
   ReactNativeDependencies: 0a738c857a038978517a576cad35e0bf3bd7b437
   ReactNativeFileAccess: f91ff282ed79fdcc8d73d769a5223cf2904615f8
-  rn-leveldb: bd115d71b28c8cebaed883dc92236a7a9700b59a
+  rn-leveldb: 31a22f2ab8204a8c0f9d503d9c84bb99c09e9d11
   RNCAsyncStorage: d9eb16de457091d779c647a7decd41e814e84a19
   RNCClipboard: 21757d64d52478a36f9f154bb7b60f03fd74f9cd
   RNKeychain: 9a8f76855e869e77511b9a59249174a60121dc8e

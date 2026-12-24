@@ -488,7 +488,7 @@ Done in steps, each type-checked and run on a phone.
         the Node test host.
       - `sereus/node-code.ts` is health's node-code reader and claim-failure
         sorter, ported. It is marked interim: two copies until sereus has a home
-        for it (#45). Not yet raised on #45.
+        for it (#45). (Moot: node codes now live in `@serfab/cadre-client`; the file is gone.)
       - Node test: a real claim of a node started with `claim: {secret, record}`,
         and a damaged code refused.
       - App: `cadre-ui/CadreManager` takes the model as a prop.
@@ -722,7 +722,7 @@ serchat profile is; and the steps below.
 - [ ] 7. Shared serchat config.
 - [ ] 8. The phone takes up what proved out.
 
-## Phase 7c — Tests across the family (planned 2026-10-13)
+## Phase 7c — Tests across the family (done 2026-10-13; 2b ongoing)
 
 Most testing is already outside `apps/mobile`: core contract tests with real nodes,
 `test/stack`, `test/devices`. What is missing is automated two-person scenarios and GUI
@@ -1505,13 +1505,25 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         progress ("safe to close the app") is available and not yet used.
       - **Checked:** stack suite as expected (14 checks); core, mobile and mobile-ns typecheck;
         serchat builds; core 104 passed, 2 skipped, including a join through a claimed cadre member
-        with the inviter off. Not yet: an Android release build on a device, `pod install` and iOS.
+        with the inviter off.
+      - **On the S21** (release APK, then a debug build): first run, claiming a sereus.net node
+        (its DNS name shown), My network and the cadron detail. Fixed from that review: addresses
+        by usefulness with a name before a bare IP, TCP ones labelled for other machines and kept
+        behind "Show more", duplicate connections merged, the host shown once on a card. The
+        profile lost email, phone and notes (never shared, never read). Merged to main 2026-12-23.
+      - **iOS (smoke test):** `pod install` (`Podfile.lock` names `@optimystic/rn-leveldb` 3.12.0);
+        a Release simulator build on Xcode 16.4 (this Mac is now on 16.4, iOS 18.6 runtime; it is an
+        Intel Mac, so simulator builds are x86_64); `phone-joins-serchat.mjs <simulator UDID>`
+        passes on an iPhone 16 Pro (iOS 18.3): first run, join through the link, both messages
+        crossed. Left for detailed iOS testing: voice, the camera, notifications, a device build.
 
 - [ ] **Waiting on upstream (check on every sereus release and every reply).** Each item says
       what to do when it lands.
-      - **sereus release after 3.0.0** carrying cadre-client 9029189a: a slow read keeps the cadron
-        list (it emptied after the first detail view), a lighter `detail()`, addresses most useful
-        first. Then: bump the stack (`use-stack.sh`), run the suite.
+      - **sereus release after 3.0.0** carrying cadre-client 9029189a and efd60090 (both on
+        master): a slow read keeps the cadron list (it emptied after the first detail view), a
+        lighter `detail()`, addresses most useful first and a name before a bare IP. Then: bump the
+        stack (`use-stack.sh`), run the suite, and check on the S21 that the list survives a slow
+        read.
       - **`@optimystic/rn-leveldb` with the React Native 0.89 iOS fix** (report drafted in
         `apps/mobile/tmp/rn-leveldb-rn089-ios-issue.md`). Then: drop chat's patch on it.
       - **sereus#95, the slow first notice** (S21): an extension's reads on a cadron are served from
@@ -1520,12 +1532,12 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         0 of 3 runs pass check 2 as shipped, 3 of 3 with a read on each presence message. Asked:
         let reads refresh past the commit gate, or refresh the view on a storage change.
         - **sereus#97** (log what an evaluation saw) and **sereus#98** (refresh on presence; 3 of 3 on
-          the S21): our PRs to cadre-notifier. When merged and released: nothing to change in chat;
-          the notifier rig's check 2 should pass on the S21.
+          the S21): our PRs to cadre-notifier, merged 2026-12-22 and released in 3.0.0. Left:
+          re-run the notifier rig on the S21; check 2 should now pass.
         - **The `private-extension` branch waits on #95's seam fix:** chat's private tables in an
           extension would be read stale on a machine whose gate is closed. Re-check, then merge.
-      - **sereus#93, the notifier's `saving` status** (our PR): if merged, a clock on the
-        Notifications card. It may be replaced by `settingsSavedStore` (below): close it then.
+      - ~~**sereus#93, the notifier's `saving` status**~~ (our PR) closed unmerged 2026-12-23;
+        action progress (below) covers it.
       - **sereus#76 and Nate's action-progress tickets** (`tickets/implement/action-progress-*`,
         `control-commit-durability-and-attribution`, `strand-founding-reported-as-an-action`,
         `invitation-reported-as-an-action`, `machine-added-reported-as-an-action`,
@@ -1576,8 +1588,11 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         the new release still needs it.
         - `@serfab/cadre-rn`: 0.89's own `Event` has a getter-only `type`, and `progress-events`
           (libp2p's dial progress) assigns it, so every dial failed ("could not reach the person
-          who invited you"). The polyfill adds a setter. Goes when cadre-rn carries the fix.
-        - `rn-leveldb` (iOS): `RCTCxxBridge` is gone; the runtime comes from the module's bridge.
+          who invited you"). The polyfill adds a setter. Dropped with sereus 3.0, which has the fix.
+        - `@optimystic/rn-leveldb` 3.12.0 (iOS; was `rn-leveldb` 3.11.1): `RCTCxxBridge` is gone;
+          the runtime comes from the module's bridge. Report drafted in `apps/mobile/tmp/`.
+        - `react-native-nitro-sound` (iOS): `.allowBluetoothHFP` (iOS 26 SDK) becomes
+          `.allowBluetooth`, so Xcode 16 compiles it.
         - `react-native-quick-base64`, `react-native-svg` (Android): pre-generated codegen calls
           the deprecated `invokeJavaMethod` overload, an error under `-Werror`.
         - `react-native-vision-camera` 4.7.3 (iOS): two Swift overrides lose their `!`
@@ -1587,8 +1602,10 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         and writes-away pass and the notifier scenario matches main's build (check 2 fails on both:
         the slow "notices on" above); iOS simulator join-and-talk (Release).
       - **The iOS workflow runs on demand only** (Actions → Build iOS → Run workflow), for
-        milestone builds; a local build on Xcode 16.2 needs `IPHONEOS_DEPLOYMENT_TARGET=16.0`
-        (nitro), which Xcode 16.4 or later does not.
+        milestone builds. A local build needs Xcode 16.4 or later (installed here 2026-12-23): on 16.2,
+        `IPHONEOS_DEPLOYMENT_TARGET=16.0` gets NitroModules past `CxxStdlib`, but the Swift
+        compiler then crashes on `react-native-nitro-sound` (tried 2026-12-23; rn-leveldb 3.12.0
+        with its patch compiled).
       - **Left:** a device build on iOS, the remaining major bumps above (none needed to build),
         and dropping the glog hook.
 
@@ -1629,9 +1646,10 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         suite's load (the cadron did not start the strand within 60 s, as once on 2.1.0) and
         passed 3 of 3 alone; `join-through-cadre-member`, which failed about half the time on
         sereus master before the release, passed 4 of 4. serchat builds; both apps typecheck.
-      - **Not yet:** the remote test against sereus.net, whose cadre-host is still 2.1.0.
+      - **Not yet:** the remote test against sereus.net, whose cadre-host is still 2.1.0. (Done on
+        2.3.0, below.)
       - **Notices (story 44)** wait for sereus's notifier release; the work so far is on the
-        `notifier` branches (chat and sereus).
+        `notifier` branches (chat and sereus). (Merged as PR #2; the notifier is on npm since 2.5.0.)
 
 - [x] **Stack 2026-12-06: sereus 2.1.0** (optimystic 1.31.0, quereus 5.8.0 as before). Every
       stack package from npm: `LOCAL_ONLY` is empty and the cadre-client tarball is gone.
@@ -2040,7 +2058,8 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         inserts into indexed tables no longer fail behind queued ones (#50). Reactivity is now
         cheap when idle (#48, #49), which may make `STRAND_REACTIVITY` worth turning on.
       - Native crypto (`setCryptoBackend`, Optimystic 1.21) is still not wired by sereus.
-        NativeScript storage still asks for sqlite `^3.5.0`, so our 4.1.0 resolution stays.
+        NativeScript storage still asks for sqlite `^3.5.0`, so our 4.1.0 resolution stays (gone
+        since Optimystic#38 closed, 2026-11-07).
       - Core 69/69, serchat unit 14/14, scenarios 3/3 synchronous and 3/3 `--offline`; all
         four apps type-check.
       - **sereus#55 verified fixed and closed** (see "Upstream bugs we live with").
@@ -2112,7 +2131,7 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
           gradually). The profile is block cloning and JSON (`structuredClone` 24%,
           `canonicalJson`, `decodeJson`). Nothing to file.
 
-- [ ] **Next (proposed 2026-10-30).** In order:
+- [x] **Next (proposed 2026-10-30; done 2026-11-03).** In order:
   - [x] *(Done 2026-11-02, apart from the refused-write banner, covered in Node, and the dev-only send-mode switch.)* **Phone pass on the S7**, RN on 1.20, offline mode, about an hour.
         - 2026-10-31, done: a waiting message keeps its mark and count across an app restart.
           This found a tracker bug, fixed in `delivery.ts`: a queue that cannot reach its
@@ -2141,8 +2160,9 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         - leaving with unsent messages asks first;
         - the Diagnostics send-mode switch, both ways, refused while writes are queued;
         - reaction marks.
-  - [ ] **Time sends on the S7** in both send modes, for sereus#51 (the kit's Hermes
-        `TextDecoder`/`structuredClone`, released in 1.19). Compare with the 1.18 numbers.
+  - [x] *(Moot 2026-12-23: sereus#51 fixed in 1.19; the stack is long past it.)* **Time sends on
+        the S7** in both send modes, for sereus#51 (the kit's Hermes `TextDecoder`/`structuredClone`,
+        released in 1.19). Compare with the 1.18 numbers.
   - [x] *(Done 2026-11-02: kept; see "Local workarounds to retire".)* **Re-measure the
         prepared-conversation workaround** on this stack (see "Local workarounds to retire").
   - [x] *(Done 2026-11-03: a spare S21+ `RFCR10M17LY`, Android 15, RN release, sereus 1.20.0, fresh data, public relay.)* **One RN run on the S21**: join and invitation times on a current phone.
@@ -2305,12 +2325,12 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         when 8 values of 256 KiB commit well under a second and 16 fit. Filed 2026-11-13.
         *Comment 2026-11-14:* on a slow link (phone on cellular, through the relay), a 3 MB
         transaction never commits (fixed time budget, whole-transaction retries). Asked that any
-        size just work: progress-based deadlines first. When it does, chat goes back to several
-        chunks per transaction (`CHUNKS_PER_TX` in `blob-store.ts`).
-      - **gotchoices/sereus#61**: formation never falls back to the relayed address when a
-        `/webrtc` address can't connect, so with WebRTC on a join fails wherever ICE fails.
-        Repro: `WEBRTC=1 ICE_FAIL=1 node test/stack/webrtc-phone-to-phone.mjs`. Filed 2026-11-14.
-        Fixed when that run forms over the relay. Until then chat keeps `WEBRTC` off.
+        size just work: progress-based deadlines first. When it does: faster native blob transfer
+        (chat no longer chunks files itself; `blob-store.ts` went on 2026-11-23).
+      - ~~**gotchoices/sereus#61**~~ **fixed in sereus 1.24.0, closed 2026-11-29**: dials go
+        through the relay first and WebRTC is only an upgrade. Chat still has `WEBRTC = false`
+        (`apps/mobile/src/data/config.ts`). Next: re-run
+        `WEBRTC=1 ICE_FAIL=1 node test/stack/webrtc-phone-to-phone.mjs`, then decide on turning it on.
       - ~~**gotchoices/Optimystic#54**~~ **fixed in optimystic 1.26.0, closed 2026-11-07.** The repro,
         exiting 50 / 100 / 200 ms into `stop()` with the app DDL pending, resumes in 6 of 6 runs,
         foreground and background (1.23: failed 8 of 8). A collection already blocked by an
@@ -2344,8 +2364,8 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         - reads during a write work, and see the uncommitted rows, as on 3.x;
         - the block store works end to end;
         - the app boots on databases written by 3.x.
-        The storage wrapper needed no code change. Results posted on Optimystic#38. Remove the
-        resolution once storage-ns accepts 4.x. Maybe retire `src/local-kv.ts` and
+        The storage wrapper needed no code change. Results posted on Optimystic#38, closed
+        2026-11-07; the resolution is gone and sqlite 4.1.0 is a plain dependency. Maybe retire `src/local-kv.ts` and
         `src/db-path.ts` then: 4.x opens a bare name in the databases folder. Not yet run: a
         long app session on 4.x with network traffic.
       - **NativeScript WebSocket patch** (`apps/mobile-ns/.yarn/patches/@valor-nativescript-websockets-*`).
@@ -2370,9 +2390,11 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
 
 Basic chat works. In order, stepping through one at a time:
 
-- [ ] **1. Real attachments over chunked blobs** (stories 20/21). Today the composer drops the
-      picked file (`consumePendingAttachment` is never called), and only the sender's local path
-      would travel, never the bytes. The design is `docs/blobs.md`.
+- [ ] **1. Attachments** (stories 20/21). Done on Android, on the stack's native blobs since
+      2026-11-23 (photos, files, video, voice, save and share, the size limit). Left: iOS voice and
+      several files in one message (below). The history follows; it began on chunked blobs:
+      today the composer drops the picked file (`consumePendingAttachment` is never called), and
+      only the sender's local path would travel, never the bytes. The design is `docs/blobs.md`.
       - chunked, content-addressed storage behind a `BlobStore` interface, written so it can
         switch to native Quereus/Optimystic blobs when they exist;
       - CLI first (`attach`, `fetch`), CLI-to-CLI tests, then the phone (needs a file library:
@@ -2550,10 +2572,10 @@ Basic chat works. In order, stepping through one at a time:
           - the photo crosses in 146–279 s.
 
           The S7 gets heavier with each run (a conversation per run).
-        - **Next:** sereus fixes the fallback (per-address budget, or the circuit address in
-          parallel); then find where the phone-to-phone time goes now that the link is direct (4 minutes for 1 MB against about 3 s in Node); then `WEBRTC` on. Across NATs that do not
+        - **Next:** ~~sereus fixes the fallback~~ (done in sereus 1.24.0: relay first, WebRTC as an
+          upgrade; re-run the `ICE_FAIL=1` repro); then find where the phone-to-phone time goes now that the link is direct (4 minutes for 1 MB against about 3 s in Node); then `WEBRTC` on. Across NATs that do not
           punch through, phones stay relayed unless the relays offer TURN.
-      - [ ] **Where the time goes: the network is not it** (2026-11-14, S21 ↔ serchat, relayed
+      - [x] *(Moot 2026-11-23: the chunked layer gave way to native blobs.)* **Where the time goes: the network is not it** (2026-11-14, S21 ↔ serchat, relayed
         through relay.sereus.org, `BENCH=1000000 FILE=… PHONE_FILE=1 node
         test/gui/phone-joins-serchat.mjs RFCR10M17LY`, phone built with `PERF_LOG`):
         - **The floor:** 1 MB of plain bytes over the strand's own connection, no database
@@ -2592,18 +2614,21 @@ Basic chat works. In order, stepping through one at a time:
           (`packages/strand-drive`, no screen yet). Same speeds as the prototype, with standard
           CIDs. Passes on the S21, the S7 and serchat, including sleep and wake. See
           `docs/strand-ipfs.md`. Open: the cadre membership hook, concurrent drive edits,
-          Arachnode placement.
+          Arachnode placement. (Superseded 2026-11-23: strand-ipfs and strand-blobs removed for
+          native blobs, tag `strand-files-ipfs-final`; the drive became relational.)
           - Tests: core 98/98, serchat unit 14/14, serchat scenarios 8/8. "A strand Bob left
             stays left" hung once in a slow full run and passed alone. The phone's Jest `App`
             suites fail on `main` too (no mock for react-native-keyboard-controller).
-      - [ ] Then the ~30 s from commit to the other side reading it.
-      - [ ] *(Superseded by the lines above.)* **Measure and report — now the main item:** large writes are slow, worst with a phone in
+      - [x] *(Moot 2026-11-23, native blobs.)* Then the ~30 s from commit to the other side reading it.
+      - [x] *(Superseded by the lines above.)* **Measure and report — now the main item:** large writes are slow, worst with a phone in
         the cohort: 0.56 MB/s CLI-to-CLI through a local relay; 112 s to commit 843 KB, and 204 s
         for 1 MB to arrive, phone with serchat over the public relay. Split the phone's side (base64
         file reads, sha-256 in JS on Hermes, journal writes) from the stack's (transaction size,
         relay throughput, cohort approval); then a repro for Optimystic if it's theirs.
-- [ ] **2. A shared drive per strand** (folders and files) on the same chunk layer. Story 23
-      drafted (in review).
+- [x] **2. A shared drive per strand** (folders and files), story 23. Done 2026-11-15 and on main;
+      its files moved to the stack's native blobs with the attachments (2026-11-23, "Files on the
+      stack's blobs"). Left are the small opens below and story 23's Open questions (how long a
+      file is kept by default, whether a manager can remove anyone's file).
       - [x] **Relational drive, chat's Drive screen and `serchat drive`** (2026-11-15, branch
         `strand-ipfs`). `packages/strand-drive` keeps folders and files as rows in the strand's
         database (sApp 0.5.0, a data wipe), files as blobs. Core `ChatModel.drive` (mock and
@@ -2623,11 +2648,10 @@ Basic chat works. In order, stepping through one at a time:
       `web-edge-platform.ts`), IndexedDB storage and slots, and Svelte over the core stores.
       Open question: protecting keys in a browser (the reference app stores them unencrypted).
 - [ ] **4. Small story gaps:**
-      - read position, minimal (a): timestamp-based cursor, saved on view (throttled), kept in
-        the private store; also fixes the divider, which compares random UUIDs;
-      - then (b): unread counts, mark unread;
+      - ~~read position, unread counts, mark unread~~ done 2026-12 (read marks across devices, the
+        read line; the "Unread:" commits);
       - mention picker; open reaction set; promote a member; swipe to archive; search filters;
-        MediaViewer save.
+        ~~MediaViewer save~~ (done 2026-12-18, story 21).
       - *(Considering, 2026-11-14; not in the stories yet.)* **Connection quality indicator:**
         - a simple level per member or conversation (good / slow / can't reach), computed in
           chat from recent delivery times and current reachability;
@@ -2670,7 +2694,8 @@ on top only if a second app can use it without forking (docs/app-family.md,
 
 **Not verified on devices yet**
 
-- [ ] Invite from a phone with no relay while a claimed public node is up: the panel stays away,
+- [ ] *(Likely done: fixed in sereus 2.0.0, and the S21 cadron-invite runs pass; confirm with one
+      phone-off run.)* Invite from a phone with no relay while a claimed public node is up: the panel stays away,
       the link names the node, and a second party joins and syncs through it. Then the same with
       the phone switched off after inviting.
       - **Tried 2026-11-30, blocked upstream (gotchoices/sereus#71).** A cadre-host cadron on a VPS
@@ -2698,7 +2723,8 @@ on top only if a second app can use it without forking (docs/app-family.md,
       - **A 1 GB VPS holds one cadre node beside cadre-host.** A second one ran it out of memory
         and cadre-host stayed down (an OOM kill exits 0, which its unit does not restart).
 
-**Getting it to other apps** — options, in the order recommended:
+**Getting it to other apps** — settled: option 2. cadre-client lives in sereus as
+`@serfab/cadre-client` (on npm) and chat's copy is gone (f5e77d3). The options as weighed:
 
 1. **Link it, now.** Health and taleus live in the same `ser/` workspace and already build
    against local clones, so each can depend on the built package by path — health's
@@ -2718,12 +2744,14 @@ on top only if a second app can use it without forking (docs/app-family.md,
    cadre-core peer range in step with sereus's weekly releases, and a package that may drift
    from where sereus goes.
 
-- [ ] Health adopts it through a `CadreHost` over its own `CadreService` (it builds its node
+- [ ] *(Started: health's `src/cadre/client.ts` uses `@serfab/cadre-client`; how complete is
+      unchecked.)* Health adopts it through a `CadreHost` over its own `CadreService` (it builds its node
       by hand), replacing `src/cadre/nodeCode*` and the logic in `SereusConnections`.
-- [ ] Taleus adopts it through `edgeNodeHost(phone)` (it uses `createPhoneNode`), replacing
+- [ ] *(Started: taleus depends on `@serfab/cadre-client` 2.5.0; how complete is unchecked.)*
+      Taleus adopts it through `edgeNodeHost(phone)` (it uses `createPhoneNode`), replacing
       the Mode C stubs in `taleus-model/src/engine/local.ts` with real calls.
 - [ ] Decide layer 2 from what health and taleus needed (props vs a fork).
-- [ ] Sereus issue offering the package (draft in `apps/mobile/tmp/` first).
+- [x] Sereus issue offering the package. (Done otherwise: the package is in sereus.)
 - [ ] Fill the gaps against reference-app-rn, in the package not in an app: join an existing
       cadre and the first-launch question; cadre invitations and join approvals; owner keys
       beyond backup (list, import, remove, grants); `planMachineRemoval` / `removeMachine`; the
@@ -2732,12 +2760,12 @@ on top only if a second app can use it without forking (docs/app-family.md,
 ## Phase 8 — Diagnostics and the Node harness
 
 - [x] The dev bridge is in `core/diagnostics` (done with Phase 7a).
-- [ ] Move the rest of `src/diagnostics/*` into `core/diagnostics` (`two-party-check`,
+- [x] *(Done 2026-10-13, Phase 7c step 3.)* Move the rest of `src/diagnostics/*` into `core/diagnostics` (`two-party-check`,
       `found-strand-check`, `handshake-cost`, `loop-lag`), over the host. The
       two-party checks get their second node from `createExtraNode`.
       `apps/mobile/src/host/` implements it with the node construction that
       `two-party-check` does today
-- [ ] Move the dev-bridge command set (`strands`, `send`, `arm`, `seen`,
+- [x] *(Done with Phase 7a.)* Move the dev-bridge command set (`strands`, `send`, `arm`, `seen`,
       `invite`, `accept`, `traffic`) into `core/diagnostics`; `apps/mobile`
       only installs it in development builds
 - [ ] Rework the `test/stack` harnesses that duplicate app logic
