@@ -22,25 +22,28 @@ OUT="$ROOT/.local-packages"
 MANIFEST="$OUT/overlay.json"
 [ -f "$MANIFEST" ] || exit 0
 
-# "<clone> <package dir> <tarball>" per overlaid package.
+# "<clone> <clone root> <package dir> <tarball>" per overlaid package; the clone root is the one
+# use-stack.sh recorded (ser/<clone>, or the SEREUS checkout it was given).
 entries=$(python3 -c '
-import json, sys
+import json, os, sys
 m = json.load(open(sys.argv[1]))
 for e in m["packages"].values():
-    print(e["clone"].split("/")[0], e["clone"], e["tarball"])
-' "$MANIFEST")
+    clone, rest = e["clone"].split("/", 1)
+    root = m["clones"][clone].get("path") or os.path.join(sys.argv[2], clone)
+    print(clone, root, os.path.join(root, rest), e["tarball"])
+' "$MANIFEST" "$SER")
 
 built=""
-while read -r clone dir tarball; do
+while read -r clone root dir tarball; do
   [ -n "$clone" ] || continue
-  [ -f "$SER/$dir/package.json" ] || { echo "missing $SER/$dir (clone $clone beside chat; ser/pull-stack.sh)" >&2; exit 1; }
+  [ -f "$dir/package.json" ] || { echo "missing $dir (clone $clone beside chat; ser/pull-stack.sh)" >&2; exit 1; }
   case " $built " in
     *" $clone "*) ;;
-    *) echo "==> build $clone ($(git -C "$SER/$clone" branch --show-current)@$(git -C "$SER/$clone" rev-parse --short HEAD))"
-       (cd "$SER/$clone" && yarn build >/dev/null)
+    *) echo "==> build $clone at $root ($(git -C "$root" branch --show-current)@$(git -C "$root" rev-parse --short HEAD))"
+       (cd "$root" && yarn build >/dev/null)
        built="$built $clone" ;;
   esac
   echo "==> pack $dir"
-  (cd "$SER/$dir" && yarn pack --out "$OUT/$tarball" >/dev/null)
+  (cd "$dir" && yarn pack --out "$OUT/$tarball" >/dev/null)
   echo "    $OUT/$tarball"
 done <<< "$entries"

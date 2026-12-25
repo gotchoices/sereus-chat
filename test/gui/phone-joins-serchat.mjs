@@ -64,6 +64,13 @@ let notes = '';
 let code = 1;
 const ADB = join(process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk'), 'platform-tools/adb');
 const phoneLog = process.env.PHONE_LOG ? collectLogcat(ADB, DEVICE) : null;
+// A phone on wifi is usually not charging, so "stay awake" does nothing and a dark screen fails
+// every Maestro step: raise the screen timeout for the run, wake it, and put the value back after.
+const adb = (...args) => spawnSync(ADB, ['-s', DEVICE, ...args], { encoding: 'utf8' }).stdout ?? '';
+const screenTimeout = adb('shell', 'settings', 'get', 'system', 'screen_off_timeout').trim();
+adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', String(30 * 60_000));
+adb('shell', 'input', 'keyevent', '224');
+adb('shell', 'wm', 'dismiss-keyguard');
 try {
   log(`serchat: a profile with relay ${RELAY}`);
   const setUp = spawnSync(process.execPath, serchat('--wait', '30', 'profile', 'set', 'name=Serchat', ';', 'relay', 'add', RELAY), { encoding: 'utf8' });
@@ -215,6 +222,7 @@ try {
 } catch (err) {
   log(`FAIL: ${err instanceof Error ? err.message : String(err)}`);
 } finally {
+  if (/^\d+$/.test(screenTimeout)) adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', screenTimeout);
   idle?.kill('SIGINT');
   await new Promise(r => setTimeout(r, 3000));
   if (phoneLog) log(`phone log: ${await phoneLog.stop(process.env.PHONE_LOG)} lines in ${process.env.PHONE_LOG}`);

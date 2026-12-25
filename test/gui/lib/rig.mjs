@@ -19,10 +19,12 @@ export const CHAT = join(here, '../../..');
 export const SER = join(CHAT, '..');
 export const FLOWS = join(here, '../flows');
 export const SERCHAT = join(CHAT, 'apps/cli/dist/serchat.js');
-/** cadre-cli from the sereus clone, so a branch's cadron is what runs (CADRE overrides). */
-export const CADRE = process.env.CADRE ?? join(SER, 'sereus/packages/cadre-cli/dist/bin/cadre.js');
-/** The notifier package a rig cadron loads, from the same clone. */
-export const NOTIFIER_NODE = join(SER, 'sereus/packages/cadre-notifier/dist/node/index.js');
+/** The sereus checkout the rig's cadrons run from (SEREUS overrides, e.g. a branch's worktree). */
+const SEREUS = process.env.SEREUS ?? join(SER, 'sereus');
+/** cadre-cli from that checkout, so a branch's cadron is what runs (CADRE overrides). */
+export const CADRE = process.env.CADRE ?? join(SEREUS, 'packages/cadre-cli/dist/bin/cadre.js');
+/** The notifier package a rig cadron loads, from the same checkout (NOTIFIER overrides). */
+export const NOTIFIER_NODE = process.env.NOTIFIER ?? join(SEREUS, 'packages/cadre-notifier/dist/node/index.js');
 export const RELAY_ADDR = process.env.RELAY_ADDR ?? '/dns4/relay.sereus.org/tcp/4011/ws/p2p/12D3KooWMD7E7UH4rkCqiFE69n7FNqrKo1Xx3yDUU8JvwtaH39bD';
 const SDK = process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk');
 const ADB = join(SDK, 'platform-tools/adb');
@@ -139,7 +141,7 @@ export class Device {
   }
   open(link) { this.adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', link, this.appId); }
   /** Bring the app to the front (the person comes back). */
-  front() { this.adb('shell', 'monkey', '-p', this.appId, '-c', 'android.intent.category.LAUNCHER', '1'); }
+  front() { this.awake(); this.adb('shell', 'monkey', '-p', this.appId, '-c', 'android.intent.category.LAUNCHER', '1'); }
   /** Leave the app (the person presses Home). */
   home() { this.adb('shell', 'input', 'keyevent', 'HOME'); }
   wipe() { this.adb('shell', 'pm', 'clear', this.appId); }
@@ -148,9 +150,21 @@ export class Device {
     this.adb('shell', 'input', 'keyevent', '224');
     this.adb('shell', 'wm', 'dismiss-keyguard');
   }
+  /**
+   * Keeps the screen on for a run: a phone on wifi is usually not charging, so "stay awake" does
+   * nothing, and a dark screen fails every Maestro step. Raises the screen timeout and returns
+   * what puts the phone's own value back (call it in the run's cleanup).
+   */
+  keepAwake(ms = 30 * 60_000) {
+    const before = this.adb('shell', 'settings', 'get', 'system', 'screen_off_timeout').trim();
+    this.adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', String(ms));
+    this.awake();
+    return async () => { if (/^\d+$/.test(before)) this.adb('shell', 'settings', 'put', 'system', 'screen_off_timeout', before); };
+  }
   install(apk) { return this.adb('install', '-r', apk); }
   /** Run a Maestro flow; returns its exit status. Values are passed with -e and never printed. */
   flow(name, vars = {}) {
+    this.awake();
     const r = spawnSync('maestro', ['--device', this.serial, 'test', join(FLOWS, name), ...Object.entries(vars).flatMap(([k, v]) => ['-e', `${k}=${v}`])], { env: ENV, encoding: 'utf8' });
     if (r.status !== 0) log(`flow ${name} failed: ${(r.stdout ?? '').split('\n').filter((l) => /FAILED|Error/.test(l)).slice(-3).join(' | ').replace(/sereus-join:\S+/g, '<code>')}`);
     return r.status;
@@ -202,14 +216,17 @@ export async function setUpDevice(dev, { name, cadron }) {
     setUp = dev.flow('rn-setup.yaml', { NAME: name, RELAY: encodeURIComponent(RELAY_ADDR) }) === 0;
   }
   if (!setUp) throw new Error('setup flow failed twice');
-  if (cadron) {
-    if (dev.flow('rn-enter-node-code.yaml', { CODE: cadron.code() }) !== 0) throw new Error('could not enter the node code');
-    for (let i = 0; i < 10 && !dev.texts().some((t) => /^add$/i.test(t)); i++) { dev.tapId('cadre-node-code-next'); await sleep(3000); }
-    dev.tapText('ADD');
-    if (!await dev.waitFor((xml) => /Machine added/.test(xml), 180_000)) throw new Error('the device did not claim its cadron');
-    dev.tapText('OK');
-    if (await dev.waitFor((xml) => /NOT NOW/i.test(xml), 15_000)) dev.tapText('NOT NOW');
-  }
+  if (cadron) await claimCadron(dev, cadron);
+}
+
+/** The device claims `cadron` through My network (paste its code, Next, Add); a notices offer is declined. */
+export async function claimCadron(dev, cadron) {
+  if (dev.flow('rn-enter-node-code.yaml', { CODE: cadron.code() }) !== 0) throw new Error('could not enter the node code');
+  for (let i = 0; i < 10 && !dev.texts().some((t) => /^add$/i.test(t)); i++) { dev.tapId('cadre-node-code-next'); await sleep(3000); }
+  dev.tapText('ADD');
+  if (!await dev.waitFor((xml) => /Machine added/.test(xml), 180_000)) throw new Error(`the device did not claim ${cadron.name}`);
+  dev.tapText('OK');
+  if (await dev.waitFor((xml) => /NOT NOW/i.test(xml), 15_000)) dev.tapText('NOT NOW');
 }
 
 // ── A cadron run here ────────────────────────────────────────────────────────────────────────

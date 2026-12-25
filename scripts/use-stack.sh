@@ -26,6 +26,8 @@
 #            cadre-rn and the plugin). For working on a sereus branch before it is released;
 #            `.local-packages/overlay.json` records which packages, and the clone's branch and
 #            commit. `npm` drops the overlay. Re-run with --install after changing the clone.
+#            SEREUS=<dir> takes sereus's packages from that checkout (a branch's worktree)
+#            instead of ser/sereus.
 #
 # Only names already present in a consumer's dependency blocks are rewritten; an app
 # that does not use @serfab/cadre-rn does not gain it. The ser block and the libp2p
@@ -71,7 +73,8 @@ ROOT = os.environ['ROOT']
 MODE = os.environ['MODE']
 SER = os.path.dirname(ROOT)  # the ser/ folder holding the clones
 
-# name : (clone path under ser/, exact version, pinned in resolutions)
+# name : (clone path under ser/, exact version, pinned in resolutions: True, False, or
+#         'overlay' — only while overlaid, for a package not on npm yet)
 PACKAGES = collections.OrderedDict([
     ('@optimystic/db-core',                   ('optimystic/packages/db-core',                   '1.35.0', True)),
     ('@optimystic/db-p2p',                    ('optimystic/packages/db-p2p',                    '1.35.0', True)),
@@ -87,6 +90,8 @@ PACKAGES = collections.OrderedDict([
     ('p2p-fret',                              ('fret/packages/fret',                            '1.3.0',  True)),
     ('@serfab/cadre-client',                  ('sereus/packages/cadre-client',                  '3.0.0', True)),
     ('@serfab/cadre-notifier',                ('sereus/packages/cadre-notifier',                '3.0.0', True)),
+    # Not on npm before the release carrying sereus#99; cadre-notifier depends on it there.
+    ('@serfab/cadre-task',                    ('sereus/packages/cadre-task',                    '3.0.0', 'overlay')),
 ])
 
 # Not on npm yet: in either mode, a tarball packed from the local clone by scripts/pack-local.sh
@@ -112,11 +117,13 @@ def git_info(clone_root):
         return r.stdout.strip()
     return {'branch': run('branch', '--show-current'), 'commit': run('rev-parse', '--short', 'HEAD'),
             'dirty': bool(run('status', '--porcelain', '--untracked-files=no'))}
+def clone_root(c):
+    return os.environ['SEREUS'] if c == 'sereus' and os.environ.get('SEREUS') else os.path.join(SER, c)
 if MODE == 'overlay':
     names = [resolve_short(x) for x in os.environ['OVERLAY'].split()]
     clones = sorted({PACKAGES[n][0].split('/')[0] for n in names})
     manifest = {'packages': {n: {'clone': PACKAGES[n][0], 'tarball': tarball_name(n)} for n in names},
-                'clones': {c: git_info(os.path.join(SER, c)) for c in clones}}
+                'clones': {c: {**git_info(clone_root(c)), 'path': clone_root(c)} for c in clones}}
     os.makedirs(os.path.dirname(OVERLAY_FILE), exist_ok=True)
     with open(OVERLAY_FILE, 'w') as f:
         json.dump(manifest, f, indent=2)
@@ -223,7 +230,7 @@ for rel, kind in consumers():
             (k, v) for k, v in res.items() if k not in PACKAGES and k not in COMPAT_PINS)
         new = collections.OrderedDict()
         for name, (_, _, in_res) in PACKAGES.items():
-            if in_res:
+            if in_res is True or (in_res == 'overlay' and name in LOCAL_ONLY):
                 new[name] = spec_for(rel, name, MODE)
         for name, (local_val, npm_val) in COMPAT_PINS.items():
             new[name] = local_val if MODE == 'local' else npm_val

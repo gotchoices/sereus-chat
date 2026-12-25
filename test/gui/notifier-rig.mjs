@@ -9,6 +9,10 @@
  *   REPEAT_6=<n> run check 6 (bring the app forward, leave, a message) n times
  *   CADRON_DEBUG=<namespaces>  the recipient cadron's DEBUG (default: extension host, strand activity)
  *   PHONE_LOG=<path>  the app's log (logcat, ReactNativeJS) for the run
+ *   SECOND=1     the device claims a second always-on cadron running the notifier: every notice
+ *                must come once (from either), and check 8 stops the one that sent and expects
+ *                the other to send (sereus#99: one machine of the party does it)
+ *   SEREUS=<dir> / CADRE / NOTIFIER  where the cadrons' cadre-cli and notifier come from (lib/rig.mjs)
  *
  * The cast, all but the device on this machine:
  *   - the device: the person, with a fresh cadre whose cadron ("recipient") runs the notifier
@@ -26,6 +30,7 @@
  *   5. A message within seconds of leaving is the person's own: no notice.
  *   6. Away again, later: a notice.
  *   7. Turned off: no notice.
+ *   8. (SECOND) The cadron that sent the last notice is stopped: the other sends the next one.
  *   Diagnostic: every send's result (a refused write is the strand's, not the notifier's).
  *
  * Needs the app installed (APK=…), Maestro, serchat built, and the sereus clone built on the
@@ -33,11 +38,16 @@
  */
 import { join } from 'node:path';
 import {
-  check, Device, log, logTo, note, NOTIFIER_NODE, ntfyCapture, setUpDevice, sleep, startCadron, startSerchat, summary, until,
+  check, claimCadron, Device, log, logTo, note, NOTIFIER_NODE, ntfyCapture, setUpDevice, sleep, startCadron, startSerchat, summary, until,
 } from './lib/rig.mjs';
 
 const DEVICE = process.argv[2] ?? '6a61c968';
 const QUICK = !!process.env.QUICK;
+const SECOND = !!process.env.SECOND;
+/** With two cadrons, how long after a notice to keep counting for a duplicate. */
+const DUPLICATE_MS = 20_000;
+/** With two cadrons and the one that sent stopped, how long the other may take. */
+const STOPPED_MS = 180_000;
 if (process.env.LOG) logTo(process.env.LOG);
 /** How soon a notice must come once a message is written while away. */
 const NOTICE_MS = 30_000;
@@ -73,6 +83,7 @@ async function enterAddress(device, url) {
 const noticesSince = (cap, at) => cap.since(at).filter((n) => !/^Test:/.test(n.json?.message ?? ''));
 
 try {
+  cleanup.push(dev.keepAwake());
   if (process.env.APK) { log('installing the app'); dev.install(process.env.APK); }
 
   // ── The cast ──
@@ -80,17 +91,31 @@ try {
   // https hosts, so a local capture server cannot stand in).
   const cap = await ntfyCapture();
   cleanup.push(() => cap.close());
-  const recipient = await startCadron({
-    name: 'recipient',
-    extensions: [{ module: NOTIFIER_NODE, options: { graceMs: 500 } }],
-    debug: process.env.CADRON_DEBUG ?? 'sereus:cadre:node-extension-host,sereus:cadre:strand-activity',
+  const notifierCadron = (name) => startCadron({
+    name,
+    // `slotMs` is how long a machine waits for the one ranked above it (cadre-task, sereus#99); it
+    // must cover replication between the cadrons, through the relay here. The package's default
+    // (4 s) unless RIG_SLOT_MS says otherwise; under 2 s the cadron warns at start.
+    extensions: [{ module: NOTIFIER_NODE, options: process.env.RIG_SLOT_MS ? { slotMs: Number(process.env.RIG_SLOT_MS) } : {} }],
+    debug: process.env.CADRON_DEBUG ?? 'sereus:cadre:node-extension-host,sereus:cadre:strand-activity,sereus:cadre:task*',
   });
+  const recipient = await notifierCadron('recipient');
   cleanup.push(() => recipient.stop());
-  // The cadron's own account (its presence reports and decisions), beside the run's log.
+  // The device's cadrons that run the notifier: one, or two with SECOND.
+  const mine = [recipient];
+  if (SECOND) {
+    const second = await notifierCadron('recipient2');
+    cleanup.push(() => second.stop());
+    mine.push(second);
+  }
+  /** Which of the device's cadrons logged sending a notice since `at`. */
+  const sentBy = (at) => mine.filter((c) => c.seen(/notice sent to /, at).length).map((c) => c.name);
+  // Each notifier cadron's own account (its presence reports and decisions), beside the run's log:
+  // <LOG>.recipient, and <LOG>.recipient2 with SECOND.
   if (process.env.LOG) {
     cleanup.push(async () => {
       const { writeFileSync } = await import('node:fs');
-      writeFileSync(`${process.env.LOG}.recipient`, recipient.lines.map((l) => `${new Date(l.at).toISOString()} ${l.text}`).join('\n'));
+      for (const c of mine) writeFileSync(`${process.env.LOG}.${c.name}`, c.lines.map((l) => `${new Date(l.at).toISOString()} ${l.text}`).join('\n'));
     });
   }
   const senderCadron = await startCadron({ name: 'sender' });
@@ -101,7 +126,8 @@ try {
 
   // ── The device: fresh, its cadron claimed ──
   await setUpDevice(dev, { name: 'Rig', cadron: recipient });
-  log('device set up; its cadron claimed');
+  for (const c of mine.slice(1)) await claimCadron(dev, c);
+  log(`device set up; ${mine.length === 1 ? 'its cadron' : `its ${mine.length} cadrons`} claimed`);
   if (process.env.PHONE_LOG) {
     // Streamed, not dumped, and restarted when it ends: a Maestro flow clears the buffer.
     const { spawn } = await import('node:child_process');
@@ -142,7 +168,7 @@ try {
     }
     const got = await until(() => cap.since(at).find((n) => /^Test:/.test(n.json?.message ?? '')), 30_000);
     dev.tapText('OK');
-    return { at, got, viaCadron: recipient.seen(/test notice for .*: sent/, at).length > 0 };
+    return { at, got, viaCadron: mine.some((c) => c.seen(/test notice for .*: sent/, at).length > 0) };
   };
   const first = await testNotice();
   check('1a. a test notice before notices are on arrives (from the device)', first.got, first.got ? `${((first.got.at - first.at) / 1000).toFixed(1)} s` : `none; screen: ${dev.texts().slice(0, 6).join(' | ')}`);
@@ -154,7 +180,7 @@ try {
   // The cadron starts the package once the party's new extension row reaches it through the
   // control database (its activation pass also retries every 60 s): a precondition, timed.
   const savedAt = Date.now();
-  const activeAt = await until(async () => ((await recipient.extensionState('notifier')) === 'active' ? Date.now() : null), 300_000, 2000);
+  const activeAt = await until(async () => ((await Promise.all(mine.map((c) => c.extensionState('notifier')))).every((st) => st === 'active') ? Date.now() : null), 300_000, 2000);
   note('cadron notifier active', activeAt ? `${((activeAt - savedAt) / 1000).toFixed(1)} s after notices were turned on` : 'not within 300 s');
   if (!activeAt) throw new Error('the cadron\'s notifier did not become active');
   // Again, now through the cadron: Change, the same address, Send a test, Back.
@@ -183,18 +209,31 @@ try {
     if (!r.ok) log(`send ${label} refused: ${r.error}`);
     return { at: Date.now(), ...r };
   };
-  const expectNotice = async (name) => {
+  const expectNotice = async (name, waitMs = NOTICE_MS) => {
     const s = await send(name);
-    const got = await until(() => noticesSince(cap, s.at)[0], NOTICE_MS);
+    const got = await until(() => noticesSince(cap, s.at)[0], waitMs);
     // A missing notice the cadron tried to send says why (a service refusing it, say).
-    const failed = got ? [] : recipient.seen(/notice to .* failed: /, s.at).map((l) => l.text.replace(/^.*failed: /, ''));
-    return check(name, s.ok && got, !s.ok ? 'the message was not written' : got ? `${((got.at - s.at) / 1000).toFixed(1)} s after the message` : `none within ${NOTICE_MS / 1000} s${failed.length ? `; the cadron's send failed: ${failed[0]}` : ''}`);
+    const failed = got ? [] : mine.flatMap((c) => c.seen(/notice to .* failed: /, s.at)).map((l) => l.text.replace(/^.*failed: /, ''));
+    let extra = '';
+    let once = true;
+    if (got && SECOND) {
+      // Two cadrons run the notifier: one of them sends, once.
+      await sleep(DUPLICATE_MS);
+      const all = noticesSince(cap, s.at);
+      once = all.length === 1;
+      extra = `; ${all.length} notice(s) in ${DUPLICATE_MS / 1000 + (got.at - s.at) / 1000 | 0} s, sent by ${sentBy(s.at).join(' and ') || '(no log line)'}`;
+    }
+    check(name, s.ok && got && once, !s.ok ? 'the message was not written' : got ? `${((got.at - s.at) / 1000).toFixed(1)} s after the message${extra}` : `none within ${waitMs / 1000} s${failed.length ? `; the cadron's send failed: ${failed[0]}` : ''}`);
+    return { ok: !!(s.ok && got && once), at: s.at };
   };
   const expectQuiet = async (name) => {
     const s = await send(name);
     await sleep(QUIET_MS);
     const got = noticesSince(cap, s.at);
-    const why = recipient.seen(/notice skipped .*: (\S+)/, s.at).map((l) => l.text.match(/: (\S+)$/)?.[1]).filter(Boolean);
+    // Up to 3.0 a repeat is "notice skipped …: already-notified"; on cadre-task (sereus#99) it is
+    // "notice for … already sent since its last visit".
+    const why = mine.flatMap((c) => c.seen(/notice skipped .*: (\S+)|notice for .* already sent/, s.at))
+      .map((l) => (/already sent/.test(l.text) ? 'already-notified' : l.text.match(/: (\S+)$/)?.[1])).filter(Boolean);
     return check(name, s.ok && got.length === 0, !s.ok ? 'the message was not written' : got.length ? `${got.length} notice(s)` : `none; skipped: ${[...new Set(why)].join(', ') || '(not evaluated)'}`);
   };
 
@@ -211,7 +250,7 @@ try {
   // ── 4. back in the app: heard, and no notice ──
   const backAt = Date.now();
   dev.front();
-  const heard = await until(() => recipient.seen(/is in the app/, backAt)[0], PRESENCE_MS);
+  const heard = await until(() => mine.map((c) => c.seen(/is in the app/, backAt)[0]).find(Boolean), PRESENCE_MS);
   check('4a. back in the app: the cadron hears it', heard, heard ? `${((heard.at - backAt) / 1000).toFixed(1)} s` : `not within ${PRESENCE_MS / 1000} s`);
   await sleep(5000);
   await expectQuiet('4b. in the app: no notice');
@@ -229,6 +268,29 @@ try {
       dev.home();
       await sleep(AWAY_MS);
       await expectNotice(`6${process.env.REPEAT_6 ? `.${i + 1}` : ''}. away again: a notice`);
+    }
+
+    // ── 8. (SECOND) the cadron that sent stops: the other sends ──
+    if (SECOND) {
+      dev.front();
+      await sleep(8000);
+      dev.home();
+      await sleep(AWAY_MS);
+      const before = await expectNotice('8a. away, both cadrons up: one notice');
+      const sender = mine.find((c) => sentBy(before.at).includes(c.name));
+      if (!sender) {
+        check('8b. the cadron that sent is stopped: the other sends', false, 'no cadron logged sending 8a');
+      } else {
+        await sender.stop();
+        log(`stopped ${sender.name}, which sent 8a`);
+        dev.front();
+        await sleep(8000);
+        dev.home();
+        await sleep(AWAY_MS);
+        // The stopped machine is still a member, ranked as before: the other waits out its turn.
+        const after = await expectNotice(`8b. ${sender.name} stopped: the other sends (within ${STOPPED_MS / 1000} s)`, STOPPED_MS);
+        note('8b sender', sentBy(after.at).join(' and ') || '(no log line)');
+      }
     }
 
     // ── 7. turned off: none ──
