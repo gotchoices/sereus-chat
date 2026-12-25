@@ -1517,13 +1517,61 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         passes on an iPhone 16 Pro (iOS 18.3): first run, join through the link, both messages
         crossed. Left for detailed iOS testing: voice, the camera, notifications, a device build.
 
+- [x] **Stack 2026-12-25: sereus 3.0.2, libp2p 3.6.0** (peer-collections 7.0.36; optimystic 1.35.0
+      and quereus 6.4.0 unchanged). Branch `upgrade/sereus-3.0.2`. The cadre-host machines were
+      already on 3.0.2.
+      - **In 3.0.2:**
+        - the cadre-client fixes from the S21 review (a slow read keeps the cadron list, a lighter
+          `detail()`, names before bare IPs);
+        - the notifier on `@serfab/cadre-task` (sereus#99, #100). Its tables changed (schema 2), so
+          a phone and its cadrons should be on 3.0.1 or later together. cadre-task is pinned in
+          `use-stack.sh` for a single copy.
+      - **Checked:** stack suite as expected (14 checks); core, mobile and mobile-ns typecheck;
+        serchat builds. Core 100 passed, 2 skipped, 4 failed: `file-transient`,
+        `join-from-another-network` (2) and `join-through-cadre-member`, every one a join or a read
+        answered by a cadron with the inviter off. **Not a regression:** run alone four times each
+        on the same Mac, 3.0.2 lost 4 of 24 test runs and 3.0.0 lost 5 of 24. Being isolated:
+        see "Joins through a cadron, intermittent" below.
+      - **On the S21** (debug-keyed release APK; cadrons from npm 3.0.2, as on sereus.net): the
+        notifier rig 9 of 9 with one cadron, and join-and-talk passes.
+
+- [x] **The notifier with two cadrons (2026-12-23 to 25).** The rig gained `SECOND=1`: two notifier
+      cadrons, duplicate counting, and check 8, which stops the cadron that sent. On the S21:
+      - **Sereus 3.0 with one cadron:** 9 of 9, including check 2, so sereus#98 works.
+      - **Two cadrons (cadre-task as in 3.0.1/3.0.2):** notices sent twice, and none in 8b. This
+        was reported with a unit repro and fixes (`tmp/notifier-two-machines/`). The cadre-task
+        session fixed it in three commits on sereus `cadre-task`: e2afaea3, 590ce9a3, 3d9f0b53.
+      - **3d9f0b53 (cadrons) and e2afaea3 (phone):** **11 of 11, twice.** One notice each time; in
+        8b the surviving cadron sent in 2 to 6 s. Nothing for the phone changes after e2afaea3; the
+        app needs no code change.
+      - **Rig lessons:**
+        - the notifier's slot must cover replication between cadrons (the 4 s default);
+        - a phone on wifi does not charge, so the rigs keep the screen on themselves;
+        - Gradle does not notice `node_modules` changes, so an overlay APK needs
+          `:app:createBundleReleaseJsAndAssets --rerun`.
+
+- [ ] **Joins through a cadron, intermittent (found 2026-12-25).** A join answered by the
+      inviter's cadron while the inviter is off fails about 1 time in 5 on a loaded Mac
+      (`join-host-busy`). It fails for one of two reasons:
+      - `host-strand-not-running`: the cadron's copy of the strand stays "syncing", held by the
+        first-sync gate;
+      - `host-strand-invite-refused`: the strand runs, but the cadron refuses the join's write.
+
+      The inviter's "ready to hand out" signal, a commit held by another machine, does not mean the
+      cadron can run the strand and answer a join alone. The cadron's strand state when the inviter
+      stops is not the condition: forced stops while it was "starting" or "syncing" still joined, 3
+      of 3. Likely it is which data had reached the cadron: the invitation's row in the control
+      database, or every strand table. Diagnostic:
+      `STOP=held|active|window npx vitest run src/sereus/member-start-alone.diag.test.ts`
+      (packages/core). Next: control replication to make it fail every time, then report to sereus.
+
 - [ ] **Waiting on upstream (check on every sereus release and every reply).** Each item says
       what to do when it lands.
-      - **sereus release after 3.0.0** carrying cadre-client 9029189a and efd60090 (both on
-        master): a slow read keeps the cadron list (it emptied after the first detail view), a
-        lighter `detail()`, addresses most useful first and a name before a bare IP. Then: bump the
-        stack (`use-stack.sh`), run the suite, and check on the S21 that the list survives a slow
-        read.
+      - **The sereus release after 3.0.2 carrying `cadre-task` (3d9f0b53 or later):** the notifier
+        with two cadrons, one notice and a sender when one is down. Then: bump `use-stack.sh`, run
+        the suite, rebuild the APK, and run `SECOND=1 node test/gui/notifier-rig.mjs` on the S21.
+        Phones and cadrons should move together: a new cadron refuses an older app's presence
+        message, which now carries the phone's time.
       - **`@optimystic/rn-leveldb` with the React Native 0.89 iOS fix** (report drafted in
         `apps/mobile/tmp/rn-leveldb-rn089-ios-issue.md`). Then: drop chat's patch on it.
       - **sereus#95, the slow first notice** (S21): an extension's reads on a cadron are served from
@@ -1531,9 +1579,8 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         registration it helped commit until a read refreshes with the phone reachable. Measured:
         0 of 3 runs pass check 2 as shipped, 3 of 3 with a read on each presence message. Asked:
         let reads refresh past the commit gate, or refresh the view on a storage change.
-        - **sereus#97** (log what an evaluation saw) and **sereus#98** (refresh on presence; 3 of 3 on
-          the S21): our PRs to cadre-notifier, merged 2026-12-22 and released in 3.0.0. Left:
-          re-run the notifier rig on the S21; check 2 should now pass.
+        - **sereus#97** (log what an evaluation saw) and **sereus#98** (refresh on presence): our PRs
+          to cadre-notifier, released in 3.0.0. Confirmed on the S21 on 2026-12-24: check 2 passes.
         - **The `private-extension` branch waits on #95's seam fix:** chat's private tables in an
           extension would be read stale on a machine whose gate is closed. Re-check, then merge.
       - ~~**sereus#93, the notifier's `saving` status**~~ (our PR) closed unmerged 2026-12-23;
