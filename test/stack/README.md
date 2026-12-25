@@ -18,6 +18,8 @@ node test/stack/run.mjs found        # the checks whose name contains "found"
 - **Expected failures:** `expect: "fail"` marks behaviour the stack does not have yet, with the issue
   that tracks it. The run fails when any check does something other than expected, including such a
   check passing: then the stack has changed, so drop the mark and revisit what chat does about it.
+  A check that also exits non-zero when its rig fails names its expected failure's code (`failExit`),
+  so a broken rig is reported as one, not as the expected failure.
 - **Relays:** checks that need one get it on loopback, in the runner's process (`local-relay.mjs`).
 - **Writing a check:** use only the stack's packages (`solo-node.mjs` builds one node and a strand of
   a tiny sApp), state the question in the header, exit 1 when the answer is wrong and 2 or more when
@@ -122,6 +124,7 @@ support is settled, then retired.
 | `formation-cost.mjs` | Where founding and joining spend their time, step by step (wall vs CPU; `RELAY_ADDR`, `FOUND_ONLY`, `MESSAGES`, `TRACE_SQL`); the repro in Optimystic#39 | — |
 | `message-latency.mjs` | Where one message's time goes | `test/devices/devtime.mjs` (two devices or serchat) |
 | `owner-recovery.mjs` | Recovery with an offline backup owner key | — (serchat `cadre` commands, Phase 7b) |
+| `cadron-gate-alone.mjs` | Does a cadron left alone ever run a strand without a table the founder wrote? (sereus#101; probabilistic, a sweep of stop moments) | An exception to "only the stack's packages": it runs the core's `member-start-alone.diag.test.ts` (`STOP=sweep`) through vitest, for the core's test party and cadre member |
 | `slow-peer.mjs`, `contention-repro.sh`, `small-cohort-repro.sh` | Stalled peers, contention, two-machine cohorts | — |
 | `relay-reservation-cap.mjs`, `probe-services.mjs` | Relay limits; what a node exposes | — |
 | `cpu-cost.mjs`, `loop-hog.mjs`, `rn-timers.mjs`, `ws-latency.mjs`, `ws-trace.mjs` | Modules that model a device in Node (slow crypto, a starved loop, RN timers, link latency, socket tracing) | — (used by the scripts above) |

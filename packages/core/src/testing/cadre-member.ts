@@ -4,12 +4,12 @@
  * cadre-cli node. Listens on loopback WebSocket and holds a reservation on the test relay.
  */
 import { randomBytes } from 'node:crypto';
-import { CadreNode, encodeNodeClaimPayload, type CadreNodeConfig, type NodeClaimRecord } from '@serfab/cadre-core';
+import { askFormationReadiness, CadreNode, encodeNodeClaimPayload, type CadreNodeConfig, type NodeClaimRecord } from '@serfab/cadre-core';
 import { memoryNodeStorage, type OpenNodeStorage } from '@optimystic/db-p2p';
 import { generateKeyPair } from '@libp2p/crypto/keys';
 import { webSockets } from '@libp2p/websockets';
 import { circuitRelayTransport } from '@libp2p/circuit-relay-v2';
-import type { TestParty } from './node-host.js';
+import { until, type TestParty } from './node-host.js';
 
 export interface CadreMember {
   /** The member's node now: claiming restarts it, so read it each time. */
@@ -79,4 +79,34 @@ export async function claimCadreMember(relayAddr: string, owner: TestParty, log:
     directAddrs,
     stop: () => node.stop(),
   };
+}
+
+/**
+ * Until `member` says it could answer a redemption of `invitation` (an encoded token) now: the
+ * question cadre-client's readiness asks each machine an invitation names (cadre-core
+ * `askFormationReadiness`), so the moment an app shows "ready to hand out". The point at which an
+ * inviter may go away and leave the member to answer.
+ *
+ * Not `strand:commit-held`: a commit held elsewhere comes before the member can run the strand on
+ * its own, and an inviter that leaves then can leave it unable to answer (gotchoices/sereus#101).
+ */
+export async function untilAnswerable(inviter: TestParty, member: CadreMember, invitation: string, ms = 180_000): Promise<void> {
+  const { token } = inviter.node.decodeInvitation(invitation);
+  const control = inviter.node.getControlNode();
+  if (!control) throw new Error('the inviter has no control node');
+  const peer = { peerId: member.node.peerId!.toString() };
+  await until(async () => (await askFormationReadiness(control, peer, token).catch(() => null))?.outcome === 'answerable',
+    'the cadre member able to answer the invitation', ms);
+}
+
+/** Until the member's copy of `strandId` returns a row for `sql`: a write that has reached it. */
+export async function untilMemberHolds(member: CadreMember, strandId: string, sql: string, params: unknown[], what: string, ms = 120_000): Promise<void> {
+  await until(async () => {
+    const db = member.node.getStrands().get(strandId)?.database;
+    if (!db) return false;
+    try {
+      for await (const _row of db.getDatabase().eval(sql, params as never)) return true;
+    } catch { /* not readable yet */ }
+    return false;
+  }, what, ms);
 }

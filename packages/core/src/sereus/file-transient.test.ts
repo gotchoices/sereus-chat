@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes, createHash } from 'node:crypto';
 import { createTestParty, startRelay, until, type TestParty } from '../testing/node-host.js';
-import { claimCadreMember, type CadreMember } from '../testing/cadre-member.js';
+import { claimCadreMember, type CadreMember, untilMemberHolds } from '../testing/cadre-member.js';
 import type { Attachment } from '../model/index.js';
 
 function value<T>(result: { ok: true; value: T } | { ok: false; error: { kind: string; message: string } }): T {
@@ -122,8 +122,10 @@ describe("Alice's party has a cadre member", () => {
     const p = photo('member.jpg', 800_000);
     await bob.node.hibernateStrand(strandId);
     await send(alice, strandId, 'the cadre member keeps this', p.path);
-    // Let the write reach the cadre member, then Alice goes away.
-    await new Promise<void>(r => setTimeout(() => r(), 5000));
+    // The write reaches the cadre member, then Alice goes away. A fixed wait was too short under
+    // load; the member's own copy says when it holds the message.
+    await untilMemberHolds(member, strandId, 'select 1 from App.Message where Content = ?', ['the cadre member keeps this'],
+      'the message at the cadre member');
     await alice.node.hibernateStrand(strandId);
     const t0 = Date.now();
     await bob.node.wakeStrand(strandId);

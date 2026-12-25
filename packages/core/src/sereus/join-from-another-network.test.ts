@@ -18,7 +18,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestParty, startRelay, until, type TestParty } from '../testing/node-host.js';
-import { claimCadreMember, type CadreMember } from '../testing/cadre-member.js';
+import { claimCadreMember, untilAnswerable, type CadreMember } from '../testing/cadre-member.js';
 
 const PUBLIC_NAME = 'localhost';
 /** How long Carol gets to send once she has joined; the member answers on loopback in seconds. */
@@ -53,13 +53,12 @@ describe('a join from another network, answered by a cadron reachable only by it
 
   // Must pass: formation reaches the member by its public name, and admits Carol.
   it('Carol is admitted with Alice off', async () => {
-    const held = new Set<string>();
-    alice!.node.on('strand:commit-durability', d => { if (d.heldElsewhere) held.add(d.strandId); });
-    alice!.node.on('strand:commit-held', d => { held.add(d.strandId); });
     const inv = await alice!.model.invitations.create({ grantsInviteRight: false, visibility: 'private' });
     if (!inv.ok) throw new Error(`invitation: ${inv.error.kind}: ${inv.error.message}`);
     strandId = inv.value.strandId!;
-    await until(() => held.has(strandId), 'a commit of the strand held by the member', 180_000);
+    // Alice goes away once the member says it can answer, as an app's "ready to hand out" waits for;
+    // a commit merely held elsewhere comes earlier (gotchoices/sereus#101).
+    await untilAnswerable(alice!, member, inv.value.token);
 
     // The invitation names the member by its public address alone, as cadre-client's plan does for
     // a cadre-host cadron (`localhost` is a loopback name to that planner, so it is set here).

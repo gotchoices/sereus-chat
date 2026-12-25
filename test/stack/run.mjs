@@ -10,6 +10,8 @@
  * `expect: "fail"` states behaviour the stack does not have yet, with the issue that tracks it.
  * The run fails when any check does something other than expected, including such a check
  * passing: the stack has changed, so drop the mark and revisit what the app does about it.
+ * A check may name `failExit`, the exit code of its expected failure; any other non-zero exit is
+ * then reported as the rig failing, not as the expected failure.
  * Checks that need a relay get one on loopback, in this process (`local-relay.mjs`). Each
  * check's output goes to a log file, named in the summary.
  */
@@ -62,12 +64,15 @@ const rows = [];
 let mismatches = 0;
 for (const check of chosen) {
   const { code, ms, log } = await runOne(check, check.relay ? relay.addr : null);
-  const got = code === 0 ? 'pass' : 'fail';
+  // `failExit`: the one exit code that means the expected failure; any other non-zero is the rig
+  // failing, never counted as the expected failure.
+  const got = code === 0 ? 'pass' : check.failExit !== undefined && code !== check.failExit ? 'rig' : 'fail';
   const matches = got === check.expect;
   if (!matches) mismatches++;
   const verdict = matches
     ? (got === 'pass' ? 'ok' : `ok (expected to fail: ${check.issue})`)
-    : (got === 'pass' ? `NOW PASSES — ${check.issue} may be fixed: drop the mark` : `FAILED (exit ${code})`);
+    : (got === 'pass' ? `NOW PASSES — ${check.issue} may be fixed: drop the mark`
+      : got === 'rig' ? `RIG FAILED (exit ${code}): the check did not run to a verdict` : `FAILED (exit ${code})`);
   const line = `${matches ? '  ' : '✗ '}${check.script.padEnd(38)} ${String(Math.round(ms / 1000)).padStart(4)} s  ${verdict}`;
   console.log(line);
   rows.push({ ...check, got, code, ms, log });

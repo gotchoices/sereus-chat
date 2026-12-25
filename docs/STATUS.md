@@ -1550,20 +1550,31 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         - Gradle does not notice `node_modules` changes, so an overlay APK needs
           `:app:createBundleReleaseJsAndAssets --rerun`.
 
-- [ ] **Joins through a cadron, intermittent (found 2026-12-25).** A join answered by the
-      inviter's cadron while the inviter is off fails about 1 time in 5 on a loaded Mac
-      (`join-host-busy`). It fails for one of two reasons:
-      - `host-strand-not-running`: the cadron's copy of the strand stays "syncing", held by the
-        first-sync gate;
-      - `host-strand-invite-refused`: the strand runs, but the cadron refuses the join's write.
+- [x] **Joins through a cadron, intermittent: isolated, reported as sereus#101 (2026-12-25).** Core's
+      `file-transient`, `join-from-another-network` (2) and `join-through-cadre-member` (Carol)
+      failed about 1 run in 5 on a loaded Mac (`join-host-busy`), on 3.0.0 and 3.0.2 alike.
+      - **Cause:** they let the inviter go when a commit was merely held elsewhere
+        (`strand:commit-held`), or after a fixed 5 s. That is before the cadron can answer alone.
+        - **Mode A:** the cadron lacked a `Strand.Header` block, so its first-sync gate stays shut
+          for good (`host-strand-not-running`).
+        - **Mode B, sereus's bug:** the cadron lacked `Strand.Manager`. Once it was alone, its
+          first-sync gate opened on an empty or unreadable read, it ran without the row, and it
+          refused every join (`host-strand-invite-refused`).
+      - **Users are safe:** cadre-client readiness waits for the cadron to be answerable, so its gate
+        is open; stopping on readiness joins 4 of 4.
+      - **Chat's tests fixed:**
+        - the join tests wait for the cadron to answer `answerable` (`untilAnswerable`, cadre-core
+          `askFormationReadiness`);
+        - file-transient waits for the cadron to hold the message (`untilMemberHolds`).
 
-      The inviter's "ready to hand out" signal, a commit held by another machine, does not mean the
-      cadron can run the strand and answer a join alone. The cadron's strand state when the inviter
-      stops is not the condition: forced stops while it was "starting" or "syncing" still joined, 3
-      of 3. Likely it is which data had reached the cadron: the invitation's row in the control
-      database, or every strand table. Diagnostic:
-      `STOP=held|active|window npx vitest run src/sereus/member-start-alone.diag.test.ts`
-      (packages/core). Next: control replication to make it fail every time, then report to sereus.
+        24 of 24 runs pass.
+      - **Tracked in the stack suite:** `cadron-gate-alone.mjs`, `expect: "fail"`
+        (`failExit: 1`) against #101. It sweeps stop moments 0–140 ms after the commit is held,
+        a fresh inviter and cadron each, and fails on a cadron running without `Strand.Manager`;
+        it caught it 3 of 3 runs at +10 ms, about 2.5 minutes. The diagnostic:
+        `STOP=instant|ready|active|held|sweep npx vitest run src/sereus/member-start-alone.diag.test.ts`
+        (packages/core).
+      - **When #101 is fixed:** the stack check reports "NOW PASSES"; drop its mark.
 
 - [ ] **Waiting on upstream (check on every sereus release and every reply).** Each item says
       what to do when it lands.

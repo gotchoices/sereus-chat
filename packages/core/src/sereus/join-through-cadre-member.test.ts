@@ -11,7 +11,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestParty, startRelay, until, type TestParty } from '../testing/node-host.js';
-import { claimCadreMember, type CadreMember } from '../testing/cadre-member.js';
+import { claimCadreMember, untilAnswerable, type CadreMember } from '../testing/cadre-member.js';
 
 function value<T>(result: { ok: true; value: T } | { ok: false; error: { kind: string; message: string } }): T {
   if (!result.ok) throw new Error(`${result.error.kind}: ${result.error.message}`);
@@ -37,33 +37,15 @@ describe("a join answered by the inviter's cadre member while the inviter is off
   });
 
   it('Carol joins through an invitation naming only the cadre member', async () => {
-    // READY: by default wait only for what the inviter can see itself, as a phone must: a commit
-    // of the strand held by another machine (`strand:commit-held`, or `heldElsewhere`). The
-    // member may still be starting then, but it holds the strand's data and finishes starting
-    // without Alice. READY=member reads the member's own state instead (running, with the
-    // invitation's row). Merely LISTED is not enough: 4 of 5 joins then failed
-    // `host-strand-unavailable`, the member's runtime never live once Alice was gone.
-    const inviterOnly = process.env.READY !== 'member';
-    const held = new Set<string>();
-    alice.node.on('strand:commit-durability', (d) => { if (d.heldElsewhere) held.add(d.strandId); });
-    alice.node.on('strand:commit-held', (d) => { held.add(d.strandId); });
+    // The inviter goes away once the member says it can answer, the moment the invitation screen
+    // shows "ready to hand out" (cadre-client readiness). A commit merely held elsewhere comes
+    // earlier, and leaving then can leave the member unable to answer (gotchoices/sereus#101).
     const inv = value(await alice.model.invitations.create({ grantsInviteRight: false, visibility: 'private' }));
     const strandId = inv.strandId!;
     note(`invitation for strand ${strandId.slice(0, 8)}`);
-    if (inviterOnly) {
-      const t = Date.now();
-      await until(() => held.has(strandId), 'a commit of the strand held by another machine, seen by Alice', 180_000);
-      const inst = member.node.getStrands().get(strandId);
-      note(`inviter-side ready ${Date.now() - t} ms after the invitation; the member is then ${inst?.status ?? 'not running it'}, database ${!!inst?.database}`);
-    }
-
     const t0 = Date.now();
-    if (!inviterOnly) await until(async () => {
-      const inst = member.node.getStrands().get(strandId);
-      if (inst?.status !== 'active' || !inst.database) return false;
-      return (await member.node.getControlDatabase()?.queryFormationInvite(inv.id).catch(() => null)) != null;
-    }, 'the strand running and the invitation on the cadre member', 180_000);
-    note(`the member runs the strand and holds the invitation ${Date.now() - t0} ms after it was made`);
+    await untilAnswerable(alice, member, inv.token);
+    note(`the member can answer ${Date.now() - t0} ms after the invitation`);
 
     const decoded = alice.node.decodeInvitation(inv.token);
     const onlyMember = alice.node.encodeInvitation({ ...decoded, bootstrap: member.directAddrs() });
