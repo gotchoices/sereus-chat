@@ -1585,7 +1585,7 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         message, which now carries the phone's time.
       - **`@optimystic/rn-leveldb` with the React Native 0.89 iOS fix** (report drafted in
         `apps/mobile/tmp/rn-leveldb-rn089-ios-issue.md`). Then: drop chat's patch on it.
-      - **sereus#95, the slow first notice** (S21): an extension's reads on a cadron are served from
+      - **sereus#95 (open), the slow first notice** (S21): an extension's reads on a cadron are served from
         its own view while the phone is away (the gate is closed), and that view lacks a
         registration it helped commit until a read refreshes with the phone reachable. Measured:
         0 of 3 runs pass check 2 as shipped, 3 of 3 with a read on each presence message. Asked:
@@ -1596,13 +1596,16 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
           extension would be read stale on a machine whose gate is closed. Re-check, then merge.
       - ~~**sereus#93, the notifier's `saving` status**~~ (our PR) closed unmerged 2026-12-23;
         action progress (below) covers it.
-      - **sereus#76 and Nate's action-progress tickets** (`tickets/implement/action-progress-*`,
-        `control-commit-durability-and-attribution`, `strand-founding-reported-as-an-action`,
-        `invitation-reported-as-an-action`, `machine-added-reported-as-an-action`,
-        `cadre-client-action-progress`): one stored "how far has it got" record per action. Our
-        comments (via Discord): extension writes must feed `control-writes`, or chat's settings show
-        "saved" while still queued. When they land: a "reaching your machines" mark on a new strand
-        and on settings; the invitation screen keeps `invitationReadinessStore`, which moves onto it.
+      - **Action progress landed in sereus 3.0** (sereus#76 itself still open, for strand and
+        control-write durability). It gives one stored "how far has it got" record per action, and
+        cadre-client has `actionProgressStore`. `claimNode`/`connectNode` return an `actionId`, and
+        invitation readiness reads the invitation's action. **Chat uses only the readiness.** Left
+        for chat:
+        - a "reaching your machines" mark on a new strand and on settings;
+        - claim progress on My network.
+
+        Our earlier comment stands: extension writes must feed `control-writes`, or settings show
+        "saved" while still queued.
       - **Optimystic#63** (large-write cost) and **quereus#40** (native blobs): file transfer speed;
         see "Upstream bugs we live with".
       - **Library patches** (`apps/mobile/.yarn/patches/`, listed under React Native 0.89 below):
@@ -2531,8 +2534,9 @@ Basic chat works. In order, stepping through one at a time:
       - [ ] **iOS for voice:** `react-native-nitro-sound` crashes the Swift 6.0.3 compiler (Xcode 16.2)
         in its C++ interop with NitroModules, in Debug and Release; and it uses
         `.allowBluetoothHFP` (iOS 26 SDK), patched to `.allowBluetooth` so Xcode 16 can compile it.
-        The manual GitHub workflow (Xcode 16.4) builds it (2026-12-18). Left: run recording and
-        playback on an iPhone or a simulator under Xcode 16.4 or later.
+        The manual GitHub workflow (Xcode 16.4) builds it (2026-12-18), and since 2026-12-23 so does
+        this Mac (Xcode 16.4; the app runs on the simulator). Left: recording and playback on an
+        iPhone, or the simulator's microphone, as part of Kimball's iOS testing.
       - [ ] **Phone, rest:** several files in one message from the picker (story 20 A).
       - [x] *(2026-11-13)* Native blobs requested as **gotchoices/quereus#40** (use case, this
         workaround, measurements, and ideas from SQLite, PostgreSQL, Fossil and git LFS/IPFS).
@@ -2810,10 +2814,12 @@ on top only if a second app can use it without forking (docs/app-family.md,
       the Mode C stubs in `taleus-model/src/engine/local.ts` with real calls.
 - [ ] Decide layer 2 from what health and taleus needed (props vs a fork).
 - [x] Sereus issue offering the package. (Done otherwise: the package is in sereus.)
-- [ ] Fill the gaps against reference-app-rn, in the package not in an app: join an existing
-      cadre and the first-launch question; cadre invitations and join approvals; owner keys
-      beyond backup (list, import, remove, grants); `planMachineRemoval` / `removeMachine`; the
-      `removed` state.
+- [ ] Fill the gaps against reference-app-rn, in the package not in an app. `removeMachine` is in
+      cadre-client now (3.x), and a redeemed cadre invitation has an outcome type. Left:
+      - joining an existing cadre, and the first-launch question (new or existing);
+      - issuing cadre invitations and approving joins;
+      - owner keys beyond backup (list, import, remove, owner grants);
+      - `planMachineRemoval`, and the `removed` state.
 
 ## Phase 8 — Diagnostics and the Node harness
 
