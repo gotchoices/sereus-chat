@@ -57,8 +57,8 @@ Fill in before it will verify:
   ```
   (Or, with Google Play App Signing, use the fingerprint from Play Console →
   App integrity → App signing key certificate.)
-- **`apple-app-site-association`** — replace `TEAMID` in `TEAMID.org.sereus.chat`
-  with your Apple Developer Team ID (e.g. `A1B2C3D4E5`).
+- **`apple-app-site-association`** — names `6849Q7KVP5.org.sereus.chat`: the Apple Developer
+  Team ID and bundle id. Change it only if the app is signed by another team.
 
 Also required, once (app side): in Xcode, add the **Associated Domains** capability
 to the `mobile` target so `ios/mobile/mobile.entitlements` (`applinks:sereus.org`)
@@ -107,7 +107,7 @@ Two kinds of link, and the difference matters:
 ## Publish
 
 ```bash
-./publish.sh                          # → root@gotchoices.org, /var/www/sereus.org
+./publish.sh                          # → $USER@gotchoices.org, /var/www/sereus.org
 ./publish.sh user@host /var/www/sereus.org   # override remote + sereus.org docroot
 ```
 

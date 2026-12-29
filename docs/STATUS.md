@@ -2567,7 +2567,14 @@ Basic chat works. In order, stepping through one at a time:
       - [x] *(2026-11-13)* **Reported as gotchoices/Optimystic#63**, with a standalone repro,
         `test/stack/large-write-cost.mjs` (stack packages only; `CHUNKS=16` shows the size
         refusal; `PROFILE=`).
-      - [ ] **WebRTC direct (relayed → direct): wired, OFF; works, but a failed ICE breaks the join** (2026-11-13, diagnosed 2026-11-14).
+      - [ ] **WebRTC direct (relayed → direct): wired, OFF** (2026-11-13). The original blocker, a
+        failed ICE breaking the join (sereus#61), was fixed in sereus 1.24. Score's trial
+        (2026-12-27, notes in `tmp/site-findings-from-score.md`) found two new blockers:
+        - a dial race in `@libp2p/webrtc` 6.0.33 (sereus#103; fixed in 8.0.5, or Score's patch);
+        - direct links that stall after a minute or two (cause unknown, not filed).
+
+        Keep it off until the stall is understood. Chat itself is untested here; its
+        react-native-webrtc is 124 where Score's is 155. The history follows.
         - **Wiring:** `config.ts` `WEBRTC`; `@libp2p/webrtc` 6.0.33 and `react-native-webrtc`
           124.0.8 (+10 MB APK); `polyfills/webrtc` in `index.js`; the kit's `transports` (with
           the relays' STUN servers from `resolveStunServers`) and `listenAddrs` (`/webrtc` when

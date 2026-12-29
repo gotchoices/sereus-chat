@@ -9,7 +9,7 @@ set -euo pipefail
 #   USER=myuser ./publish.sh [HOST] [SEREUS_ROOT]
 # Defaults:
 #   HOST: gotchoices.org   (the host that serves sereus.org)
-#   USER: root
+#   USER: your login name ($USER), root only if that is unset
 #   SEREUS_ROOT: /var/www/sereus.org      (docroot of sereus.org)
 #
 # Two destinations, handled differently:

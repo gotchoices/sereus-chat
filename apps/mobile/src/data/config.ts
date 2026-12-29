@@ -45,8 +45,14 @@ export const STRAND_REACTIVITY = false;
  * What large writes cost through the public relay is why: 100–200 s for a 1 MB photo with a
  * phone in the cohort (docs/STATUS.md). `[conn]` log lines show which connections are direct.
  */
-// OFF: with the transport alone nothing went direct; with `/webrtc` listening, a join fails outright
-// wherever ICE cannot connect (no fallback to the relay in formation; 2026-11-14). See docs/STATUS.md.
+// OFF. The first reason is gone: a join failing outright wherever ICE could not connect
+// (sereus#61) was fixed in cadre-core 1.24. Score's trial (2026-12-27; S21, two S7s and a Mac
+// on one Wi-Fi network; react-native-webrtc 155, chat has 124) found two others:
+//   - opening a link can hang when the slower phone dials: a race in @libp2p/webrtc 6.0.33, the
+//     version chat has (sereus#103; fixed in 8.0.5, or Score's yarn patch on 6.0.33);
+//   - open links stall after a minute or two, still "connected" while no data flows, and are
+//     dropped about 42 s later. Cause unknown, not filed.
+// Leave it off until the second is understood. See docs/STATUS.md.
 export const WEBRTC = false;
 
 /**

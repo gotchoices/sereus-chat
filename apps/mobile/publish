@@ -1,6 +1,43 @@
 #!/usr/bin/env bash
-DEST="root@gotchoices.org:/var/www/sereus.org/chat/chat.apk"
+# publish [--dry-run]: upload the release APK to https://sereus.org/chat/chat.apk
+# Refuses an APK signed with the debug key. --dry-run makes the checks and stops
+# before contacting the server. (Modelled on ser/score's publish.)
+set -euo pipefail
 
-# Publish APK
-scp android/app/build/outputs/apk/release/app-release.apk $DEST
-echo "Published to $DEST"
+HOST="root@gotchoices.org"
+DEST="/var/www/sereus.org/chat/chat.apk"
+APK="android/app/build/outputs/apk/release/app-release.apk"
+ASSETLINKS="../../site/.well-known/assetlinks.json"
+
+DRY_RUN=
+case "${1:-}" in
+  "") ;;
+  --dry-run) DRY_RUN=1 ;;
+  *) echo "usage: publish [--dry-run]" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+
+if [ ! -f "$APK" ]; then
+  echo "ERROR: no APK at $APK. Build it with: yarn build:android:apk" >&2
+  exit 1
+fi
+SHA256=$(sh ./scripts/check-release-signer.sh "$APK")
+
+echo "APK:    $APK"
+echo "Built:  $(date -r "$APK" '+%Y-%m-%d %H:%M')"
+echo "Signer: $SHA256"
+if ! tr -d ':' <"$ASSETLINKS" | grep -qi "$SHA256"; then
+  echo "Note: this signer is not in site/.well-known/assetlinks.json, so invitation links cannot open this build directly."
+fi
+
+if [ -n "$DRY_RUN" ]; then
+  echo "Dry run: would upload to $HOST:$DEST"
+  exit 0
+fi
+
+# Upload beside the old APK, then swap, so nobody downloads half a file.
+ssh "$HOST" "mkdir -p '$(dirname "$DEST")'"
+scp "$APK" "$HOST:$DEST.new"
+ssh "$HOST" "chmod 644 '$DEST.new' && mv '$DEST.new' '$DEST'"
+echo "Published: https://sereus.org/chat/chat.apk"

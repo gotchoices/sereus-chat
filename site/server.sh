@@ -17,4 +17,5 @@ echo "Serving $ROOT_DIR at http://localhost:${PORT}/chat/  (Ctrl-C to stop)"
 echo "  landing: http://localhost:${PORT}/chat/"
 echo "  invite:  http://localhost:${PORT}/chat/invite/#DEMO"
 cd "$STAGE"
-exec python3 -m http.server "$PORT"
+# Not exec: the shell must stay to run the cleanup trap when the server stops.
+python3 -m http.server "$PORT"
