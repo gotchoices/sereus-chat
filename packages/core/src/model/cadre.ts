@@ -11,4 +11,5 @@ export type {
   Cadron, CadronPreferences, BootstrapPlan, BootstrapEntry, BootstrapWarning, InvitationReadiness, InvitationText, InvitationAddressText,
   InvitationsModel as CadronsModel,
 } from '@serfab/cadre-client';
-export { ownerFingerprint, shortPeerId } from '@serfab/cadre-client';
+export { cadronPresence, ownerFingerprint, shortPeerId, suggestedName } from '@serfab/cadre-client';
+export type { CadronPresence } from '@serfab/cadre-client';

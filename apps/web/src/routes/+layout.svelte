@@ -4,7 +4,8 @@
   import { onMount, type Snippet } from 'svelte';
   import { page } from '$app/state';
   import { app } from '$lib/app.svelte';
-  import { t } from '$lib/i18n';
+  import { setLanguage, t } from '$lib/i18n';
+  import { look } from '$lib/look.svelte';
   import { canRun, claimTab, insideAnotherApp, takeOver } from '$lib/tab';
   import { clearMachineCode, pendingMachineCode } from '$lib/invitation';
   import StrandList from '$lib/components/StrandList.svelte';
@@ -18,7 +19,10 @@
   let already = $state(false);
 
   const variables = (theme: Record<string, string>) => Object.entries(theme).map(([name, value]) => `--${name}:${value}`).join(';');
-  const theme = `<style>:root{${variables(colors.light)}}@media(prefers-color-scheme:dark){:root{${variables(colors.dark)}}}</style>`;
+  // The person's theme: one palette, or the system's choice between the two.
+  const theme = $derived(look.theme === 'system'
+    ? `<style>:root{${variables(colors.light)}}@media(prefers-color-scheme:dark){:root{${variables(colors.dark)}}}</style>`
+    : `<style>:root{${variables(colors[look.theme])};color-scheme:${look.theme}}</style>`);
 
   // Only the tab that holds the lock builds a node (web story 03, two tabs).
   async function open(): Promise<void> {
@@ -29,6 +33,9 @@
     // Asks the browser not to clear this site's data when it runs short of space.
     void navigator.storage?.persist?.();
     await boot();
+    // The person's language and theme before anything is shown.
+    const prefs = await chatModel.prefs.get();
+    if (prefs.ok) { setLanguage(prefs.value.language); look.theme = prefs.value.theme; }
     app.model = chatModel;
     const profile = await chatModel.profile.get();
     place = profile.ok && profile.value.name.trim() ? 'here' : 'welcome';

@@ -13,8 +13,9 @@ test('a browser added to Ann\'s machines has her strands and speaks as her', asy
   await expect(conversation(ann)).toContainText('Before the second browser', { timeout: 90_000 });
   log('Ann and Bob share a strand');
 
-  await ann.goto('/#/settings');
-  await ann.getByRole('button', { name: 'Make a code' }).click();
+  await ann.goto('/#/machines');
+  await ann.getByRole('button', { name: 'Add a machine' }).click();
+  await ann.getByRole('button', { name: 'A browser or computer' }).click();
   const code = await ann.locator('#machine-code').inputValue({ timeout: 60_000 });
   expect(code).toMatch(/^sereus-owner-grant:/);
   log('Ann made a code for another machine');
