@@ -7,15 +7,41 @@
   let name = $state('');
   let problem = $state('');
   let saving = $state(false);
+  let adding = $state(false);
+  let code = $state('');
+  let joining = $state(false);
+
+  /** The name this browser gives in strands it starts or joins: needed on either path. */
+  async function saveName(): Promise<boolean> {
+    if (!name.trim()) { problem = t('profile.nameRequired'); return false; }
+    const saved = await app.model!.profile.save({ name: name.trim() });
+    if (!saved.ok) { problem = errorWords(saved.error); return false; }
+    return true;
+  }
 
   async function start(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (!name.trim()) { problem = t('profile.nameRequired'); return; }
     saving = true;
-    const saved = await app.model!.profile.save({ name: name.trim() });
+    const named = await saveName();
     saving = false;
-    if (!saved.ok) { problem = errorWords(saved.error); return; }
-    onstarted();
+    if (named) onstarted();
+  }
+
+  // Web story 01: this browser joins the person's own machines, and their strands come with it.
+  async function add(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    const { isMachineCode, joinWithCode } = await import('$lib/host/machines');
+    if (!name.trim()) { problem = t('profile.nameRequired'); return; }
+    if (!isMachineCode(code)) { problem = t('machines.notCode'); return; }
+    problem = ''; joining = true;
+    try {
+      await joinWithCode(code);
+      if (await saveName()) onstarted();
+    } catch (error) {
+      problem = error instanceof Error ? error.message : String(error);
+    } finally {
+      joining = false;
+    }
   }
 </script>
 
@@ -30,6 +56,17 @@
     <button class="button primary" type="submit" disabled={saving}>{t('welcome.start')}</button>
   </form>
   <p class="small muted note">{t('welcome.onlyMachine')}</p>
+  {#if adding}
+    <form onsubmit={add}>
+      <p class="small muted">{t('machines.addBody')}</p>
+      <label for="code">{t('machines.codeLabel')}</label>
+      <input id="code" bind:value={code} autocomplete="off" />
+      {#if joining}<p class="muted" role="status">{t('machines.joining')}</p>{/if}
+      <button class="button" type="submit" disabled={joining}>{t('common.continue')}</button>
+    </form>
+  {:else}
+    <button class="button plain" type="button" onclick={() => { adding = true; problem = ''; }}>{t('machines.add')}</button>
+  {/if}
 </main>
 
 <style>

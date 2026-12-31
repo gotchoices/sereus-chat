@@ -10,6 +10,7 @@
   let adding = $state('');
   let problem = $state('');
   let saved = $state(false);
+  let machineCode = $state('');
 
   $effect(() => {
     void model.profile.get().then(r => { if (r.ok) name = r.value.name; });
@@ -28,6 +29,16 @@
     const result = await model.prefs.set({ relayAddrs: next });
     if (!result.ok) { problem = errorWords(result.error); return; }
     relays = next;
+  }
+
+  async function makeCode(): Promise<void> {
+    problem = '';
+    try {
+      const { makeMachineCode } = await import('$lib/host/machines');
+      machineCode = await makeMachineCode();
+    } catch (error) {
+      problem = error instanceof Error ? error.message : String(error);
+    }
   }
 
   function addRelay(event: SubmitEvent): void {
@@ -60,6 +71,14 @@
     <input id="relay" bind:value={adding} placeholder="/dns4/…/tcp/…/wss/p2p/…" />
     <button class="button" type="submit">{t('common.save')}</button>
   </form>
+  <h2>{t('machines.another')}</h2>
+  <p class="small muted">{t('machines.anotherBody')}</p>
+  {#if machineCode}
+    <p class="small">{t('machines.keepSafe')}</p>
+    <textarea id="machine-code" readonly rows="4" onfocus={event => event.currentTarget.select()}>{machineCode}</textarea>
+  {:else}
+    <button class="button" type="button" onclick={makeCode}>{t('machines.make')}</button>
+  {/if}
   {#if problem}<p class="error" role="alert">{problem}</p>{/if}
 </section>
 

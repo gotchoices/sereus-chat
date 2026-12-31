@@ -21,6 +21,17 @@ export const en = {
     start: 'Start here',
     onlyMachine: 'For now this browser is your only machine. If you clear it or lose this computer, your place goes with it. Adding your phone or another machine protects against that.',
   },
+  machines: {
+    add: 'Add this browser to machines I already have',
+    addBody: 'On a machine you already use, make a code for another machine, and paste it here.',
+    codeLabel: 'Code from your other machine',
+    notCode: 'That isn’t a code for adding a machine.',
+    joining: 'Joining your machines…',
+    another: 'Add another machine',
+    anotherBody: 'Make a code here and use it on the new machine. It becomes one of your machines, able to read and write everything you can. The code works once, for a day.',
+    make: 'Make a code',
+    keepSafe: 'Whoever has this code can become one of your machines. Hand it over yourself.',
+  },
   join: {
     paste: 'Have an invitation? Paste its link.',
     pastePlaceholder: 'https://sereus.org/chat/invite/#…',
