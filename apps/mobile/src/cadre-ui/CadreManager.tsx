@@ -91,6 +91,10 @@ const STRINGS = {
   addMachine: 'Add a machine',
   addScan: 'Scan its code',
   addPaste: 'Paste its code',
+  addServer: 'A server that shows a code',
+  addBrowser: 'A browser or computer',
+  machineCodeTitle: 'Code for another machine',
+  machineCodeHint: 'Paste this into the new machine. It becomes one of your machines, able to read and write everything you can. It works once, for a day. Whoever has it can become one of your machines: hand it over yourself.',
   confirmTitle: 'Add this machine?',
   // Which machine, and which cadre: the host name and short id match what the machine's own host
   // shows; the network id and owner key match this screen and the person's other devices.
@@ -186,6 +190,11 @@ export interface CadreManagerProps {
    * has a Notifications section, and offers to set notices up once, after a machine is added.
    */
   notifier?: NotifierView;
+  /**
+   * Make a code for another machine that cannot show one, such as a browser (an owner grant over the
+   * host's node). Given, "Add a machine" offers it.
+   */
+  makeMachineCode?: () => Promise<string>;
   /** Open the notices setup now (the host's own offer, accepted elsewhere); cleared by `onNotifierSetupHandled`. */
   openNotifierSetup?: boolean;
   onNotifierSetupHandled?: () => void;
@@ -200,7 +209,7 @@ export default function CadreManager({ theme: themeOverrides, ...props }: CadreM
   );
 }
 
-function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitations, notifier, openNotifierSetup, onNotifierSetupHandled }: Omit<CadreManagerProps, 'theme'>) {
+function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, makeMachineCode, invitations, notifier, openNotifierSetup, onNotifierSetupHandled }: Omit<CadreManagerProps, 'theme'>) {
   const theme = useCadreTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const store = useMemo(() => cadreStore(model), [model]);
@@ -209,6 +218,8 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
 
   const [pasteVisible, setPasteVisible] = useState(false);
   const claiming = useSyncExternalStore(claimInProgress.subscribe as (cb: () => void) => () => void, claimInProgress.get, claimInProgress.get);
+  const [codeModal, setCodeModal] = useState<{ visible: boolean; value: string | null; error: string | null }>(
+    { visible: false, value: null, error: null });
   const [exportModal, setExportModal] = useState<{ visible: boolean; value: string | null; error: string | null }>(
     { visible: false, value: null, error: null },
   );
@@ -338,7 +349,18 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
     void review(nodeCode).then(problem => { if (problem) Alert.alert(STRINGS.badCode, problem); });
   }, [nodeCode, onNodeCodeHandled, review]);
 
-  const onAddMachine = useCallback(() => {
+  const showMachineCode = useCallback(async () => {
+    if (!makeMachineCode) return;
+    setCodeModal({ visible: true, value: null, error: null });
+    try {
+      setCodeModal({ visible: true, value: await makeMachineCode(), error: null });
+    } catch (err) {
+      setCodeModal({ visible: true, value: null, error: err instanceof Error ? err.message : String(err) });
+    }
+  }, [makeMachineCode]);
+
+  // A machine that shows a code (a server, a cadron): scan or paste it.
+  const addCodedMachine = useCallback(() => {
     if (!onScan) { setPasteVisible(true); return; }
     Alert.alert(STRINGS.addMachine, undefined, [
       { text: STRINGS.addScan, onPress: onScan },
@@ -346,6 +368,16 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
       { text: STRINGS.cancel, style: 'cancel' },
     ]);
   }, [onScan]);
+
+  // Android shows at most three buttons in an alert, so the kind of machine is asked first.
+  const onAddMachine = useCallback(() => {
+    if (!makeMachineCode) { addCodedMachine(); return; }
+    Alert.alert(STRINGS.addMachine, undefined, [
+      { text: STRINGS.addServer, onPress: addCodedMachine },
+      { text: STRINGS.addBrowser, onPress: () => { void showMachineCode(); } },
+      { text: STRINGS.cancel, style: 'cancel' },
+    ]);
+  }, [makeMachineCode, addCodedMachine, showMachineCode]);
 
   const onRemove = useCallback(async (machine: CadreMachine) => {
     // Confirm with what the removal will do (cadre-client's plan); the removal itself is complete:
@@ -588,6 +620,16 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, invitat
         error={exportModal.error}
         emphasis="sensitive"
         onClose={() => setExportModal({ visible: false, value: null, error: null })}
+      />
+
+      <SecretDisplayModal
+        visible={codeModal.visible}
+        title={STRINGS.machineCodeTitle}
+        hint={STRINGS.machineCodeHint}
+        value={codeModal.value}
+        error={codeModal.error}
+        emphasis="sensitive"
+        onClose={() => setCodeModal({ visible: false, value: null, error: null })}
       />
 
       <NodeCodeModal visible={pasteVisible} onClose={() => setPasteVisible(false)} onSubmit={review} />

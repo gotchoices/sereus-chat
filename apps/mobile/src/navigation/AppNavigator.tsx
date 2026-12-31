@@ -5,6 +5,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View, Text, Pressable, ScrollView, StyleSheet, Linking, Image } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { chatModel } from '../data/model';
+import { USE_SEREUS } from '../data/config';
+import { cadreService } from '../host';
 import StrandList from '../screens/StrandList';
 import SearchInterface from '../screens/SearchInterface';
 import InvitationGenerator from '../screens/InvitationGenerator';
@@ -361,6 +363,8 @@ function ThemedCadreManager({ route, navigation }: any) {
   const nodeCode: string | undefined = route?.params?.nodeCode;
   const onNodeCodeHandled = React.useCallback(() => navigation.setParams({ nodeCode: undefined }), [navigation]);
   const onScan = React.useCallback(() => navigation.navigate('QrScanner', { mode: 'node' }), [navigation]);
+  // A code for a browser or computer to join this person's machines (web story 01); not on mocks.
+  const makeMachineCode = USE_SEREUS ? () => cadreService.makeMachineCode() : undefined;
   // The model's `cadrons` in the shape cadre-client's screen takes (its `invitations` view).
   const invitations = React.useMemo(() => ({ invitations: model.cadrons, changes: { invitations: model.changes.cadrons } }), [model]);
   // Notices for this device (story 44); `notices` opens their setup (the strand list's offer).
@@ -391,6 +395,7 @@ function ThemedCadreManager({ route, navigation }: any) {
       nodeCode={nodeCode}
       onNodeCodeHandled={onNodeCodeHandled}
       onScan={onScan}
+      makeMachineCode={makeMachineCode}
       invitations={invitations}
       notifier={notifier}
       openNotifierSetup={openNotifierSetup}

@@ -5,3 +5,4 @@ export { createSereusModel, type SereusModel } from './model.js';
 export type { ChatHost, CreateExtraNode, FileAccess, NodeHost, SlotName, DurableSlot } from './host.js';
 export { ChatFailure, toChatError } from './errors.js';
 export { StrandFiles } from './strand-files.js';
+export { isMachineCode, joinWithCode, makeMachineCode } from './machines.js';

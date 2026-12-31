@@ -34,7 +34,7 @@
   async function makeCode(): Promise<void> {
     problem = '';
     try {
-      const { makeMachineCode } = await import('$lib/host/machines');
+      const { makeMachineCode } = await import('$lib/machines');
       machineCode = await makeMachineCode();
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);

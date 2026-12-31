@@ -52,6 +52,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OWNER_GENESIS_TIMEOUT_MS } from './async';
 import { PERF_LOG, STRAND_REACTIVITY, WEBRTC, WEBRTC_CHANNEL_LOG } from '../data/config';
 import { formatLoopLag, startLoopLag } from '@chat/core/diagnostics';
+import { makeMachineCode } from '@chat/core/sereus';
 import { webSockets } from '@libp2p/websockets';
 import { circuitRelayTransport } from '@libp2p/circuit-relay-v2';
 import { webRTC } from '@libp2p/webrtc';
@@ -455,6 +456,12 @@ class CadreServiceImpl {
    * ones the next start will use. They live in the kit's saved start, not in prefs —
    * one copy of the setting.
    */
+  /** A code for another machine, such as a browser, to join this person's (web story 01). */
+  async makeMachineCode(): Promise<string> {
+    await this.ensureStarted();
+    return makeMachineCode(phone);
+  }
+
   async getRelayAddrs(): Promise<string[]> {
     if (this.pendingRelays) return [...this.pendingRelays];
     if (phone.options) return [...phone.options.relayAddrs];

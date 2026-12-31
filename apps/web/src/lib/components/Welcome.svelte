@@ -30,7 +30,7 @@
   // Web story 01: this browser joins the person's own machines, and their strands come with it.
   async function add(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    const { isMachineCode, joinWithCode } = await import('$lib/host/machines');
+    const { isMachineCode, joinWithCode } = await import('$lib/machines');
     if (!name.trim()) { problem = t('profile.nameRequired'); return; }
     if (!isMachineCode(code)) { problem = t('machines.notCode'); return; }
     problem = ''; joining = true;
