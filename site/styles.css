@@ -141,6 +141,17 @@ h2 {
 
 .btn-secondary:hover { transform: translateY(-2px); }
 
+/* The ways to answer an invitation (invite/), after Score's page. */
+.choices {
+  list-style: none;
+  margin: 1.25rem 0 0.5rem;
+  padding: 0;
+  display: grid;
+  gap: 1.25rem;
+}
+.choices p { margin: 0.4rem 0 0; }
+.choices .apk-btn, .choices .btn-secondary { width: 100%; max-width: 22rem; margin: 0; text-align: center; }
+
 @media (prefers-color-scheme: dark) {
   .apk-btn { color: #06231a; }
   .btn-secondary { color: var(--accent); }

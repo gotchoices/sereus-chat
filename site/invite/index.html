@@ -4,7 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>You're invited — Sereus Chat</title>
-  <meta name="description" content="Someone invited you to chat privately on Sereus Chat. Install the app to accept." />
+  <meta name="description" content="Someone invited you to chat privately on Sereus Chat. Join in the app or in your browser." />
+  <meta name="robots" content="noindex" />
   <link rel="icon" href="/chat/images/logo.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/chat/styles.css" />
 </head>
@@ -19,63 +20,94 @@
     <section class="invite-card">
       <p>
         Sereus Chat is a private, invitation-only messenger — no phone number, no
-        account, no server in the middle. Install the app, then this invitation will
-        connect you directly with the person who sent it.
+        account, no server in the middle. This invitation connects you directly with
+        the person who sent it.
       </p>
 
-      <div class="btn-row">
-        <a class="apk-btn" href="/chat/chat.apk" download>Get the app (Android) ↓</a>
-        <a class="btn-secondary" id="open-app" href="#">Already installed? Open it</a>
-      </div>
-      <p><a id="open-web" href="/chat/web/">Or use it in this browser, with nothing to install</a></p>
-
-      <p class="note" id="no-token" hidden>
+      <p class="note" id="no-token" role="status" hidden>
         This link is missing its invitation. Ask whoever sent it for the full link.
       </p>
+
+      <h2>Choose how to join</h2>
+      <ul class="choices">
+        <li id="open-app">
+          <a class="apk-btn" href="#">Open the app</a>
+          <p class="note">If Sereus Chat is already on this phone.</p>
+        </li>
+        <li id="get-app">
+          <a class="btn-secondary" href="/chat/chat.apk" download>Get the app (Android) ↓</a>
+          <p class="note">Install it and enter a name, then come back to this link and open the app.</p>
+        </li>
+        <li id="use-browser">
+          <a class="btn-secondary" href="/chat/web/">Join in this browser</a>
+          <p class="note">Nothing to install. This browser keeps your place, so use the same one next time.
+            You can add your phone later as the same you.</p>
+        </li>
+      </ul>
     </section>
 
     <section class="how">
       <h2>What happens next</h2>
       <ol class="steps">
-        <li>Install Sereus Chat and enter a display name.</li>
-        <li>Come back to this link (or scan the QR again in the app) to accept.</li>
+        <li>Choose the app or the browser, and enter the name you want the other person to see.</li>
+        <li>See who is inviting you and on what terms, and accept.</li>
         <li>You're connected — directly, privately, with no account to create.</li>
       </ol>
       <p class="note">
         Invitations are single-use and expire, so if this one has already been used
-        you'll need a fresh link from your contact.
+        you'll need a fresh link from your contact. Keep the link to yourself: it works
+        for whoever holds it.
       </p>
     </section>
   </main>
 
   <footer>
-    <p>Part of the <a href="https://sereus.org/">Sereus</a> project. Proprietary — Sereus Chat.</p>
+    <p>Part of the <a href="https://sereus.org/">Sereus</a> project. <a href="/chat/">About Sereus Chat</a></p>
   </footer>
 
   <script>
     // Served at /chat/invite/ as a plain static page (no server rewrite). The
     // invitation arrives after the '#': https://sereus.org/chat/invite/#<token>.
     // A fragment is never sent to the server, so the invitation (which works for
-    // whoever holds it) never reaches the access log. Reached when the link was
-    // not handed to the app, usually because the app is not installed yet.
+    // whoever holds it) never reaches the access log; nothing here may change that:
+    // no query string, no request, nothing on the page.
     (function () {
-      // Only the fragment: a query (?t=) would have sent the invitation to the server. A link
-      // damaged on the way (a stray '%') reads as no invitation rather than stopping the script.
-      var token = '';
-      try { token = decodeURIComponent((location.hash || '').replace(/^#/, '')); } catch (e) { token = ''; }
-      if (!token) { document.getElementById('no-token').hidden = false; return; }
-      // The web app takes the invitation the same way, after the '#' (design/specs/web/navigation.md).
-      document.getElementById('open-web').setAttribute('href', '/chat/web/#' + location.hash.replace(/^#/, ''));
-      // "Open it" launches the app with the invitation in hand. On Android that is a
-      // Chrome intent:// URL (a custom-scheme link is dropped by the browser), with
-      // this page as the fallback if the app turns out not to be installed. The
-      // token goes in the intent's path; the '#' here begins the intent's own
-      // parameters.
-      var t = encodeURIComponent(token);
-      document.getElementById('open-app').setAttribute('href', /Android/i.test(navigator.userAgent)
-        ? 'intent://invite/' + t + '#Intent;scheme=sereus;package=org.sereus.chat;S.browser_fallback_url=' +
-            encodeURIComponent(location.href) + ';end'
-        : 'sereus://invite/' + t);
+      function setUp() {
+        // Exactly as it is in the URL, for the web app, which reads it the same way.
+        var fragment = location.hash.replace(/^#/, '');
+        // Decoded for the app's link. A link damaged on the way (a stray '%') reads as no
+        // invitation rather than stopping the script.
+        var token = '';
+        try { token = decodeURIComponent(fragment); } catch (e) { token = ''; }
+        var missing = !token;
+        document.getElementById('no-token').hidden = !missing;
+        document.getElementById('open-app').hidden = missing;
+        document.getElementById('use-browser').hidden = missing;
+        if (missing) return;
+
+        // There is no iPhone app yet, so the browser is the way in there.
+        if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+          document.getElementById('get-app').hidden = true;
+          document.getElementById('open-app').hidden = true;
+          document.querySelector('#use-browser a').className = 'apk-btn';
+        }
+
+        // "Open the app" launches it with the invitation in hand. On Android that is a
+        // Chrome intent:// URL (a custom-scheme link is dropped by the browser), with
+        // this page as the fallback if the app turns out not to be installed. The
+        // token goes in the intent's path; the '#' here begins the intent's own
+        // parameters.
+        var t = encodeURIComponent(token);
+        document.querySelector('#open-app a').setAttribute('href', /Android/i.test(navigator.userAgent)
+          ? 'intent://invite/' + t + '#Intent;scheme=sereus;package=org.sereus.chat;S.browser_fallback_url=' +
+              encodeURIComponent(location.href) + ';end'
+          : 'sereus://invite/' + t);
+        // The web app takes the invitation the same way, after the '#' (design/specs/web/navigation.md).
+        document.querySelector('#use-browser a').setAttribute('href', '/chat/web/#' + fragment);
+      }
+      setUp();
+      // Pasting another invitation into the same tab changes only the fragment.
+      window.addEventListener('hashchange', setUp);
     })();
   </script>
 </body>
