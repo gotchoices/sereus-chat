@@ -72,7 +72,9 @@ Decisions, not gaps:
   belongs to a future social capability, not to this app.
 - **Cadre management** — sereus's to design. The app renders a component it does not own; story 42
   covers only what a user perceives.
-- **Web and desktop** — stories are per-target. `design/stories/web/` is a separate future effort.
+- **Web and desktop** — stories are per-target. The browser version ([web](../web/index.md)) uses
+  these stories and adds only what differs; a browser is one more of a person's machines, not a
+  second person. Desktop is not planned.
 
 ## Out of the app's hands
 

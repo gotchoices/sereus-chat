@@ -2,6 +2,7 @@
 appeus
 AGENTS.md
 **/AGENTS.md
+/CLAUDE.md
 
 # Dependencies
 node_modules/

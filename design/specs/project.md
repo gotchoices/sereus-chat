@@ -42,7 +42,7 @@ List the apps to be built:
 |----------|----------|-----------|--------|
 | mobile | iOS/Android | react-native | initial |
 | cli | node | typescript (serchat) | scaffold |
-| web | browser | sveltekit | planned |
+| web | browser | sveltekit | stories and navigation drafted |
 | desktop | unknown | unknown | possibly in future |
 
 ## Toolchain

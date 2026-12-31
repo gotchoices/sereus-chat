@@ -2869,8 +2869,9 @@ on top only if a second app can use it without forking (docs/app-family.md,
 
 ## Phase 9 — `apps/web`
 
-- [ ] Add the `web` target to `design/specs/project.md` (SvelteKit, listed as
-      planned) and create `design/stories/web`, `design/specs/web`
+- [x] *(2026-12-30)* Add the `web` target (`appeus/scripts/add-app.sh --target web --framework
+      sveltekit`): stories in `design/stories/web` (a browser is one more of a person's machines;
+      four stories plus the mobile ones), light specs in `design/specs/web`
 - [ ] Scaffold `apps/web` with its own lockfile and `link:` to the packages.
       Vite `resolve.dedupe` lists the core's peer dependencies only; add the
       duplicate-copy build check and the stack-import lint rule
