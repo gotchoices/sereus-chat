@@ -163,6 +163,7 @@
 <header>
   <a class="back" href="#/" aria-label={t('common.back')}>‹</a>
   <h1>{title}</h1>
+  <a class="details small" href="#/s/{strandId}/search" aria-label={t('search.inStrand')} title={t('search.inStrand')}>⌕</a>
   <a class="details small" href="#/s/{strandId}/info">{t('strands.openDetails')}</a>
 </header>
 

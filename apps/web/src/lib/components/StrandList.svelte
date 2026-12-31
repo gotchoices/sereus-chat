@@ -1,6 +1,6 @@
 <script lang="ts">
   // Every strand, newest first, and a place to paste an invitation (no scanner in a browser).
-  import { sortStrands } from '@chat/core';
+  import { matchesStrand, sortStrands } from '@chat/core';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
     import { t } from '$lib/i18n';
@@ -8,7 +8,11 @@
   import { strandList } from '$lib/strand-list';
 
   const list = strandList();
-  const strands = $derived($list.state === 'ready' ? sortStrands($list.value.strands.filter(s => !s.archived), 'recent') : []);
+  let filter = $state('');
+  // Narrowing by name (mobile story 30): a hidden strand turns up only when looked for.
+  const strands = $derived($list.state === 'ready'
+    ? sortStrands($list.value.strands.filter(s => (filter.trim() ? matchesStrand(s, filter, $list.value.memberNames) : !s.archived)), 'recent')
+    : []);
   let pasted = $state('');
   let pasteProblem = $state('');
 
@@ -25,6 +29,12 @@
     <h1>Sereus Chat</h1>
     <a class="button primary" href="#/new">{t('actions.newStrand')}</a>
   </header>
+  <div class="pad">
+    <input type="search" bind:value={filter} placeholder={t('strands.filter')} aria-label={t('strands.filter')} />
+    {#if filter.trim()}
+      <a class="small" href="#/search/{encodeURIComponent(filter.trim())}">{t('strands.searchMessages', undefined, { q: filter.trim() })}</a>
+    {/if}
+  </div>
   {#if $list.state === 'ready' && $list.value.bootError}
     <p class="error">{t('strands.bootFailed')}: {$list.value.bootError}</p>
   {:else if $list.state !== 'ready' || ($list.value.settling && !strands.length)}

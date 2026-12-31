@@ -31,6 +31,8 @@ import { StrandRuntime } from './strands.js';
 import { DeliveryTracker, type WriteTarget } from './delivery.js';
 import { PrivateStore, type ReadMark } from './private-store.js';
 
+/** How long a search waits for the strands to attach after a start before looking (`search.run`). */
+const SEARCH_SETTLE_MS = 15_000;
 /** How long the strand list waits on one strand's preview or member read before using its cached row. */
 const LIST_READ_MS = 3000;
 /** How long to wait on a one-off control-network write before failing fast. */
@@ -246,6 +248,19 @@ export function createSereusModel(host: ChatHost): SereusModel {
    * Measured: without joining a wake already under way (status `starting`), a send 3 s
    * after returning failed exactly that way.
    */
+  /**
+   * A strand this device has listed before that start-up (a launch, a reload) has not attached yet:
+   * wait for it, bounded, rather than say it is not on this device. In a browser, a reload is common
+   * and the page asks at once (seen 2026-12-31: a send right after a reload failed `not-attached`).
+   */
+  async function untilAttached(strandId: string): Promise<void> {
+    const attached = () => !!host.node.node?.getStrands().has(strandId);
+    if (attached() || !(strandId in await summaries.read())) return;
+    for (const end = Date.now() + OPENING_WAIT_MS; !attached() && Date.now() < end;) {
+      await new Promise<void>(r => setTimeout(r, 250));
+    }
+  }
+
   async function strandFor(strandId: string): Promise<StrandInstance> {
     if (!strandId) throw new ChatFailure('not-attached', 'No strand was named.');
     if (outdatedStrands.has(strandId)) {
@@ -256,6 +271,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
     if (pending && !node.getStrands().get(strandId)?.database) {
       await withTimeout(pending, OPENING_WAIT_MS, 'opening the conversation').catch(() => { /* reported below */ });
     }
+    await untilAttached(strandId);
     // Left down at start-up as quiet (`StrandRuntime` start-up queue): start it now.
     if (!node.getStrands().has(strandId)) await runtime.attachDeferred(strandId);
     const strand = node.getStrands().get(strandId);
@@ -273,6 +289,7 @@ export function createSereusModel(host: ChatHost): SereusModel {
    * down at start-up as quiet is started first: it was never attached.
    */
   async function attachedStrand(strandId: string): Promise<StrandInstance> {
+    await untilAttached(strandId);
     if (!requireNode().getStrands().has(strandId)) await runtime.attachDeferred(strandId);
     const strand = requireNode().getStrands().get(strandId);
     if (!strand) throw new ChatFailure('not-attached', `Strand ${strandId} is not attached on this device.`);
@@ -1369,16 +1386,30 @@ export function createSereusModel(host: ChatHost): SereusModel {
        */
       async *run(query, opts) {
         void runtime.ensureUp().catch(() => {});
+        // Strands attach over a few seconds after a start (a launch, a reload): a search made at
+        // once would look in none and say nothing matched (seen from the browser, 2026-12-31). So it
+        // waits, bounded, for the first sweep; and a strand this device knows but cannot read yet
+        // counts as not reached, never as searched.
+        const hidden = new Set(Object.values(await readPrepared()));
+        const known = async () => [...new Set([...(host.node.node?.getStrands().keys() ?? []), ...Object.keys(await summaries.read())])]
+          .filter(id => !hidden.has(id) && (!opts?.strandId || id === opts.strandId));
+        const readable = (id: string) => !!host.node.node?.getStrands().get(id)?.database;
+        for (const end = Date.now() + SEARCH_SETTLE_MS; Date.now() < end && !opts?.signal?.aborted;) {
+          if (runtime.hasSwept() && (await known()).every(readable)) break;
+          await new Promise<void>(r => setTimeout(r, 250));
+        }
         const q = query.trim().toLowerCase();
-        const entries = [...(host.node.node?.getStrands() ?? [])].filter(([id]) => !opts?.strandId || id === opts.strandId);
-        const total = entries.length;
+        const running = new Map(host.node.node?.getStrands() ?? []);
+        const ids = await known();
+        const total = ids.length;
         const nicknames = await nicknamesOrNone();
         let searched = 0;
         let skipped = 0;
-        for (const [id, strand] of entries) {
+        for (const id of ids) {
           if (opts?.signal?.aborted) return;
           searched++;
-          if (!strand.database) { skipped++; continue; }
+          const strand = running.get(id);
+          if (!strand?.database) { skipped++; yield ok({ results: [], strandsSearched: searched, strandsTotal: total, strandsSkipped: skipped }); continue; }
           let results: SearchBatch['results'] = [];
           try {
             const msgs = await queryMessages(strand);

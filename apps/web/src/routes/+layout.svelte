@@ -9,6 +9,7 @@
   import { clearMachineCode, pendingMachineCode } from '$lib/invitation';
   import StrandList from '$lib/components/StrandList.svelte';
   import Welcome from '$lib/components/Welcome.svelte';
+  import AskDialog from '$lib/components/AskDialog.svelte';
 
   let { children }: { children: Snippet } = $props();
   let place = $state<'opening' | 'welcome' | 'here' | 'elsewhere' | 'unsupported' | 'failed'>('opening');
@@ -71,6 +72,8 @@
     {/if}
   </main>
 {/if}
+
+<AskDialog />
 
 <style>
   .panes { display: grid; grid-template-columns: minmax(16rem, 22rem) 1fr; height: 100dvh; }
