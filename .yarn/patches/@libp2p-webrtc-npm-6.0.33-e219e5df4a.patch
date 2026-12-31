@@ -1,0 +1,91 @@
+diff --git a/dist/src/private-to-private/initiate-connection.js b/dist/src/private-to-private/initiate-connection.js
+index 021bbc501022b4ddd72c681e049a8a5d7ec157ee..f066bfe2ded479256b0335098f66a1d4811e3ba2 100644
+--- a/dist/src/private-to-private/initiate-connection.js
++++ b/dist/src/private-to-private/initiate-connection.js
+@@ -128,20 +128,24 @@ export async function initiateConnection({ rtcConfiguration, dataChannel, maxEar
+             onProgress
+         });
+         log.trace('initiator connected');
+-        if (channel.readyState !== 'open') {
+-            log.trace('wait for init channel to open');
+-            await pEvent(channel, 'open', {
++        // the init channel can close before it opens
++        if (channel.readyState === 'connecting') {
++            log.trace('wait for init channel to open or close');
++            await pEvent(channel, ['open', 'close'], {
++                signal
++            });
++        }
++        // the recipient may already have closed the init channel
++        if (channel.readyState !== 'closed') {
++            log.trace('closing init channel');
++            channel.close();
++            // wait for init channel to close before proceeding, otherwise the channel
++            // id can be reused before both sides have seen the channel close
++            log.trace('waiting for init channel to close');
++            await pEvent(channel, 'close', {
+                 signal
+             });
+         }
+-        log.trace('closing init channel');
+-        channel.close();
+-        // wait for init channel to close before proceeding, otherwise the channel
+-        // id can be reused before both sides have seen the channel close
+-        log.trace('waiting for init channel to close');
+-        await pEvent(channel, 'close', {
+-            signal
+-        });
+         onProgress?.(new CustomProgressEvent('webrtc:close-signaling-stream'));
+         log.trace('closing signaling channel');
+         await stream.close({
+diff --git a/dist/src/private-to-private/util.js b/dist/src/private-to-private/util.js
+index 76fbf1ecccdc3a2d23fa974701ed5989f7245972..dbdd92c3af0646b8413b413948d3e1ce9e87bf81 100644
+--- a/dist/src/private-to-private/util.js
++++ b/dist/src/private-to-private/util.js
+@@ -1,12 +1,13 @@
+ import { ConnectionFailedError, InvalidMessageError, InvalidMultiaddrError } from '@libp2p/interface';
+ import { peerIdFromString } from '@libp2p/peer-id';
+ import { CustomProgressEvent } from 'progress-events';
++import { raceSignal } from 'race-signal';
+ import { RTCIceCandidate } from "../webrtc/index.js";
+ import { Message } from "./pb/message.js";
+ export const readCandidatesUntilConnected = async (pc, stream, options) => {
++    const connectedPromise = Promise.withResolvers();
++    resolveOnConnected(pc, connectedPromise);
+     try {
+-        const connectedPromise = Promise.withResolvers();
+-        resolveOnConnected(pc, connectedPromise);
+         // read candidates until we are connected or we reach the end of the stream
+         while (true) {
+             // if we connect, stop trying to read from the stream
+@@ -46,9 +47,16 @@ export const readCandidatesUntilConnected = async (pc, stream, options) => {
+         }
+     }
+     catch (err) {
+-        options.log.error('%s error parsing ICE candidate - %e', options.direction, err);
+-        if (options.signal?.aborted === true && pc.connectionState !== 'connected') {
+-            throw err;
++        options.log.error('%s error reading ICE candidates - %e', options.direction, err);
++        // the signaling stream can end just before the peer connection connects
++        if (pc.connectionState !== 'connected') {
++            try {
++                await raceSignal(connectedPromise.promise, options.signal);
++            }
++            catch {
++                options.signal?.throwIfAborted();
++                throw err;
++            }
+         }
+     }
+ };
+@@ -57,6 +65,10 @@ function resolveOnConnected(pc, promise) {
+         promise.resolve();
+         return;
+     }
++    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
++        promise.reject(new ConnectionFailedError(`RTCPeerConnection connection state was "${pc.connectionState}"`));
++        return;
++    }
+     pc.onconnectionstatechange = (_) => {
+         switch (pc.connectionState) {
+             case 'connected':

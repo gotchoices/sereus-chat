@@ -953,6 +953,47 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@libp2p/webrtc@patch:@libp2p/webrtc@npm%3A6.0.33#~/.yarn/patches/@libp2p-webrtc-npm-6.0.33-e219e5df4a.patch":
+  version: 6.0.33
+  resolution: "@libp2p/webrtc@patch:@libp2p/webrtc@npm%3A6.0.33#~/.yarn/patches/@libp2p-webrtc-npm-6.0.33-e219e5df4a.patch::version=6.0.33&hash=d498e7"
+  dependencies:
+    "@chainsafe/is-ip": "npm:^2.1.0"
+    "@libp2p/crypto": "npm:^5.1.23"
+    "@libp2p/interface": "npm:^3.3.0"
+    "@libp2p/interface-internal": "npm:^3.1.13"
+    "@libp2p/keychain": "npm:^6.1.7"
+    "@libp2p/noise": "npm:^17.0.3"
+    "@libp2p/peer-id": "npm:^6.0.15"
+    "@libp2p/utils": "npm:^7.4.1"
+    "@multiformats/multiaddr": "npm:^13.0.3"
+    "@multiformats/multiaddr-matcher": "npm:^3.0.2"
+    "@peculiar/webcrypto": "npm:^1.5.0"
+    "@peculiar/x509": "npm:^2.0.0"
+    get-port: "npm:^7.1.0"
+    interface-datastore: "npm:^10.0.1"
+    it-length-prefixed: "npm:^11.0.1"
+    it-protobuf-stream: "npm:^3.0.0"
+    it-pushable: "npm:^3.2.3"
+    it-stream-types: "npm:^2.0.2"
+    main-event: "npm:^1.0.1"
+    multiformats: "npm:^14.0.0"
+    node-datachannel: "npm:^0.33.0"
+    p-defer: "npm:^4.0.1"
+    p-event: "npm:^7.0.0"
+    p-timeout: "npm:^7.0.0"
+    p-wait-for: "npm:^6.0.0"
+    progress-events: "npm:^1.0.1"
+    protons-runtime: "npm:^7.0.0"
+    race-signal: "npm:^2.0.0"
+    react-native-webrtc: "npm:^124.0.6"
+    reflect-metadata: "npm:^0.2.2"
+    uint8-varint: "npm:^3.0.0"
+    uint8arraylist: "npm:^3.0.2"
+    uint8arrays: "npm:^6.1.1"
+  checksum: 10c0/b47664468ac1f6a005237c19a97d4ffbf08ebd69e24599ceb52d35e65bfa3eb5d87637178a6416d1cdb840a590d7f56962c2d61f9f8c051b95b48618eea8048f
+  languageName: node
+  linkType: hard
+
 "@libp2p/websockets@npm:10.1.22, @libp2p/websockets@npm:^10.1.21":
   version: 10.1.22
   resolution: "@libp2p/websockets@npm:10.1.22"

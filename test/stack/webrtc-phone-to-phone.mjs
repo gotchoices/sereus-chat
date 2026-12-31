@@ -13,6 +13,14 @@
  *                                                  # for 10 s (a phone in the background) and
  *                                                  # wakes, then a write each way again
  *   RELAY=/dns4/relay.sereus.org/tcp/4011/ws/p2p/<id> WEBRTC=1 …   # a real relay, its STUN server
+ *   DC_DELAY_MS=300 [DC_DELAY_EVENTS=close,message] [DC_JITTER_MS=200] WEBRTC=1 SOAK_MS=… …
+ *                                                  # deliver those data-channel events late, as a
+ *                                                  # slow phone handles them (both parties: one
+ *                                                  # process); to reproduce the phone-to-phone stall
+ *   SOAK_MS=600000 WEBRTC=1 …                      # then keep a small write going each way every
+ *                                                  # SOAK_EVERY_MS (5 s) for that long, logging
+ *                                                  # each one's time and every WebRTC connection's
+ *                                                  # open and close (how long it lived, why)
  */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,6 +48,25 @@ const LISTEN_WEBRTC = process.env.LISTEN_WEBRTC !== '0';
 const OFFLINE = process.env.OFFLINE === '1';
 const ICE_FAIL = process.env.ICE_FAIL === '1';
 const HIBERNATE = process.env.HIBERNATE === '1';
+const SOAK_MS = Number(process.env.SOAK_MS ?? 0);
+const DC_DELAY_MS = Number(process.env.DC_DELAY_MS ?? 0);
+if (DC_DELAY_MS > 0) {
+  // Late data-channel events, as on a slow phone: node-datachannel's channel dispatches them as
+  // they happen; here the listed ones reach libp2p DC_DELAY_MS (+ up to DC_JITTER_MS) later, in order.
+  const { RTCDataChannel } = await import('node-datachannel/polyfill');
+  const types = new Set((process.env.DC_DELAY_EVENTS ?? 'close').split(','));
+  const jitter = Number(process.env.DC_JITTER_MS ?? 0);
+  const base = EventTarget.prototype.dispatchEvent;
+  const queue = new WeakMap();   // per channel: the time its last delayed event is due, so order holds
+  RTCDataChannel.prototype.dispatchEvent = function (ev) {
+    if (!types.has(ev.type)) return base.call(this, ev);
+    const due = Math.max(Date.now() + DC_DELAY_MS + Math.random() * jitter, queue.get(this) ?? 0);
+    queue.set(this, due);
+    setTimeout(() => base.call(this, ev), due - Date.now());
+    return true;
+  };
+}
+const SOAK_EVERY_MS = Number(process.env.SOAK_EVERY_MS ?? 5000);
 const SAPP_ID = 'org.example.p2p-webrtc';
 const sApp = { id: SAPP_ID, version: '1.0.0', signature: '', schemaVersion: 1, latencyHint: 'interactive',
   schema: 'table Note (Id text primary key, Bytes blob not null);' };
@@ -191,6 +218,37 @@ try {
     await write('A', aDb, 'B', bDb, 1024 * 1024);
   }
   log(`connections  A: ${connections(A)}  |  B: ${connections(B)}`);
+
+  if (SOAK_MS > 0) {
+    // Every WebRTC connection's life on the strand nodes: when it opened, when and how it closed.
+    const opened = new Map();
+    const watch = (tag, n) => {
+      n?.addEventListener?.('connection:open', (e) => {
+        const c = e.detail;
+        if (c.remoteAddr.toString().includes('/webrtc')) { opened.set(c.id, Date.now()); log(`[soak] ${tag} webrtc open ${c.id} (${c.direction})`); }
+      });
+      n?.addEventListener?.('connection:close', (e) => {
+        const c = e.detail;
+        if (!opened.has(c.id)) return;
+        log(`[soak] ${tag} webrtc CLOSE ${c.id} after ${((Date.now() - opened.get(c.id)) / 1000).toFixed(1)} s (status ${c.status}${c.timeline?.close ? '' : ''})`);
+        opened.delete(c.id);
+      });
+    };
+    for (const [tag, node] of [['A', A], ['B', B]]) {
+      watch(`${tag}.control`, node.getControlNode());
+      for (const st of node.getStrands().values()) watch(`${tag}.strand`, st.libp2pNode);
+    }
+    const end = Date.now() + SOAK_MS;
+    let n = 0;
+    while (Date.now() < end) {
+      n++;
+      await write('B', bDb, 'A', aDb, 1024);
+      await write('A', aDb, 'B', bDb, 1024);
+      if (n % 6 === 0) log(`[soak] connections  A: ${connections(A)}  |  B: ${connections(B)}`);
+      await new Promise(r => setTimeout(r, SOAK_EVERY_MS));
+    }
+    log(`[soak] done after ${n} rounds; connections  A: ${connections(A)}  |  B: ${connections(B)}`);
+  }
 } catch (err) {
   log(`FAIL after ${Date.now() - t} ms: ${err?.name}: ${String(err?.message).split('\n')[0].slice(0, 300)}`);
   log(`connections  A: ${connections(A)}  |  B: ${connections(B)}`);

@@ -45,15 +45,27 @@ export const STRAND_REACTIVITY = false;
  * What large writes cost through the public relay is why: 100–200 s for a 1 MB photo with a
  * phone in the cohort (docs/STATUS.md). `[conn]` log lines show which connections are direct.
  */
-// OFF. The first reason is gone: a join failing outright wherever ICE could not connect
-// (sereus#61) was fixed in cadre-core 1.24. Score's trial (2026-12-27; S21, two S7s and a Mac
-// on one Wi-Fi network; react-native-webrtc 155, chat has 124) found two others:
-//   - opening a link can hang when the slower phone dials: a race in @libp2p/webrtc 6.0.33, the
-//     version chat has (sereus#103; fixed in 8.0.5, or Score's yarn patch on 6.0.33);
-//   - open links stall after a minute or two, still "connected" while no data flows, and are
-//     dropped about 42 s later. Cause unknown, not filed.
-// Leave it off until the second is understood. See docs/STATUS.md.
-export const WEBRTC = false;
+// ON (2026-12-30). Automatic, not a user setting: a direct link is used where ICE connects, the
+// relay otherwise and meanwhile. What made links die between phones, and what chat carries for it:
+//   - react-native-webrtc lost a channel's first messages (124) or its `open` (155): chat has 155
+//     with a yarn patch (react-native-webrtc#1878), and a resolution so @libp2p/webrtc 6.0.33 does
+//     not bring 124 along;
+//   - a link left by an app that goes to the background was neither dropped nor replaced: chat
+//     aborts direct links on leaving the foreground (CadreService) and patches cadre-core 3.0.2 to
+//     re-upgrade (sereus#107);
+//   - opening a link could hang when the slower phone dials: @libp2p/webrtc 6.0.33, patched
+//     (sereus#103).
+// Measured on an S21 and S20, one Wi-Fi network: one direct link held for 18 min in the foreground,
+// and was back on every return in 7 rounds of 30 s away. Not yet tried: iOS, phones on different
+// networks or cellular. See docs/STATUS.md.
+export const WEBRTC = true;
+
+/**
+ * `[dc]` and `[js]` log lines (with `WEBRTC`): every data channel's timeline, a 5 s summary per
+ * peer connection, and event-loop stalls (webrtc-diagnostics.ts). For chasing direct-link faults
+ * on test phones; off for everyone else, as it adds a 200 ms timer and wraps every channel.
+ */
+export const WEBRTC_CHANNEL_LOG = false;
 
 /**
  * The core's `[perf]` timeline (when a message is written, first seen, fetched) in a release

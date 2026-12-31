@@ -34,6 +34,7 @@
     "@libp2p/peer-collections": "npm:7.0.36",
     "@multiformats/multiaddr": "13.0.3",
     "libp2p": "npm:3.6.0",
-    "@noble/hashes": "npm:2.2.0"
+    "@noble/hashes": "npm:2.2.0",
+    "@libp2p/webrtc@npm:6.0.33": "patch:@libp2p/webrtc@npm%3A6.0.33#~/.yarn/patches/@libp2p-webrtc-npm-6.0.33-e219e5df4a.patch"
   }
 }

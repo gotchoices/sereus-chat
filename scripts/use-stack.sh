@@ -231,7 +231,11 @@ for rel, kind in consumers():
         new = collections.OrderedDict()
         for name, (_, _, in_res) in PACKAGES.items():
             if in_res is True or (in_res == 'overlay' and name in LOCAL_ONLY):
-                new[name] = spec_for(rel, name, MODE)
+                spec = spec_for(rel, name, MODE)
+                old = str(res.get(name, ''))
+                # The same rule as for dependencies above: a plain resolution would override the
+                # patched dependency, so the patch is kept here too while its version stays.
+                new[name] = old if old.startswith('patch:') and MODE != 'local' and f"@npm%3A{spec}#" in old else spec
         for name, (local_val, npm_val) in COMPAT_PINS.items():
             new[name] = local_val if MODE == 'local' else npm_val
         new.update(rest)

@@ -50,7 +50,7 @@ import { DATA_FORMAT } from '../data/data-format';
 import { NODE_STORAGE_NAMES, STORAGE_KEYS } from '../data/persisted-names';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OWNER_GENESIS_TIMEOUT_MS } from './async';
-import { PERF_LOG, STRAND_REACTIVITY, WEBRTC } from '../data/config';
+import { PERF_LOG, STRAND_REACTIVITY, WEBRTC, WEBRTC_CHANNEL_LOG } from '../data/config';
 import { formatLoopLag, startLoopLag } from '@chat/core/diagnostics';
 import { webSockets } from '@libp2p/websockets';
 import { circuitRelayTransport } from '@libp2p/circuit-relay-v2';
@@ -77,7 +77,7 @@ type EventHandler<T> = (payload: T) => void;
 /** How writes are acknowledged: saved here first (`offline`), or by the other members (`online`). */
 export type SendMode = 'offline' | 'online';
 
-if (WEBRTC) installWebRTCDiagnostics();
+if (WEBRTC) installWebRTCDiagnostics({ channels: WEBRTC_CHANNEL_LOG });
 
 const phone = createPhoneNode({
   // WebRTC (`WEBRTC`): meet through the relay, then go direct where ICE finds a path, with the
@@ -137,7 +137,57 @@ const foregroundListeners = new Set<() => void>();
 /** Who to tell when the app leaves the front (the model's rotation stops). */
 const backgroundListeners = new Set<() => void>();
 
+/**
+ * Leaving the foreground, abort this device's direct (WebRTC) connections at once (an experiment,
+ * with `WEBRTC`; to propose to sereus's background runner). The app's timers pause soon after and
+ * the OS later freezes it, while the native peer connection stays up: the other side then keeps a
+ * link nothing here serves, sends into it, and drops it only at its 30 s ping deadline (seen
+ * 2026-12-29/30). An abort resets the streams and closes the peer connection now; the other side's
+ * channels close at once and its connection within ICE's consent timeout (up to ~17 s), and it can
+ * upgrade again when this device returns. Synchronous, so it runs before the pause.
+ */
+function abortDirectConnections(): void {
+  const node = phone.node;
+  if (!node) return;
+  const nodes = [node.getControlNode(), ...[...node.getStrands().values()].map(s => s.libp2pNode)];
+  let aborted = 0;
+  for (const n of nodes) {
+    for (const c of n?.getConnections() ?? []) {
+      if (!c.remoteAddr.toString().includes('/webrtc')) continue;
+      try { c.abort(new Error('app left the foreground')); aborted++; } catch { /* already closing */ }
+    }
+  }
+  if (aborted) console.info(`[conn] left the foreground: aborted ${aborted} direct connection(s)`);
+}
+
+/**
+ * `[conn] aborted` lines (with `WEBRTC`): who aborts a direct connection, and why. libp2p's
+ * Connection class is shared by every node here, so its prototype's `abort` is wrapped once, on
+ * the first connection seen. Optimystic aborts a connection whose stream open stays pending 3 s
+ * (`DeadConnectionError`), which ended healthy phone-to-phone links (2026-12-30).
+ */
+let abortsWrapped = false;
+function logDirectAborts(conn: object): void {
+  if (abortsWrapped) return;
+  abortsWrapped = true;
+  const proto = Object.getPrototypeOf(conn) as { abort(err: Error): void };
+  const abort = proto.abort;
+  proto.abort = function (this: { remoteAddr: { toString(): string }; direction?: string; timeline?: { open?: number }; streams?: unknown[]; status?: string }, err: Error) {
+    if (this.status === 'open' && this.remoteAddr.toString().includes('/webrtc')) {
+      const age = this.timeline?.open ? `${((Date.now() - this.timeline.open) / 1000).toFixed(1)} s old` : 'age ?';
+      const why = `${err?.name}: ${err?.message}`.replace(/12D3Koo\w+/g, id => id.slice(0, 16));
+      console.info(`[conn] aborted a direct connection (${this.direction}, ${age}, ${this.streams?.length ?? '?'} streams): ${why}`);
+    }
+    return abort.call(this, err);
+  };
+}
+
+// Only on leaving the foreground. The runner also notifies when only `resuming` or `degraded`
+// changes, as it does on the way back, and the direct link formed meanwhile is wanted.
+let lastRunnerState: string = runner.state;
 runner.onStateChange(state => {
+  if (WEBRTC && state === 'background-connected' && lastRunnerState === 'foreground') abortDirectConnections();
+  lastRunnerState = state;
   console.info(
     `[CadreService] lifecycle: ${state}${runner.resuming ? ' (resuming)' : ''}${runner.degraded ? ' (degraded)' : ''}`,
   );
@@ -476,6 +526,7 @@ class CadreServiceImpl {
       const nodes = [node.getControlNode(), ...[...node.getStrands().values()].map(s => (s as { libp2pNode?: unknown }).libp2pNode)];
       for (const n of nodes) {
         for (const c of (n as { getConnections?(): Array<{ remoteAddr: { toString(): string }; limits?: unknown }> } | null)?.getConnections?.() ?? []) {
+          if (WEBRTC) logDirectAborts(c);
           const addr = c.remoteAddr.toString();
           // `/webrtc` first: a WebRTC connection signalled through a relay carries `/p2p-circuit` too.
           if (addr.includes('/webrtc')) kinds.webrtc++;

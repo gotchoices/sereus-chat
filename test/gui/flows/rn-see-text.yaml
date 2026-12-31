@@ -1,0 +1,8 @@
+# Wait for TEXT to appear in the conversation already open on this phone. Run by ../phones-talk.mjs
+# during its hold, to time a message from the other phone.
+#   TEXT   what to wait for
+appId: org.sereus.chat
+---
+- extendedWaitUntil:
+    visible: ".*${TEXT}.*"
+    timeout: 120000

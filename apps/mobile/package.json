@@ -43,7 +43,7 @@
     "@chat/strand-drive": "link:../../packages/strand-drive",
     "@craftzdog/react-native-buffer": "^6.1.2",
     "@libp2p/logger": "^6.2.14",
-    "@libp2p/webrtc": "6.0.33",
+    "@libp2p/webrtc": "patch:@libp2p/webrtc@npm%3A6.0.33#~/.yarn/patches/@libp2p-webrtc-npm-6.0.33-e219e5df4a.patch",
     "@libp2p/websockets": "^10.1.21",
     "@noble/ciphers": "^2.2.0",
     "@noble/curves": "^2.2.0",
@@ -65,7 +65,7 @@
     "@react-navigation/native": "^7.1.19",
     "@react-navigation/native-stack": "^7.6.2",
     "@serfab/cadre-client": "3.0.2",
-    "@serfab/cadre-core": "3.0.2",
+    "@serfab/cadre-core": "patch:@serfab/cadre-core@npm%3A3.0.2#~/.yarn/patches/@serfab-cadre-core-npm-3.0.2-57c2208fcd.patch",
     "@serfab/cadre-rn": "3.0.2",
     "@ungap/structured-clone": "^1.3.0",
     "buffer": "^6.0.3",
@@ -92,7 +92,7 @@
     "react-native-vector-icons": "^10.3.0",
     "react-native-video": "^6.20.0",
     "react-native-vision-camera": "patch:react-native-vision-camera@npm%3A4.7.3#~/.yarn/patches/react-native-vision-camera-npm-4.7.3-dc361fe55c.patch",
-    "react-native-webrtc": "124.0.8",
+    "react-native-webrtc": "patch:react-native-webrtc@npm%3A155.0.2#~/.yarn/patches/react-native-webrtc-npm-155.0.2-39f075ba8b.patch",
     "react-native-worklets": "0.14.1",
     "readable-stream": "^3.6.2",
     "uint8arrays": "^6.1.1",
@@ -133,7 +133,7 @@
     "@optimystic/quereus-plugin-crypto": "1.35.0",
     "@optimystic/quereus-plugin-optimystic": "1.35.0",
     "@quereus/quereus": "6.4.0",
-    "@serfab/cadre-core": "3.0.2",
+    "@serfab/cadre-core": "patch:@serfab/cadre-core@npm%3A3.0.2#~/.yarn/patches/@serfab-cadre-core-npm-3.0.2-57c2208fcd.patch",
     "@serfab/quereus-plugin-sereus": "3.0.2",
     "p2p-fret": "1.3.0",
     "@serfab/cadre-client": "3.0.2",
@@ -147,7 +147,9 @@
     "@noble/hashes": "npm:2.2.0",
     "@babel/runtime": "^7.29.2",
     "@babel/helpers": "^7.29.2",
-    "react-native-quick-base64@npm:^3.0.0": "patch:react-native-quick-base64@npm%3A3.0.3#~/.yarn/patches/react-native-quick-base64-npm-3.0.3-837b66428d.patch"
+    "react-native-quick-base64@npm:^3.0.0": "patch:react-native-quick-base64@npm%3A3.0.3#~/.yarn/patches/react-native-quick-base64-npm-3.0.3-837b66428d.patch",
+    "@libp2p/webrtc@npm:6.0.33": "patch:@libp2p/webrtc@npm%3A6.0.33#~/.yarn/patches/@libp2p-webrtc-npm-6.0.33-e219e5df4a.patch",
+    "react-native-webrtc@npm:^124.0.6": "patch:react-native-webrtc@npm%3A155.0.2#~/.yarn/patches/react-native-webrtc-npm-155.0.2-39f075ba8b.patch"
   },
   "detox": {
     "testRunner": {

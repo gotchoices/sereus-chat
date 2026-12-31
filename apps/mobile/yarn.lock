@@ -3200,6 +3200,47 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@libp2p/webrtc@patch:@libp2p/webrtc@npm%3A6.0.33#~/.yarn/patches/@libp2p-webrtc-npm-6.0.33-e219e5df4a.patch":
+  version: 6.0.33
+  resolution: "@libp2p/webrtc@patch:@libp2p/webrtc@npm%3A6.0.33#~/.yarn/patches/@libp2p-webrtc-npm-6.0.33-e219e5df4a.patch::version=6.0.33&hash=d498e7"
+  dependencies:
+    "@chainsafe/is-ip": "npm:^2.1.0"
+    "@libp2p/crypto": "npm:^5.1.23"
+    "@libp2p/interface": "npm:^3.3.0"
+    "@libp2p/interface-internal": "npm:^3.1.13"
+    "@libp2p/keychain": "npm:^6.1.7"
+    "@libp2p/noise": "npm:^17.0.3"
+    "@libp2p/peer-id": "npm:^6.0.15"
+    "@libp2p/utils": "npm:^7.4.1"
+    "@multiformats/multiaddr": "npm:^13.0.3"
+    "@multiformats/multiaddr-matcher": "npm:^3.0.2"
+    "@peculiar/webcrypto": "npm:^1.5.0"
+    "@peculiar/x509": "npm:^2.0.0"
+    get-port: "npm:^7.1.0"
+    interface-datastore: "npm:^10.0.1"
+    it-length-prefixed: "npm:^11.0.1"
+    it-protobuf-stream: "npm:^3.0.0"
+    it-pushable: "npm:^3.2.3"
+    it-stream-types: "npm:^2.0.2"
+    main-event: "npm:^1.0.1"
+    multiformats: "npm:^14.0.0"
+    node-datachannel: "npm:^0.33.0"
+    p-defer: "npm:^4.0.1"
+    p-event: "npm:^7.0.0"
+    p-timeout: "npm:^7.0.0"
+    p-wait-for: "npm:^6.0.0"
+    progress-events: "npm:^1.0.1"
+    protons-runtime: "npm:^7.0.0"
+    race-signal: "npm:^2.0.0"
+    react-native-webrtc: "npm:^124.0.6"
+    reflect-metadata: "npm:^0.2.2"
+    uint8-varint: "npm:^3.0.0"
+    uint8arraylist: "npm:^3.0.2"
+    uint8arrays: "npm:^6.1.1"
+  checksum: 10c0/b47664468ac1f6a005237c19a97d4ffbf08ebd69e24599ceb52d35e65bfa3eb5d87637178a6416d1cdb840a590d7f56962c2d61f9f8c051b95b48618eea8048f
+  languageName: node
+  linkType: hard
+
 "@libp2p/websockets@npm:^10.1.21":
   version: 10.1.21
   resolution: "@libp2p/websockets@npm:10.1.21"
@@ -4422,6 +4463,37 @@ __metadata:
     libp2p: "npm:^3.6.0"
     uint8arrays: "npm:^6.1.1"
   checksum: 10c0/b9a9aa41fcfdf410a90182dea63066faff49254b970eb7a9a20c42f0db4b5d14f39fc298173d6e86eae0f326d6e3df178f7ab266d989ce187b6507dc5a0be4f0
+  languageName: node
+  linkType: hard
+
+"@serfab/cadre-core@patch:@serfab/cadre-core@npm%3A3.0.2#~/.yarn/patches/@serfab-cadre-core-npm-3.0.2-57c2208fcd.patch":
+  version: 3.0.2
+  resolution: "@serfab/cadre-core@patch:@serfab/cadre-core@npm%3A3.0.2#~/.yarn/patches/@serfab-cadre-core-npm-3.0.2-57c2208fcd.patch::version=3.0.2&hash=2c0c3d"
+  dependencies:
+    "@libp2p/circuit-relay-v2": "npm:^4.2.13"
+    "@libp2p/crypto": "npm:^5.1.23"
+    "@libp2p/interface": "npm:^3.3.0"
+    "@libp2p/peer-id": "npm:^6.0.15"
+    "@libp2p/peer-record": "npm:^9.0.16"
+    "@libp2p/tcp": "npm:^11.0.28"
+    "@libp2p/utils": "npm:^7.4.1"
+    "@libp2p/webrtc": "npm:6.0.33"
+    "@libp2p/websockets": "npm:^10.1.21"
+    "@multiformats/multiaddr": "npm:^13.0.3"
+    "@noble/ciphers": "npm:^2.0.1"
+    "@noble/curves": "npm:^2.0.1"
+    "@noble/hashes": "npm:^2.0.0"
+    "@optimystic/db-core": "npm:^1.35.0"
+    "@optimystic/db-p2p": "npm:^1.35.0"
+    "@optimystic/quereus-plugin-crypto": "npm:^1.35.0"
+    "@optimystic/quereus-plugin-optimystic": "npm:^1.35.0"
+    "@quereus/quereus": "npm:^6.4.0"
+    "@serfab/config-check": "npm:^3.0.2"
+    "@serfab/quereus-plugin-sereus": "npm:^3.0.2"
+    debug: "npm:^4.4.3"
+    libp2p: "npm:^3.6.0"
+    uint8arrays: "npm:^6.1.1"
+  checksum: 10c0/78ead8420f506ff011925f81ba041c7f902a870b0521f9507f725c4d8e1b78c2cb689d27cb764409db5484ce0c4c88e01aa8c2d0e13caa4bad6c95986c851d21
   languageName: node
   linkType: hard
 
@@ -10301,7 +10373,7 @@ __metadata:
     "@chat/strand-drive": "link:../../packages/strand-drive"
     "@craftzdog/react-native-buffer": "npm:^6.1.2"
     "@libp2p/logger": "npm:^6.2.14"
-    "@libp2p/webrtc": "npm:6.0.33"
+    "@libp2p/webrtc": "patch:@libp2p/webrtc@npm%3A6.0.33#~/.yarn/patches/@libp2p-webrtc-npm-6.0.33-e219e5df4a.patch"
     "@libp2p/websockets": "npm:^10.1.21"
     "@noble/ciphers": "npm:^2.2.0"
     "@noble/curves": "npm:^2.2.0"
@@ -10330,7 +10402,7 @@ __metadata:
     "@react-navigation/native": "npm:^7.1.19"
     "@react-navigation/native-stack": "npm:^7.6.2"
     "@serfab/cadre-client": "npm:3.0.2"
-    "@serfab/cadre-core": "npm:3.0.2"
+    "@serfab/cadre-core": "patch:@serfab/cadre-core@npm%3A3.0.2#~/.yarn/patches/@serfab-cadre-core-npm-3.0.2-57c2208fcd.patch"
     "@serfab/cadre-rn": "npm:3.0.2"
     "@types/jest": "npm:^29.5.13"
     "@types/react": "npm:^19.2.0"
@@ -10364,7 +10436,7 @@ __metadata:
     react-native-vector-icons: "npm:^10.3.0"
     react-native-video: "npm:^6.20.0"
     react-native-vision-camera: "patch:react-native-vision-camera@npm%3A4.7.3#~/.yarn/patches/react-native-vision-camera-npm-4.7.3-dc361fe55c.patch"
-    react-native-webrtc: "npm:124.0.8"
+    react-native-webrtc: "patch:react-native-webrtc@npm%3A155.0.2#~/.yarn/patches/react-native-webrtc-npm-155.0.2-39f075ba8b.patch"
     react-native-worklets: "npm:0.14.1"
     react-test-renderer: "npm:19.3.0"
     readable-stream: "npm:^3.6.2"
@@ -11790,15 +11862,27 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-webrtc@npm:124.0.8, react-native-webrtc@npm:^124.0.6":
-  version: 124.0.8
-  resolution: "react-native-webrtc@npm:124.0.8"
+"react-native-webrtc@npm:155.0.2":
+  version: 155.0.2
+  resolution: "react-native-webrtc@npm:155.0.2"
   dependencies:
     base64-js: "npm:1.5.1"
     debug: "npm:4.3.4"
   peerDependencies:
     react-native: ">=0.60.0"
-  checksum: 10c0/8ee1500caae1478e41fa3a8b14d7a4210260ceb4394e998a48c89d6cc5c4becce73883d546466565f2f585e2c919659f4a1a6ffb81ba23ad82d07b1783fbb967
+  checksum: 10c0/cc101f86a458f10f0a2794740d1dcba5690b3fa356c9eaf223ab63de3100276d25601ba129ee510f0e7abc66992d204c410748d67f6d3f797aa03baf9cf5f3e6
+  languageName: node
+  linkType: hard
+
+"react-native-webrtc@patch:react-native-webrtc@npm%3A155.0.2#~/.yarn/patches/react-native-webrtc-npm-155.0.2-39f075ba8b.patch":
+  version: 155.0.2
+  resolution: "react-native-webrtc@patch:react-native-webrtc@npm%3A155.0.2#~/.yarn/patches/react-native-webrtc-npm-155.0.2-39f075ba8b.patch::version=155.0.2&hash=30c644"
+  dependencies:
+    base64-js: "npm:1.5.1"
+    debug: "npm:4.3.4"
+  peerDependencies:
+    react-native: ">=0.60.0"
+  checksum: 10c0/35fa2bc103e7c6765d489a8a79a503da003e054283e581b28e011ebe1b70c737d2d9ef1a88e2ba5674aac48f4d7cd10280f65ebfec7dee126d44ac60705e2376
   languageName: node
   linkType: hard
 

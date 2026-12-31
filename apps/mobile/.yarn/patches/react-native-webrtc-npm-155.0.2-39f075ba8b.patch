@@ -1,0 +1,166 @@
+diff --git a/android/src/main/java/com/oney/WebRTCModule/DataChannelWrapper.java b/android/src/main/java/com/oney/WebRTCModule/DataChannelWrapper.java
+index 8a4a797b0cf87edb3ea4dbfb474bd04cbd787670..f7a94c878da4174d31032f5afe4b19178e9dc78f 100644
+--- a/android/src/main/java/com/oney/WebRTCModule/DataChannelWrapper.java
++++ b/android/src/main/java/com/oney/WebRTCModule/DataChannelWrapper.java
+@@ -10,6 +10,9 @@ import com.facebook.react.bridge.WritableMap;
+ import org.webrtc.DataChannel;
+ 
+ import java.nio.charset.StandardCharsets;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.function.Function;
+ 
+ class DataChannelWrapper implements DataChannel.Observer {
+     private final String reactTag;
+@@ -17,6 +20,17 @@ class DataChannelWrapper implements DataChannel.Observer {
+     private final int peerConnectionId;
+     private final WebRTCModule webRTCModule;
+ 
++    // A channel the other side opened is announced to JavaScript (peerConnectionDidOpenDataChannel)
++    // from the executor, while this observer's callbacks run on libwebrtc's threads. Registered
++    // before the announcement, an observer's first messages or state changes could reach JavaScript
++    // before the channel did and be dropped; registered after it, a state change in between reached
++    // no observer at all, and a channel announced as "connecting" stayed so in JavaScript after it
++    // opened. So the observer is registered first and its events are held until the announcement
++    // has been sent. `lastState` keeps a held state change from repeating the announced state.
++    private final Object gate = new Object();
++    @Nullable private List<Object[]> held;
++    @Nullable private String lastState;
++
+     DataChannelWrapper(WebRTCModule webRTCModule, int peerConnectionId, String reactTag, DataChannel dataChannel) {
+         this.webRTCModule = webRTCModule;
+         this.peerConnectionId = peerConnectionId;
+@@ -32,6 +46,49 @@ class DataChannelWrapper implements DataChannel.Observer {
+         return reactTag;
+     }
+ 
++    /** Hold this channel's events until {@link #announce}. Call before registering the observer. */
++    void holdUntilAnnounced() {
++        synchronized (gate) {
++            held = new ArrayList<>();
++        }
++    }
++
++    /** Send the announcement built from the current state, then the events held meanwhile. */
++    void announce(Function<String, WritableMap> announcement) {
++        synchronized (gate) {
++            lastState = dataChannelStateString(mDataChannel.state());
++            webRTCModule.sendEvent("peerConnectionDidOpenDataChannel", announcement.apply(lastState));
++            List<Object[]> events = held;
++            held = null;
++            if (events == null) return;
++            for (Object[] e : events) {
++                String name = (String) e[0];
++                WritableMap params = (WritableMap) e[1];
++                if (name.equals("dataChannelStateChanged")) {
++                    String state = params.getString("state");
++                    if (state != null && state.equals(lastState)) continue;
++                    lastState = state;
++                }
++                webRTCModule.sendEvent(name, params);
++            }
++        }
++    }
++
++    private void emit(String name, WritableMap params) {
++        synchronized (gate) {
++            if (held != null) {
++                held.add(new Object[] { name, params });
++                return;
++            }
++            if (name.equals("dataChannelStateChanged")) {
++                String state = params.getString("state");
++                if (state != null && state.equals(lastState)) return;
++                lastState = state;
++            }
++        }
++        webRTCModule.sendEvent(name, params);
++    }
++
+     @Nullable
+     public String dataChannelStateString(DataChannel.State dataChannelState) {
+         switch (dataChannelState) {
+@@ -54,7 +111,7 @@ class DataChannelWrapper implements DataChannel.Observer {
+         params.putInt("peerConnectionId", peerConnectionId);
+         params.putDouble("bufferedAmount", Long.valueOf(amount).doubleValue());
+ 
+-        webRTCModule.sendEvent("dataChannelDidChangeBufferedAmount", params);
++        emit("dataChannelDidChangeBufferedAmount", params);
+     }
+ 
+     @Override
+@@ -83,7 +140,7 @@ class DataChannelWrapper implements DataChannel.Observer {
+         params.putString("type", type);
+         params.putString("data", data);
+ 
+-        webRTCModule.sendEvent("dataChannelReceiveMessage", params);
++        emit("dataChannelReceiveMessage", params);
+     }
+ 
+     @Override
+@@ -94,6 +151,6 @@ class DataChannelWrapper implements DataChannel.Observer {
+         params.putInt("id", mDataChannel.id());
+         params.putString("state", dataChannelStateString(mDataChannel.state()));
+ 
+-        webRTCModule.sendEvent("dataChannelStateChanged", params);
++        emit("dataChannelStateChanged", params);
+     }
+ }
+diff --git a/android/src/main/java/com/oney/WebRTCModule/PeerConnectionObserver.java b/android/src/main/java/com/oney/WebRTCModule/PeerConnectionObserver.java
+index f2fe0ae2a68a4c2421471f9dd9c88e3b1e6719f4..9ffebc2ec041b85b67e78d37cda21556433e1426 100644
+--- a/android/src/main/java/com/oney/WebRTCModule/PeerConnectionObserver.java
++++ b/android/src/main/java/com/oney/WebRTCModule/PeerConnectionObserver.java
+@@ -360,29 +360,31 @@ class PeerConnectionObserver implements PeerConnection.Observer {
+             DataChannelWrapper dcw = new DataChannelWrapper(webRTCModule, id, reactTag, dataChannel);
+             dataChannels.put(reactTag, dcw);
+ 
+-            WritableMap info = Arguments.createMap();
+-            info.putInt("peerConnectionId", id);
+-            info.putString("reactTag", reactTag);
+-            info.putString("label", dataChannel.label());
+-            info.putInt("id", dataChannel.id());
+-
+-            // TODO: These values are not gettable from a DataChannel instance.
+-            info.putBoolean("ordered", true);
+-            info.putInt("maxPacketLifeTime", -1);
+-            info.putInt("maxRetransmits", -1);
+-            info.putString("protocol", "");
+-
+-            info.putBoolean("negotiated", false);
+-            info.putString("readyState", dcw.dataChannelStateString(dataChannel.state()));
+-
+-            WritableMap params = Arguments.createMap();
+-            params.putInt("pcId", id);
+-            params.putMap("dataChannel", info);
+-
+-            webRTCModule.sendEvent("peerConnectionDidOpenDataChannel", params);
+-
+-            // Ensure buffered messages reach JavaScript after the DataChannel is created.
++            // Observer first, its events held until the channel is announced (DataChannelWrapper).
++            dcw.holdUntilAnnounced();
+             dataChannel.registerObserver(dcw);
++
++            dcw.announce(readyState -> {
++                WritableMap info = Arguments.createMap();
++                info.putInt("peerConnectionId", id);
++                info.putString("reactTag", reactTag);
++                info.putString("label", dataChannel.label());
++                info.putInt("id", dataChannel.id());
++
++                // TODO: These values are not gettable from a DataChannel instance.
++                info.putBoolean("ordered", true);
++                info.putInt("maxPacketLifeTime", -1);
++                info.putInt("maxRetransmits", -1);
++                info.putString("protocol", "");
++
++                info.putBoolean("negotiated", false);
++                info.putString("readyState", readyState);
++
++                WritableMap params = Arguments.createMap();
++                params.putInt("pcId", id);
++                params.putMap("dataChannel", info);
++                return params;
++            });
+         });
+     }
+ 

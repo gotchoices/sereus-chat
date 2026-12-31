@@ -1,0 +1,17 @@
+# Send TEXT in the conversation already open on this phone (its composer showing), and wait for it
+# to appear as sent. Run by ../phones-talk.mjs during its hold.
+#   TEXT   what to send
+appId: org.sereus.chat
+---
+- extendedWaitUntil:
+    visible:
+      id: "composer"
+    timeout: 30000
+- tapOn:
+    id: "composer"
+- inputText: ${TEXT}
+- tapOn:
+    id: "composer-send"
+- extendedWaitUntil:
+    visible: ".*${TEXT}.*"
+    timeout: 30000

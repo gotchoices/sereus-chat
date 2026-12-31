@@ -1,0 +1,95 @@
+diff --git a/dist/strand-instance-manager.js b/dist/strand-instance-manager.js
+index d55dc9bfa40bc8c1c85ef1a6907f9ce7a691a6ab..0601613e1ae7f3cb519b7e3bdb7fb9f864eeec76 100644
+--- a/dist/strand-instance-manager.js
++++ b/dist/strand-instance-manager.js
+@@ -1800,6 +1800,17 @@ export class StrandInstanceManager {
+      * the lease.
+      */
+     async releaseRuntime(instance) {
++        // CHAT PATCH (direct links on hibernate): abort this strand node's WebRTC connections
++        // first, before the awaited teardown below. A graceful close waits for each data channel to
++        // drain, which a phone suspended in the background never finishes; the peer then keeps a
++        // zombie link until its ping deadline (30 s) and sends into it meanwhile. An abort resets
++        // the streams and closes the peer connection now, so the peer falls back to the relay at once.
++        for (const connection of instance.libp2pNode?.getConnections?.() ?? []) {
++            if (connection.remoteAddr.toString().includes('/webrtc')) {
++                try { connection.abort(new Error('strand hibernating: direct link closed')); }
++                catch { /* already closing */ }
++            }
++        }
+         // Relay supervisors FIRST of all — before anything below is torn down — so no
+         // re-drive is scheduled against a node being stopped. `stop()` is synchronous
+         // and never awaits a drive, so a relay that is down cannot delay this teardown.
+diff --git a/dist/webrtc-upgrade.js b/dist/webrtc-upgrade.js
+index 684d7d34d0d41c6b9a729edc7a7bbd1ba769bc0f..d58905a64f8d69312fb081de1211d9ee304c4633 100644
+--- a/dist/webrtc-upgrade.js
++++ b/dist/webrtc-upgrade.js
+@@ -193,6 +193,25 @@ export class WebrtcUpgradeService {
+         this.onIdentify = (evt) => {
+             this.consider(evt.detail.peerId, evt.detail.listenAddrs);
+         };
++        // CHAT PATCH (recover direct links): a direct connection that closes while a relayed one to
++        // the same peer survives is re-judged, after a pause for the close to settle. Without this a
++        // peer that went to sleep and came back stays relayed for good: its return re-identified
++        // while the old direct link was still open (`already-direct`), and nothing asked again once
++        // that link was dropped. The usual rules (who dials, backoff) still apply.
++        this.onConnectionClose = (evt) => {
++            const connection = evt.detail;
++            if (this.stopped || addrKind(connection.remoteAddr) !== 'webrtc') {
++                return;
++            }
++            const peerId = connection.remotePeer;
++            setTimeout(() => {
++                if (this.stopped) {
++                    return;
++                }
++                log('[%s] direct connection to %s closed; judging again', this.deps.label, peerId.toString());
++                void this.considerStored(peerId);
++            }, 2000);
++        };
+     }
+     /**
+      * Subscribe, unless this node cannot dial WebRTC ({@link canDialWebrtc}) — then the service
+@@ -209,6 +228,7 @@ export class WebrtcUpgradeService {
+         }
+         this.listening = true;
+         this.deps.node.addEventListener('peer:identify', this.onIdentify);
++        this.deps.node.addEventListener('connection:close', this.onConnectionClose);
+         // Logged rather than left to float: nothing awaits this pass, so a throw from the node
+         // slices it reads would otherwise surface as an unhandled rejection — the same reason
+         // {@link consider} catches its own.
+@@ -253,8 +273,13 @@ export class WebrtcUpgradeService {
+         this.stopped = true;
+         if (this.listening) {
+             this.deps.node.removeEventListener('peer:identify', this.onIdentify);
++            this.deps.node.removeEventListener('connection:close', this.onConnectionClose);
+             this.listening = false;
+         }
++        for (const timer of this.retryTimers?.values() ?? []) {
++            clearTimeout(timer);
++        }
++        this.retryTimers?.clear();
+         for (const controller of this.inFlight.values()) {
+             controller.abort(new Error(`${this.deps.label}: the WebRTC upgrade service stopped`));
+         }
+@@ -288,6 +313,20 @@ export class WebrtcUpgradeService {
+             });
+             if (!decision.attempt) {
+                 log('[%s] no upgrade for %s: %s', this.deps.label, remote, decision.reason);
++                // CHAT PATCH (recover direct links): a peer refused only for its backoff is judged
++                // again when the backoff ends. Otherwise a peer that came back while it was in backoff
++                // (its return identified during the wait) is never re-judged, since neither an expiring
++                // backoff nor time passing is an event.
++                if (decision.reason === 'in-backoff') {
++                    this.retryTimers ??= new Map();
++                    if (!this.retryTimers.has(remote)) {
++                        const waitMs = Math.max(0, (this.backoff.get(remote)?.untilMs ?? Date.now()) - Date.now()) + 500;
++                        this.retryTimers.set(remote, setTimeout(() => {
++                            this.retryTimers.delete(remote);
++                            if (!this.stopped) void this.considerStored(peerId);
++                        }, waitMs));
++                    }
++                }
+                 return;
+             }
+             void this.attempt(remote, decision.addr);

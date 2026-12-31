@@ -12,6 +12,9 @@
  *                   which serchat must open whole. SHOTS=<dir> keeps the screenshots.
  *   PHONE_LOG=<path>  the phone's app log, collected through the run (nothing is printed)
  *   SERCHAT_LOG=<path>  serchat's own log (its stderr), node codes and links dropped
+ *   SOAK_MS=<ms>    after the join, serchat sends a message every SOAK_EVERY_MS (5 s) for that
+ *                   long and logs each commit's time: a commit needs the phone, so a stalled link
+ *                   shows as a slow or failed send (with SERCHAT_WEBRTC=1 and a WebRTC phone build)
  *
  * APP_ID picks the app: org.sereus.chat (React Native) or org.sereus.chat.ns (NativeScript,
  * apps/mobile-ns), each with its own flow and link scheme.
@@ -214,6 +217,25 @@ try {
       }
       if (!driveOk) log("FAIL: serchat never opened the phone's drive file within 300 s");
     }
+  }
+  if (Number(process.env.SOAK_MS ?? 0) > 0) {
+    const every = Number(process.env.SOAK_EVERY_MS ?? 5000);
+    const end = Date.now() + Number(process.env.SOAK_MS);
+    const times = [];
+    for (let n = 1; Date.now() < end; n++) {
+      const t1 = Date.now();
+      try {
+        const r = await Promise.race([other.call('send', strandId, `soak-${n}-${PHONE_TEXT}`),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('no commit within 60 s')), 60_000))]);
+        times.push(r.ms);
+        log(`soak ${n}: commit ${r.ms} ms`);
+      } catch (err) {
+        log(`soak ${n}: FAILED after ${Date.now() - t1} ms: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      await new Promise(r => setTimeout(r, every));
+    }
+    const sorted = [...times].sort((a, b) => a - b);
+    log(`soak: ${times.length} commits, median ${sorted[Math.floor(sorted.length / 2)] ?? '-'} ms, max ${sorted.at(-1) ?? '-'} ms`);
   }
   other.close();
   code = flowCode === 0 && replied && imageShown && photoArrived && driveOk ? 0 : 1;

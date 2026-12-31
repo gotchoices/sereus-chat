@@ -5,6 +5,12 @@
  * relayed, and its `[blob]` / `[queue]` lines where the time went.
  *
  *   node test/gui/phones-talk.mjs <A serial> <B serial> [B's display name, default Bob]
+ *   HOLD_MS=<ms>   then keep both conversations open that long: every HOLD_EVERY_MS (120 s) B
+ *                  sends a text and A times its arrival. Each phone's [ice]/[conn] lines show
+ *                  whether the direct (WebRTC) link holds (a WebRTC build of the app).
+ *   SKIP_PHOTO=1   B sends a text instead of a photo (a phone whose picker the flow does not know)
+ *   HOLD_SLEEP_MS=<ms>  before each hold message, B's app goes to the background (home) for
+ *                  that long and comes back: does the direct link drop cleanly and recover?
  *
  * The invitation link is read off A's screen and handed to B; it is never printed.
  */
@@ -54,6 +60,10 @@ async function collect(d) {
 }
 function startLog(d) {
   adb(d, 'logcat', '-G', '16M');
+  // The app on logd's prune allowlist: a busy app's lines are otherwise dropped ("chatty"),
+  // leaving gaps that look like a stalled JS thread.
+  const uid = /userId=(\d+)/.exec(adb(d, 'shell', 'dumpsys', 'package', 'org.sereus.chat') ?? '')?.[1];
+  if (uid) adb(d, 'logcat', '-P', uid);
   adb(d, 'logcat', '-c');
   streams[d] = { file: join(logDir, `${d}.log`), seen: new Set(), lines: [] };
 }
@@ -79,13 +89,52 @@ try {
   const tJoin = Date.now();
   await flow(B, 'rn-join.yaml', { LINK: `chat://invite/${token}` });
   log(`B is in the conversation after ${((Date.now() - tJoin) / 1000).toFixed(1)} s`);
-  log('B sends a photo');
   const tSend = Date.now();
-  await flow(B, 'rn-send-photo.yaml');
-  log(`B's send returned after ${((Date.now() - tSend) / 1000).toFixed(1)} s; A opens the conversation`);
-  await flow(A, 'rn-open-partner.yaml', { PARTNER });
-  await flow(A, 'rn-see-attachment.yaml');
-  log(`A shows B's photo ${((Date.now() - tSend) / 1000).toFixed(1)} s after B sent it`);
+  if (process.env.SKIP_PHOTO === '1') {
+    const first = `first-${Date.now().toString(36)}`;
+    log('B sends a text');
+    await flow(B, 'rn-send-text.yaml', { TEXT: first });
+    await flow(A, 'rn-open-partner.yaml', { PARTNER });
+    await flow(A, 'rn-see-text.yaml', { TEXT: first });
+    log(`A shows B's text ${((Date.now() - tSend) / 1000).toFixed(1)} s after B began`);
+  } else {
+    log('B sends a photo');
+    await flow(B, 'rn-send-photo.yaml');
+    log(`B's send returned after ${((Date.now() - tSend) / 1000).toFixed(1)} s; A opens the conversation`);
+    await flow(A, 'rn-open-partner.yaml', { PARTNER });
+    await flow(A, 'rn-see-attachment.yaml');
+    log(`A shows B's photo ${((Date.now() - tSend) / 1000).toFixed(1)} s after B sent it`);
+  }
+  const hold = Number(process.env.HOLD_MS ?? 0);
+  if (hold > 0) {
+    const every = Number(process.env.HOLD_EVERY_MS ?? 120_000);
+    const end = Date.now() + hold;
+    let failed = 0;
+    for (let n = 1; Date.now() < end; n++) {
+      const text = `hold-${n}-${Date.now().toString(36)}`;
+      const sleep = Number(process.env.HOLD_SLEEP_MS ?? 0);
+      if (sleep > 0) {
+        adb(B, 'shell', 'input', 'keyevent', 'HOME');
+        log(`hold ${n}: B in the background for ${sleep / 1000} s`);
+        await new Promise(r => setTimeout(r, sleep));
+        adb(B, 'shell', 'monkey', '-p', 'org.sereus.chat', '-c', 'android.intent.category.LAUNCHER', '1');
+        await new Promise(r => setTimeout(r, 3000));
+      }
+      const t1 = Date.now();
+      try {
+        await flow(B, 'rn-send-text.yaml', { TEXT: text });
+        const sent = Date.now() - t1;
+        await flow(A, 'rn-see-text.yaml', { TEXT: text });
+        log(`hold ${n}: B sent in ${(sent / 1000).toFixed(1)} s; A showed it ${((Date.now() - t1) / 1000).toFixed(1)} s after B began`);
+      } catch (err) {
+        failed++;
+        log(`hold ${n}: FAILED after ${((Date.now() - t1) / 1000).toFixed(1)} s: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      const wait = t1 + every - Date.now();
+      if (wait > 0 && Date.now() + wait < end) await new Promise(r => setTimeout(r, wait));
+    }
+    if (failed) throw new Error(`${failed} hold message(s) did not arrive`);
+  }
   code = 0;
 } catch (err) {
   log(`FAIL: ${err instanceof Error ? err.message : String(err)}`);
@@ -95,6 +144,10 @@ try {
   for (const [name, d] of [['A', A], ['B', B]]) {
     const lines = grepLog(d, /\[(conn|blob|queue)\].*/);
     const ice = grepLog(d, /\[ice\].*/);
+    // With HOLD_MS, the WebRTC link's whole history matters, not only its last lines.
+    const iceStates = grepLog(d, /^\S+ \S+ .*\[ice\] pc\d+ (connected|disconnected|failed|closed)\b.*/)
+      .map(l => l.replace(/ [A-Z]\/ReactNativeJS\(\s*\d+\): /, ' '));
+    if (iceStates.length) log(`${name}: ICE state changes:\n    ${iceStates.join('\n    ')}`);
     const trouble = grepLog(d, /.*(rror|arn|fail|refus|timed out).*/i).map(l => l.replace(/^.*ReactNativeJS\(\s*\d+\): /, '')).slice(-6);
     log(`${name} (${d}):\n    ${lines.slice(-8).join('\n    ') || '(no [conn]/[blob]/[queue] lines)'}${ice.length ? `\n  ICE (last 30):\n    ${ice.slice(-30).join('\n    ')}` : ''}${trouble.length ? `\n  warnings/errors:\n    ${trouble.map(t => t.slice(0, 200)).join('\n    ')}` : ''}`);
   }

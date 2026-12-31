@@ -2389,9 +2389,8 @@ Question: the phones are slow; is it the engine, the build, the hardware or the 
         size just work: progress-based deadlines first. When it does: faster native blob transfer
         (chat no longer chunks files itself; `blob-store.ts` went on 2026-11-23).
       - ~~**gotchoices/sereus#61**~~ **fixed in sereus 1.24.0, closed 2026-11-29**: dials go
-        through the relay first and WebRTC is only an upgrade. Chat still has `WEBRTC = false`
-        (`apps/mobile/src/data/config.ts`). Next: re-run
-        `WEBRTC=1 ICE_FAIL=1 node test/stack/webrtc-phone-to-phone.mjs`, then decide on turning it on.
+        through the relay first and WebRTC is only an upgrade. Chat turned `WEBRTC` on 2026-12-30
+        (see "WebRTC direct" below).
       - ~~**gotchoices/Optimystic#54**~~ **fixed in optimystic 1.26.0, closed 2026-11-07.** The repro,
         exiting 50 / 100 / 200 ms into `stop()` with the app DDL pending, resumes in 6 of 6 runs,
         foreground and background (1.23: failed 8 of 8). A collection already blocked by an
@@ -2567,14 +2566,37 @@ Basic chat works. In order, stepping through one at a time:
       - [x] *(2026-11-13)* **Reported as gotchoices/Optimystic#63**, with a standalone repro,
         `test/stack/large-write-cost.mjs` (stack packages only; `CHUNKS=16` shows the size
         refusal; `PROFILE=`).
-      - [ ] **WebRTC direct (relayed → direct): wired, OFF** (2026-11-13). The original blocker, a
-        failed ICE breaking the join (sereus#61), was fixed in sereus 1.24. Score's trial
-        (2026-12-27, notes in `tmp/site-findings-from-score.md`) found two new blockers:
-        - a dial race in `@libp2p/webrtc` 6.0.33 (sereus#103; fixed in 8.0.5, or Score's patch);
-        - direct links that stall after a minute or two (cause unknown, not filed).
+      - [ ] **WebRTC direct (relayed → direct): ON, with patches** (2026-12-30). Automatic: a pair
+        of peers meets through the relay and goes direct where ICE connects. On an S21 and S20 on
+        one Wi-Fi network, one direct link held for 18 minutes with both apps in the foreground
+        (348 channels, 16/16 messages), and came back after each of 7 trips of 30 s to the
+        background. The stalls Score saw (2026-12-27) were three faults; drafts and evidence are
+        in `tmp/webrtc/`.
+        - **react-native-webrtc lost channel events** (Android). 124 dropped a new channel's
+          first messages; 155 announces the channel first but can then lose its `open`, so it
+          stays `connecting`. Either way, one libp2p stream hangs, and a deadline (the 30 s ping,
+          or Optimystic's ~40 s for a stream open) ends the whole link. **Chat carries** 155 with
+          a yarn patch that holds a channel's events until it is announced, and a resolution
+          `react-native-webrtc@npm:^124.0.6` → the same, as `@libp2p/webrtc` 6.0.33 would
+          otherwise bring 124 too (two copies crash at start: `RTCVideoView` registered twice).
+          Filed as **react-native-webrtc#1878**; noted on sereus#91. iOS probably has the
+          message-drop form (read from source, untested).
+        - **A link left by an app gone to the background** was neither dropped nor replaced.
+          **Chat carries** an abort of direct links on leaving the foreground
+          (`CadreService.ts`) and a cadre-core 3.0.2 patch that re-upgrades when a direct link
+          closes or a backoff ends. Filed as **sereus#107**, with two follow-ups: the peer still
+          takes up to ~17 s to drop the dead link, and an app in the background still accepts a
+          new one.
+        - **Opening a link could hang when the slower phone dials:** `@libp2p/webrtc` 6.0.33,
+          patched (Score's patch; sereus#103).
 
-        Keep it off until the stall is understood. Chat itself is untested here; its
-        react-native-webrtc is 124 where Score's is 155. The history follows.
+        Remove each patch when its fix ships: react-native-webrtc after #1878; the cadre-core
+        patch and the app's abort after #107; the `@libp2p/webrtc` patch and the resolution when
+        cadre-core moves past 6.0.33. `use-stack.sh` keeps a patch (in dependencies and, since
+        2026-12-30, resolutions) while its version stays, and says so when it drops one. Not yet tried: iOS, the S7s, phones on different networks or
+        cellular, an absence long enough for Android to freeze the app. `WEBRTC_CHANNEL_LOG`
+        (config) turns on the per-channel `[dc]`/`[js]` lines for chasing faults. The history
+        follows.
         - **Wiring:** `config.ts` `WEBRTC`; `@libp2p/webrtc` 6.0.33 and `react-native-webrtc`
           124.0.8 (+10 MB APK); `polyfills/webrtc` in `index.js`; the kit's `transports` (with
           the relays' STUN servers from `resolveStunServers`) and `listenAddrs` (`/webrtc` when
@@ -2641,9 +2663,9 @@ Basic chat works. In order, stepping through one at a time:
           - the photo crosses in 146–279 s.
 
           The S7 gets heavier with each run (a conversation per run).
-        - **Next:** ~~sereus fixes the fallback~~ (done in sereus 1.24.0: relay first, WebRTC as an
-          upgrade; re-run the `ICE_FAIL=1` repro); then find where the phone-to-phone time goes now that the link is direct (4 minutes for 1 MB against about 3 s in Node); then `WEBRTC` on. Across NATs that do not
-          punch through, phones stay relayed unless the relays offer TURN.
+        - ~~**Next:** sereus fixes the fallback; then `WEBRTC` on~~ (done: sereus 1.24.0, and on
+          2026-12-30). Across NATs that do not punch through, phones stay relayed unless the
+          relays offer TURN.
       - [x] *(Moot 2026-11-23: the chunked layer gave way to native blobs.)* **Where the time goes: the network is not it** (2026-11-14, S21 ↔ serchat, relayed
         through relay.sereus.org, `BENCH=1000000 FILE=… PHONE_FILE=1 node
         test/gui/phone-joins-serchat.mjs RFCR10M17LY`, phone built with `PERF_LOG`):
