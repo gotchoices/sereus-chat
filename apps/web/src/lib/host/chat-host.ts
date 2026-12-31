@@ -17,8 +17,11 @@ import { browserKeyStore, browserNodeLocalKv, browserSlot } from './node-local';
 import { closeStores, deleteStore, openJournal, openNodeStorage } from './storage';
 
 /**
- * Relays for a browser that has none yet: a development or test build's, else none. As on the phone,
- * a person chooses a relay (mobile story 42); nothing is chosen for them.
+ * The relay a new browser starts with: the build's (`VITE_RELAY_ADDR`). A tab can reach nobody without
+ * one, and a page served over https only through a relay's secure address (`webrtc-direct` with its
+ * certificate hash, or `wss`), which a person can't be expected to type. So whoever serves the app
+ * names its relay: `publish` names the sereus relay for sereus.org; a copy served elsewhere names its
+ * own. A person can change it in Settings.
  */
 const BUILD_RELAYS = import.meta.env.VITE_RELAY_ADDR ? [import.meta.env.VITE_RELAY_ADDR as string] : [];
 

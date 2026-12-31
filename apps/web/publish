@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# publish [--dry-run]: build the web app and copy it to https://sereus.org/chat/web/
+# --dry-run builds and checks, and stops before contacting the server. (Modelled on ser/score's.)
+#
+# A page served over https can't open a plain ws:// connection, so the build's relay is the sereus
+# relay's webrtc-direct address, which needs no certificate authority: it carries the hash of the
+# relay's own certificate, and changes if the relay moves to another IP address or loses its data
+# folder (then take the new one from the relay). RELAY overrides it; a copy served from elsewhere
+# names its own relay the same way.
+set -euo pipefail
+
+HOST="${HOST:-root@gotchoices.org}"
+DEST="${DEST:-/var/www/sereus.org/chat/web}"
+BASE_PATH="${BASE_PATH:-/chat/web}"
+RELAY="${RELAY:-/ip4/143.198.111.39/udp/4011/webrtc-direct/certhash/uEiAgVrrlBcWn_srd6mtz3CjoUXvVTX46x4f5Z1Hz-KUF5w/p2p/12D3KooWMD7E7UH4rkCqiFE69n7FNqrKo1Xx3yDUU8JvwtaH39bD}"
+
+DRY_RUN=
+case "${1:-}" in
+  "") ;;
+  --dry-run) DRY_RUN=1 ;;
+  *) echo "usage: publish [--dry-run]" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")"
+OUT=test-results/publish
+rm -rf "$OUT"
+BASE_PATH="$BASE_PATH" BUILD_DIR="$OUT" VITE_RELAY_ADDR="$RELAY" yarn build
+grep -q "$BASE_PATH/_app/" "$OUT/index.html" || { echo "ERROR: the build is not for $BASE_PATH/" >&2; exit 1; }
+grep -rq "webrtc-direct" "$OUT/_app" || echo "Note: the relay is not a webrtc-direct address; an https page may not reach it."
+
+if [ -n "$DRY_RUN" ]; then
+  echo "Dry run: would copy $OUT to $HOST:$DEST"
+  exit 0
+fi
+
+# Set here, because the rsync that comes with macOS has no --chmod=D755,F644.
+chmod -R u=rwX,go=rX "$OUT"
+ssh "$HOST" "mkdir -p '$DEST'"
+# The page goes last and old files after it, so nobody gets a page whose files aren't there.
+rsync -rlptz --exclude /index.html "$OUT/" "$HOST:$DEST/"
+rsync -rlptz --delete-after "$OUT/" "$HOST:$DEST/"
+echo "Published: https://sereus.org$BASE_PATH/"

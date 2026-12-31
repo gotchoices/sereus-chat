@@ -2872,16 +2872,51 @@ on top only if a second app can use it without forking (docs/app-family.md,
 - [x] *(2026-12-30)* Add the `web` target (`appeus/scripts/add-app.sh --target web --framework
       sveltekit`): stories in `design/stories/web` (a browser is one more of a person's machines;
       four stories plus the mobile ones), light specs in `design/specs/web`
-- [ ] Scaffold `apps/web` with its own lockfile and `link:` to the packages.
-      Vite `resolve.dedupe` lists the core's peer dependencies only; add the
-      duplicate-copy build check and the stack-import lint rule
-- [ ] Web host: a `NodeHost` over a `CadreNode` built after
-      `sereus/packages/reference-app-web/src/lib/cadre-web.ts` (IndexedDB
-      block storage, WebSockets + circuit relay + WebRTC), and slots over
-      IndexedDB
-- [ ] Bind core stores directly as Svelte stores
-- [ ] Install the dev bridge, so `test/devices` tools drive the browser
-- [ ] Join a strand with `apps/mobile` and converge both ways
+- [x] *(2026-12-31)* Scaffold `apps/web` with its own lockfile and `link:` to the packages:
+      SvelteKit 2 on Vite 6, static adapter, hash router (Score's web toolchain, proven on this
+      stack). Vite `resolve.dedupe` lists the core's peer dependencies only; the build fails on
+      two copies of `@serfab/cadre-core` or `@libp2p/interface` (a small plugin, checked to see
+      both). `use-stack.sh` manages its stack versions and keeps its patches (cadre-core's
+      recovery patch, `@libp2p/webrtc`'s dial race), as for mobile.
+- [ ] The stack-import lint rule (stack imports only in `src/host/` and the polyfills): no ESLint
+      in `apps/web` yet. Today the stack is imported in `src/lib/host/`, `src/lib/machines.ts` and
+      `src/polyfills.ts`.
+- [x] *(2026-12-31)* Web host (`src/lib/host/`): cadre-core's edge node over IndexedDB, storage,
+      keys and chat's slots from Score's web app (via Health's), transports and configuration as
+      the phone has them with WebRTC on, wrapped as chat's `NodeHost`. One tab runs the node at a
+      time (Score's lock). A hidden tab is treated as the phone in the background.
+      **The relay:** a tab reaches nobody without one, and an https page only through a secure
+      address, so the build names one (`VITE_RELAY_ADDR`; `publish` uses the sereus relay's
+      `webrtc-direct` address, as Score does). Measured on the S21 with the page served over https:
+      the browser on `webrtc-direct` and the phone on plain `ws` to the same relay join each
+      other's strands both ways and talk; the same page with only the `ws` address cannot join.
+- [x] *(2026-12-31)* Bind core stores directly as Svelte stores (they follow the Svelte store
+      contract: no adapter).
+- [ ] Install the dev bridge, so `test/devices` tools drive the browser. Not needed so far:
+      Playwright drives it (`apps/web/e2e`, `test/gui/phone-and-browser.mjs`).
+- [x] *(2026-12-31)* Screens: Welcome (a name; start here, or add this browser to one's machines),
+      the strand list beside the open strand, accepting a linked or pasted invitation, a
+      conversation (Enter sends, drafts kept), a new strand's invitation with its code, settings
+      (name, relays, a code for another machine). Words from `@chat/resources`.
+- [x] *(2026-12-31)* Web story 01 (a browser added to a person's machines) with what Sereus supports
+      today: an owner grant from a machine the person has (the phone's My network, "Add a machine" →
+      "A browser or computer", or another browser's Settings), redeemed with `EdgeNode.joinCadre`.
+      The helpers are in the core (`@chat/core/sereus` `machines.ts`). Story 01 says the browser
+      shows a code and the phone scans it; the code goes the other way today (owner grants name no
+      machine). On the S21: the browser joins the phone's machines in 13 s, lists its strand and
+      talks in it as the same person, direct over WebRTC.
+- [x] *(2026-12-31)* Tests: `apps/web/e2e` (Playwright, a local relay): two browsers start a strand
+      and talk, and a browser joins another's machines and speaks as that person, in Chromium,
+      Firefox and WebKit. `test/gui/phone-and-browser.mjs`: a phone and a browser, either inviting,
+      or the browser added to the phone's machines (`ADD_BROWSER=1`), over http or https
+      (`HTTPS=1`, `BROWSER_RELAY`); 10 minutes of texts both ways held, the direct link up throughout.
+- [x] *(2026-12-31)* `apps/web/publish [--dry-run]` builds for `/chat/web/` and copies it to
+      sereus.org (Score's script); the site's invitation page offers "use it in this browser", and
+      the site's publish leaves `/chat/web/` alone. Not published yet.
+- [ ] Not built yet: attachments (the browser has no `FileAccess`, so files carry no bytes),
+      the drive, search, strand details and members, the relay offer link (`#/relay?addr=`),
+      notices (story 44), and the open questions in `design/stories/web/index.md`.
+- [x] *(2026-12-31)* Join a strand with `apps/mobile` and converge both ways (above)
 - [ ] Cross-runtime diagnostics: the same check on mobile, web and Node
 
 ## Phase 10 — Engine probe (decides whether `mobile-ns` is worth building)

@@ -37,8 +37,8 @@ ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # ── 1. Page content → sereus.org/chat ──────────────────────────────────────
 # --delete is safe here: it only ever affects chat's own directory.  Exclude
-# .well-known (handled separately by merge below), the scripts, README, and the
-# APK (published separately into the same dir).
+# .well-known (handled separately by merge below), the scripts, README, and what
+# is published separately into the same dir: the APK and the web app (/chat/web/).
 echo "Publishing page content to ${REMOTE}:${DEST_SITE} ..."
 ssh "$REMOTE" "mkdir -p '$DEST_SITE'"
 PAGE_EXCLUDES=(
@@ -47,6 +47,7 @@ PAGE_EXCLUDES=(
   "--exclude" "server.sh"
   "--exclude" "README.md"
   "--exclude" "chat.apk"
+  "--exclude" "/web/"
 )
 if command -v rsync >/dev/null 2>&1; then
   rsync -avz --delete "${PAGE_EXCLUDES[@]}" "$ROOT_DIR/" "$REMOTE:$DEST_SITE/"

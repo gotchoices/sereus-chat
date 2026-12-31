@@ -9,6 +9,10 @@
  *   ADD_BROWSER=1    instead, the browser joins the phone's own machines with a code from the phone
  *                    (web story 01), then has the phone's strand and writes in it as the same person
  *   APK=<path>       install this build on the phone first
+ *   BROWSER_RELAY=<multiaddr>  the browser's relay, when it should differ from the phone's (an
+ *                    https page needs the relay's webrtc-direct address; the phone keeps RELAY_ADDR)
+ *   HTTPS=1          serve the page over https (a throwaway certificate), so the browser keeps an
+ *                    https page's rules: no plain ws:// connections
  *   HOLD_MS=<ms>     then keep exchanging a text each way every HOLD_EVERY_MS (60 s)
  *   HEADED=1         show the browser
  *
@@ -16,7 +20,8 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
+import { mkdtempSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collectLogcat } from './logcat.mjs';
 import { CHAT, Device, RELAY_ADDR, log, setUpDevice, sleep, until } from './lib/rig.mjs';
@@ -25,16 +30,25 @@ const [serial] = process.argv.slice(2);
 if (!serial) { console.error('usage: phone-and-browser.mjs <serial>'); process.exit(2); }
 const WEB = join(CHAT, 'apps/web');
 const PORT = 4298;
+const ORIGIN = `${process.env.HTTPS === '1' ? 'https' : 'http'}://localhost:${PORT}`;
 const { chromium } = createRequire(join(WEB, 'package.json'))('@playwright/test');
 const ADB = join(process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk'), 'platform-tools/adb');
 
 /** Build the web app for the rig's relay and serve it here; resolves once it answers. */
 async function serveWeb() {
-  const env = { ...process.env, VITE_RELAY_ADDR: RELAY_ADDR, BUILD_DIR: 'test-results/phone-site' };
+  const env = { ...process.env, VITE_RELAY_ADDR: process.env.BROWSER_RELAY ?? RELAY_ADDR, BUILD_DIR: 'test-results/phone-site' };
+  if (process.env.HTTPS === '1') {
+    const dir = mkdtempSync(join(tmpdir(), 'chat-web-tls-'));
+    const made = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
+      '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { encoding: 'utf8' });
+    if (made.status !== 0) throw new Error(`no test certificate: ${made.stderr}`);
+    env.PREVIEW_TLS = `${join(dir, 'key.pem')}:${join(dir, 'cert.pem')}`;
+  }
   const built = spawnSync('npx', ['vite', 'build'], { cwd: WEB, env, encoding: 'utf8' });
   if (built.status !== 0) throw new Error(`web build failed:\n${built.stderr.slice(-2000)}`);
   const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: WEB, env, stdio: 'ignore' });
-  const up = await until(async () => (await fetch(`http://localhost:${PORT}/`).catch(() => null))?.ok, 30_000, 500);
+  // The throwaway certificate is not trusted: the check only needs the server to answer.
+  const up = await until(async () => spawnSync('curl', ['-skf', `${ORIGIN}/`]).status === 0, 30_000, 500);
   if (!up) throw new Error('web preview did not start');
   return server;
 }
@@ -62,15 +76,15 @@ async function addBrowserToPhone(page) {
   await row.waitFor({ timeout: 240_000 });
   const id = await row.getAttribute('data-strand');
   log(`the browser joined the phone's machines and lists its strand (${secs()})`);
-  await page.goto(`http://localhost:${PORT}/#/s/${id}`);
+  await page.goto(`${ORIGIN}/#/s/${id}`);
   return id;
 }
 
 /** The browser person: a fresh context, past the first-run name. */
 async function browserPerson(browser, name) {
-  const page = await (await browser.newContext()).newPage();
+  const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
   page.on('pageerror', error => log(`[browser] ${error.message}`));
-  await page.goto(`http://localhost:${PORT}/`);
+  await page.goto(`${ORIGIN}/`);
   await page.getByLabel('Name').fill(name);
   if (process.env.ADD_BROWSER !== '1') await page.getByRole('button', { name: 'Start here' }).click();
   return page;
@@ -108,7 +122,7 @@ try {
     await dev.sees(strandId, '', 60_000);
   } else if (process.env.PHONE_INVITES === '1') {
     const link = await dev.makeInvitation();
-    await page.goto(`http://localhost:${PORT}/#${link.slice(link.indexOf('#') + 1)}`);
+    await page.goto(`${ORIGIN}/#${link.slice(link.indexOf('#') + 1)}`);
     await page.getByRole('button', { name: 'Join this strand' }).click({ timeout: 120_000 });
     await page.waitForURL(/#\/s\/[^/]+$/, { timeout: 180_000 });
     strandId = page.url().split('/s/')[1];
@@ -123,7 +137,7 @@ try {
     strandId = (await page.getByRole('link', { name: 'Done' }).getAttribute('href')).split('/s/')[1];
     if (dev.flow('rn-join.yaml', { LINK: `chat://invite/${link.slice(link.indexOf('#') + 1)}` }) !== 0) throw new Error('the phone did not join');
     log(`the phone joined the browser's strand (${secs(tJoin)})`);
-    await page.goto(`http://localhost:${PORT}/#/s/${strandId}`);
+    await page.goto(`${ORIGIN}/#/s/${strandId}`);
   }
 
   const exchange = async (label) => {

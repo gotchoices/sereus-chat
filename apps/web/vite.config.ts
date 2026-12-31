@@ -45,4 +45,9 @@ export default defineConfig({
   optimizeDeps: { include: ['buffer'] },
   // Shared packages live outside this folder, and the dev server only serves files it is allowed to.
   server: { fs: { allow: [at('../../packages')] } },
+  // Served over https for tests that need a page's https rules (no plain ws://): a throwaway
+  // certificate's files, PREVIEW_TLS=<key.pem>:<cert.pem> (test/gui/phone-and-browser.mjs).
+  preview: process.env.PREVIEW_TLS
+    ? { https: { key: readFileSync(process.env.PREVIEW_TLS.split(':')[0]!), cert: readFileSync(process.env.PREVIEW_TLS.split(':')[1]!) } }
+    : {},
 });

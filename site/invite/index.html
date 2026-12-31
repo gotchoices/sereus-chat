@@ -27,6 +27,7 @@
         <a class="apk-btn" href="/chat/chat.apk" download>Get the app (Android) ↓</a>
         <a class="btn-secondary" id="open-app" href="#">Already installed? Open it</a>
       </div>
+      <p><a id="open-web" href="/chat/web/">Or use it in this browser, with nothing to install</a></p>
 
       <p class="note" id="no-token" hidden>
         This link is missing its invitation. Ask whoever sent it for the full link.
@@ -63,6 +64,8 @@
       var token = '';
       try { token = decodeURIComponent((location.hash || '').replace(/^#/, '')); } catch (e) { token = ''; }
       if (!token) { document.getElementById('no-token').hidden = false; return; }
+      // The web app takes the invitation the same way, after the '#' (design/specs/web/navigation.md).
+      document.getElementById('open-web').setAttribute('href', '/chat/web/#' + location.hash.replace(/^#/, ''));
       // "Open it" launches the app with the invitation in hand. On Android that is a
       // Chrome intent:// URL (a custom-scheme link is dropped by the browser), with
       // this page as the fallback if the app turns out not to be installed. The
