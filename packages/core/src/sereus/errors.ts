@@ -43,11 +43,16 @@ const UNAVAILABLE_NAMES = new Set([
   'StrandAwaitingFirstSyncError', 'StrandOfflineQueueBusyError',
 ]);
 
-/** Whether a failed write is worth sending again unchanged: the cohort or a race, not a verdict. */
+/**
+ * Whether a failed write is worth sending again unchanged: the cohort or a race, not a verdict.
+ * The stack's error may arrive wrapped (Quereus's "insert failed: …" around a `BlockUnavailableError`
+ * when a fresh joiner inserts into a table whose blocks have not reached it yet), so its causes count.
+ */
 export function isTransientWriteFailure(err: unknown): boolean {
-  const name = err instanceof Error ? err.name : '';
-  if (name === 'PromiseShortfallError' || name === 'BlockUnavailableError') return true;
-  return /Failed to get super-majority/i.test(describeThrown(err));
+  for (let e: unknown = err, depth = 0; e instanceof Error && depth < 8; e = (e as { cause?: unknown }).cause, depth++) {
+    if (e.name === 'PromiseShortfallError' || e.name === 'BlockUnavailableError') return true;
+  }
+  return /Failed to get super-majority|is unavailable \((cohort|peers)-unreachable\)/i.test(describeThrown(err));
 }
 
 /** The `AppSchemaOutdatedError` `err` is or wraps (sereus 1.24): a newer app changed the strand's schema. */

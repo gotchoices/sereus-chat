@@ -14,6 +14,7 @@ import { edgeNodeHost } from '@serfab/cadre-client/sereus';
 import { resolveStunServers } from '@serfab/cadre-core';
 import { createEdgeNode, DEFAULT_EDGE_NODE_NAMES, webrtcListenAddrs, type EdgeNodeOptions } from '@serfab/cadre-core/edge-node';
 import { browserKeyStore, browserNodeLocalKv, browserSlot } from './node-local';
+import { browserFiles } from './files';
 import { closeStores, deleteStore, openJournal, openNodeStorage } from './storage';
 
 /**
@@ -106,4 +107,6 @@ export const chatHost: ChatHost = {
   slot: browserSlot,
   ownerKeyStore: keyStore,
   dev: import.meta.env.DEV,
+  // Attachment bytes (docs/blobs.md): picked files read in pieces, copies kept in IndexedDB.
+  files: browserFiles,
 };

@@ -852,7 +852,11 @@ export function createSereusModel(host: ChatHost): SereusModel {
     step('insertMessage');
     const mark = delivery.record(strandId, row.Tx, { kind: 'send', messageId: row.Id, preview: input.content.slice(0, 40) });
     perfDelivery(strandId, row.Tx, input.content);
-    const saved = await insertAttachments(strand, row.Id, attachments);
+    // One row at a time, each sent again while the strand's cohort is not answering yet (a member who
+    // has just joined writes into a table whose blocks have not reached it: seen from browsers,
+    // 2026-12-31), so a retry never writes a row twice.
+    const saved: AttachmentRow[] = [];
+    for (const a of attachments) saved.push(...await retryAfterRestart(() => insertAttachments(strand, row.Id, [a]), perf));
     step('insertAttachments');
     perf('send total', Date.now() - t0, 'ms for', input.content.slice(0, 24));
     return {

@@ -14,6 +14,8 @@ export const en = {
     failed: 'Sereus Chat could not start: {{reason}}',
     tryAgain: 'Try again',
     chooseStrand: 'Choose a conversation.',
+    edited: 'edited',
+    messageMenu: 'More',
   },
   welcome: {
     title: 'Sereus Chat',
