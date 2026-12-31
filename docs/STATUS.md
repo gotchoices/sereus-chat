@@ -2913,9 +2913,24 @@ on top only if a second app can use it without forking (docs/app-family.md,
 - [x] *(2026-12-31)* `apps/web/publish [--dry-run]` builds for `/chat/web/` and copies it to
       sereus.org (Score's script); the site's invitation page offers "use it in this browser", and
       the site's publish leaves `/chat/web/` alone. Not published yet.
-- [ ] Not built yet: attachments (the browser has no `FileAccess`, so files carry no bytes),
-      the drive, search, strand details and members, the relay offer link (`#/relay?addr=`),
-      notices (story 44), and the open questions in `design/stories/web/index.md`.
+- [x] *(2026-12-31)* The rest of what the stories support (e2e: `conversation`, `strand-pages`,
+      `settings`): attachments (choose, drop, paste; viewed and saved; copies in IndexedDB), the
+      message menu (reply, react, edit, delete, withdraw, copy), the unread line and the outbox;
+      strand details (state, note, private names, invitations out, add someone, mute, hide, leave,
+      forget, give up managing); shared media; the drive (not moving yet); search everywhere or in
+      one strand; settings (picture, name, theme, language, attachment limit, storage, relays,
+      forgetting the person here); My network (machines, adding a server or a browser, removing,
+      names, the owner key, notices); the relay offer (`#/relay/<address>`).
+- [x] *(2026-12-31)* Core fixes found from the browser, where a reload is common: a fresh joiner's
+      first file went without its attachment row (a wrapped `BlockUnavailableError` not retried);
+      a send or read right after a start failed `not-attached` while the strand re-attached; a
+      search right after a start looked in no strand. Core suite 5 of 5 after them; the cadre-member
+      case in `file-transient` timed out waiting for the member's copy in 4 earlier full runs made
+      while other work loaded the machine (no retry fired there), so it is load-sensitive.
+- [ ] Not built yet: moving in the drive; reminders (story 43) and the other open questions in
+      `design/stories/web/index.md`; warning about private windows (no reliable test); a mention
+      picker (missing on mobile too). Shown but not real yet, as on mobile: who manages a strand
+      (Sereus's manager rows are not readable, so each member shows as one) and removing a member.
 - [x] *(2026-12-31)* Join a strand with `apps/mobile` and converge both ways (above)
 - [ ] Cross-runtime diagnostics: the same check on mobile, web and Node
 

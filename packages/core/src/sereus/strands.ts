@@ -11,6 +11,9 @@ import { upsertMember } from './operations.js';
 import { joinChatStrand } from './sapp-strands.js';
 import { ChatFailure } from './errors.js';
 
+/** How long after start-up strands this device knows may still be arriving (`startingUp`). */
+const START_GRACE_MS = 30_000;
+
 export class StrandRuntime {
   readonly joined: JoinedStrands;
   private readonly records: LocalRecords;
@@ -107,6 +110,24 @@ export class StrandRuntime {
     await this.watchDiscovered();
     await this.ensureUp();
     await this.attachJoined();
+    this.bootedAt ??= Date.now();
+  }
+
+  /** When start-up first ran to the end: the node up and the remembered strands attached (or tried). */
+  private bootedAt: number | null = null;
+  /**
+   * Start-up is still bringing strands up: a strand this device knows may still attach, or one
+   * attached may still be opening its database. False once it has finished, after which a strand that
+   * is not attached, or not readable, will not become so by waiting.
+   */
+  startingUp(): boolean {
+    if (this.bootedAt === null || !this.hasSwept() || this.attaching.size > 0) return true;
+    // The control network offers stored strands a little after start-up, each then attached: seen
+    // from a browser, a founded strand was not on the node yet when a search ran just after a reload.
+    if (Date.now() - this.bootedAt < START_GRACE_MS) return true;
+    // Attached, and its database still on the way.
+    for (const strand of this.host.node.node?.getStrands().values() ?? []) if (strand.status === 'starting') return true;
+    return false;
   }
 
   // ── Self-registration ──────────────────────────────────────────────────────────

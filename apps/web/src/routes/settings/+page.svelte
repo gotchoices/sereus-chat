@@ -9,6 +9,7 @@
   import { browserFiles, objectUrl, pickedUri } from '$lib/host/files';
   import { languages, t, errorWords } from '$lib/i18n';
   import { look } from '$lib/look.svelte';
+  import { ask } from '$lib/ask.svelte';
 
   const model = app.model!;
   const MB = 1024 * 1024;
@@ -70,6 +71,12 @@
     if (current && !mbs.includes(Math.round(current / MB))) mbs.push(Math.round(current / MB));
     return mbs.sort((a, b) => a - b);
   });
+  async function forget(): Promise<void> {
+    if (!await ask(t('web.forgetTitle'), t('web.forgetBody'), t('web.forget'), true)) return;
+    const { forgetHere } = await import('$lib/host/forget');
+    await forgetHere();
+    location.replace(location.pathname);
+  }
   const overCeiling = $derived(!!(prefs?.storageCeilingBytes && usage && usage.totalBytes > prefs.storageCeilingBytes));
 </script>
 
@@ -141,6 +148,10 @@
 
   <h2>{t('network.title')}</h2>
   <a class="button" href="#/machines">{t('web.myMachines')}</a>
+
+  <h2>{t('web.forgetSection')}</h2>
+  <p class="small muted">{t('web.forgetHint')}</p>
+  <button class="button" type="button" onclick={forget}>{t('web.forget')}</button>
 </section>
 
 <style>

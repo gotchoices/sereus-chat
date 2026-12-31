@@ -252,11 +252,13 @@ export function createSereusModel(host: ChatHost): SereusModel {
    * A strand this device has listed before that start-up (a launch, a reload) has not attached yet:
    * wait for it, bounded, rather than say it is not on this device. In a browser, a reload is common
    * and the page asks at once (seen 2026-12-31: a send right after a reload failed `not-attached`).
+   * Only while start-up is under way: after it, a strand that is not attached will not appear by
+   * waiting, and waiting would only hold the caller.
    */
   async function untilAttached(strandId: string): Promise<void> {
     const attached = () => !!host.node.node?.getStrands().has(strandId);
-    if (attached() || !(strandId in await summaries.read())) return;
-    for (const end = Date.now() + OPENING_WAIT_MS; !attached() && Date.now() < end;) {
+    if (attached() || !runtime.startingUp() || !(strandId in await summaries.read())) return;
+    for (const end = Date.now() + OPENING_WAIT_MS; !attached() && runtime.startingUp() && Date.now() < end;) {
       await new Promise<void>(r => setTimeout(r, 250));
     }
   }
@@ -1153,8 +1155,10 @@ export function createSereusModel(host: ChatHost): SereusModel {
         await privateStore.setNote(id, text);
         for (const listener of [...privateListeners]) listener();
       }),
-      setMuted: (id, muted) => attempt(() => strandPrefs.patch(id, { muted })),
-      setArchived: (id, archived) => attempt(() => strandPrefs.patch(id, { archived })),
+      // This device's own settings change how the list shows a strand (hidden, how quiet): told as
+      // the private notes and names are, so the list re-reads now rather than at its next poll.
+      setMuted: (id, muted) => attempt(async () => { await strandPrefs.patch(id, { muted }); for (const listener of [...privateListeners]) listener(); }),
+      setArchived: (id, archived) => attempt(async () => { await strandPrefs.patch(id, { archived }); for (const listener of [...privateListeners]) listener(); }),
       state: id => attempt(async (): Promise<StrandState> => {
         // Membership and manager rows are sereus's and no production path writes them
         // yet (domain/sereus.md); the honest answer for now: private, and I can act.
@@ -1387,15 +1391,15 @@ export function createSereusModel(host: ChatHost): SereusModel {
       async *run(query, opts) {
         void runtime.ensureUp().catch(() => {});
         // Strands attach over a few seconds after a start (a launch, a reload): a search made at
-        // once would look in none and say nothing matched (seen from the browser, 2026-12-31). So it
-        // waits, bounded, for the first sweep; and a strand this device knows but cannot read yet
-        // counts as not reached, never as searched.
+        // once would look in none and say nothing matched (seen from the browser, 2026-12-31). So,
+        // while start-up is under way, it waits, bounded, for the strands it knows to be readable; and
+        // a strand this device knows but cannot read counts as not reached, never as searched.
         const hidden = new Set(Object.values(await readPrepared()));
         const known = async () => [...new Set([...(host.node.node?.getStrands().keys() ?? []), ...Object.keys(await summaries.read())])]
           .filter(id => !hidden.has(id) && (!opts?.strandId || id === opts.strandId));
         const readable = (id: string) => !!host.node.node?.getStrands().get(id)?.database;
         for (const end = Date.now() + SEARCH_SETTLE_MS; Date.now() < end && !opts?.signal?.aborted;) {
-          if (runtime.hasSwept() && (await known()).every(readable)) break;
+          if (!runtime.startingUp() || (await known()).every(readable)) break;
           await new Promise<void>(r => setTimeout(r, 250));
         }
         const q = query.trim().toLowerCase();

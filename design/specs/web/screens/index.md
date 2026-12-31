@@ -13,9 +13,10 @@ Only the differences are listed. Addresses are in [navigation](../navigation.md)
 | MediaPicker | 04 | The computer's file chooser; the camera and recording only with the browser's permission |
 | SearchInterface | | |
 | InvitationGenerator | | The code is large enough to scan from the screen; copying the link is the main action |
-| InvitationAcceptance | 02 | When the browser is a new person (02 path C), says so before accepting |
-| QrScanner | | Not on web: links and codes are pasted |
-| Profile | | |
-| Settings | 02, 03 | Per browser. Says once, while this is the person's only machine, what a second machine protects against |
-| CadreManager | 01 | The browser is listed among the person's machines. Adding another machine is by pasted code. It can forget the person here |
+| InvitationAcceptance | 02 | The phone's terms. Not built: telling someone who already has the app elsewhere that accepting here makes a new person (02 path C), which the browser cannot detect |
+| QrScanner | | Not on web: links and codes are pasted, or opened by the device's camera app |
+| Profile | | Part of Settings. The picture is kept in this browser, as the phone keeps its own |
+| Settings | 01, 02, 03 | Per browser. Says once, while this is the person's only machine, what a second machine protects against. Forgetting the person in this browser (01 path E) |
+| CadreManager | 01 | The browser is listed among the person's machines. Adding a browser or computer shows a code (QR and text); a server's code is pasted. Notices for this browser (story 44) |
+| RelayOffer | | Refuses a plain ws:// address on an https page, saying why |
 | VideoCallActive, VoiceCallOverlay | | Parked, as on mobile |

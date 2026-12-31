@@ -15,12 +15,16 @@ The same structure as [mobile](../mobile/navigation.md), with these differences.
 | Address | Goes to |
 |---|---|
 | `#<token>` | Join. The invitation is moved into the tab's session storage and the address becomes `#/join`, so it stays out of the history and is never sent to a server |
+| `#add=<code>` | Welcome, adding this browser to the person's machines with the code filled in (taken out of the address the same way) |
 | `#/join` | Join (InvitationAcceptance), or Welcome first when the browser is nobody's machine |
 | `#/` | StrandList, or Welcome |
+| `#/new` | InvitationGenerator, founding a strand |
 | `#/s/:id` | ChatInterface |
-| `#/s/:id/info`, `#/s/:id/media`, `#/s/:id/drive` | StrandDetail, StrandMedia, Drive |
-| `#/search`, `#/profile`, `#/settings`, `#/machines` | SearchInterface, Profile, Settings, CadreManager |
-| `?variant=<name>` | Mock builds only, as on mobile |
+| `#/s/:id/info`, `#/s/:id/invite` | StrandDetail; InvitationGenerator into that strand |
+| `#/s/:id/media`, `#/s/:id/drive/:folder?` | StrandMedia, Drive |
+| `#/search/:query?`, `#/s/:id/search` | SearchInterface, everywhere or in one strand |
+| `#/settings`, `#/machines` | Settings (with the profile), CadreManager |
+| `#/relay/<address>` | RelayOffer (the address's own slashes included) |
 
 The invitation page (`/chat/invite/`) gains an "accept in this browser" choice that opens
 `https://sereus.org/chat/web/#<token>`. A self-hosted copy takes a pasted link instead.

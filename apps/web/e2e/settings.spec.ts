@@ -35,4 +35,11 @@ test('settings, my network and a relay offer', async ({ browser }) => {
   await expect(ann.getByRole('heading', { name: 'Use this relay?' })).toBeVisible({ timeout: 30_000 });
   await ann.goto(`/#/relay/${encodeURIComponent('/dns4/relay.example.com/tcp/443/wss')}`);
   await expect(ann.getByRole('heading', { name: 'This is not a relay we can read' })).toBeVisible({ timeout: 30_000 });
+
+  // Forgetting the person here (web story 01, path E): the browser opens as a first visit.
+  await ann.goto('/#/settings');
+  await ann.getByRole('button', { name: 'Forget me in this browser' }).click();
+  await ann.getByRole('dialog').getByRole('button', { name: 'Forget me in this browser' }).click();
+  await expect(ann.getByLabel('Name')).toBeVisible({ timeout: 30_000 });
+  await expect(ann.getByRole('button', { name: 'Start here' })).toBeVisible();
 });

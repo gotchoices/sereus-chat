@@ -1,9 +1,11 @@
 /**
  * `FileAccess` in the browser (docs/blobs.md): a file the person picked, dropped or pasted is read in
  * pieces from the `File` itself, held here under a `picked:` URI for this page's life; a blob's copy
- * is kept as one `Blob` in IndexedDB (`chat-files`), under a `stored:` URI named by its ref, so the
- * same blob is one copy. Copies are re-fetchable from the strand, as the phone's cache copies are.
- * IndexedDB rather than the origin private file system: its writable files are missing in older Safari.
+ * is kept in IndexedDB (`chat-files`), under a `stored:` URI named by its ref, so the same blob is one
+ * copy. Copies are re-fetchable from the strand, as the phone's cache copies are. IndexedDB rather
+ * than the origin private file system, whose writable files are missing in older Safari; and as
+ * bytes (an `ArrayBuffer`) rather than a `Blob`, which WebKit refuses to store ("Error preparing
+ * Blob/File data to be stored in object store", seen 2026-12-31).
  *
  * Screens show a file through `objectUrl`, which the browser can display or download.
  */
@@ -46,7 +48,10 @@ function request<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => ID
 /** The file behind a URI: a picked one, or a stored copy. Undefined when there is none. */
 async function blobOf(uri: string): Promise<Blob | undefined> {
   if (uri.startsWith(PICKED)) return picked.get(uri);
-  if (uri.startsWith(STORED)) return (await request('readonly', store => store.get(uri))) as Blob | undefined;
+  if (uri.startsWith(STORED)) {
+    const bytes = (await request('readonly', store => store.get(uri))) as ArrayBuffer | undefined;
+    return bytes === undefined ? undefined : new Blob([bytes]);
+  }
   return undefined;
 }
 
@@ -75,14 +80,15 @@ export const browserFiles: FileAccess = {
     return (await blobOf(uri)) !== undefined;
   },
   async copy(from, to) {
-    const blob = await required(from);
-    await request('readwrite', store => store.put(blob, to));
+    const bytes = await (await required(from)).arrayBuffer();
+    await request('readwrite', store => store.put(bytes, to));
   },
   // One put of the whole file, so a reader never sees half of it.
   async write(uri, pieces) {
     const parts: Uint8Array[] = [];
     for await (const piece of pieces) parts.push(piece);
-    await request('readwrite', store => store.put(new Blob(parts as BlobPart[]), uri));
+    const bytes = await new Blob(parts as BlobPart[]).arrayBuffer();
+    await request('readwrite', store => store.put(bytes, uri));
   },
 };
 
