@@ -13,3 +13,5 @@ export type {
 } from '@serfab/cadre-client';
 export { cadronPresence, ownerFingerprint, shortPeerId, suggestedName } from '@serfab/cadre-client';
 export type { CadronPresence } from '@serfab/cadre-client';
+/** Notices for a device (story 44): the notifier model's types, for screens that set them up. */
+export type { NotifierModel, NotifierProvider, NotifierSettings, NotifierStatus } from '@serfab/cadre-client';

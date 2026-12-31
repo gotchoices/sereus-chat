@@ -6,6 +6,7 @@
   import QRCode from 'qrcode';
   import { app } from '$lib/app.svelte';
   import { ask } from '$lib/ask.svelte';
+  import Notices from '$lib/components/Notices.svelte';
   import { t, errorWords } from '$lib/i18n';
 
   const model = app.model!;
@@ -160,6 +161,8 @@
         <button class="button plain" type="button" onclick={() => { adding = null; machineCode = null; }}>{t('common.done')}</button>
       {/if}
     {/if}
+
+    <Notices />
 
     <h2>{t('network.ownerKey')}</h2>
     {#if status.ownerEnrolled && status.ownerFingerprint}

@@ -24,6 +24,12 @@ test('settings, my network and a relay offer', async ({ browser }) => {
   await expect(ann.locator('li[data-machine]')).toHaveCount(1, { timeout: 30_000 });
   await expect(ann.locator('li[data-machine]')).toContainText('This browser');
 
+  // Notices (story 44): a service that makes an address for you shows it; nothing is sent here.
+  await ann.getByRole('button', { name: 'Set up' }).click();
+  await ann.locator('ul.rows button', { hasText: 'makes an address for you' }).first().click();
+  await expect(ann.getByTestId('notifier-address')).not.toBeEmpty();
+  await ann.getByRole('button', { name: 'Cancel' }).click();
+
   // A relay offered by a link: what it costs, then it is added.
   await ann.goto(`/#/relay/${encodeURIComponent(RELAY)}`);
   await expect(ann.getByRole('heading', { name: 'Use this relay?' })).toBeVisible({ timeout: 30_000 });
