@@ -81,6 +81,7 @@ PACKAGES = collections.OrderedDict([
     ('@optimystic/db-p2p-storage-rn',         ('optimystic/packages/db-p2p-storage-rn',         '1.35.0', True)),
     ('@optimystic/db-p2p-storage-fs',         ('optimystic/packages/db-p2p-storage-fs',         '1.35.0', True)),
     ('@optimystic/db-p2p-storage-ns',         ('optimystic/packages/db-p2p-storage-ns',         '1.35.0', True)),
+    ('@optimystic/db-p2p-storage-web',        ('optimystic/packages/db-p2p-storage-web',        '1.35.0', True)),
     ('@optimystic/quereus-plugin-crypto',     ('optimystic/packages/quereus-plugin-crypto',     '1.35.0', True)),
     ('@optimystic/quereus-plugin-optimystic', ('optimystic/packages/quereus-plugin-optimystic', '1.35.0', True)),
     ('@quereus/quereus',                      ('quereus/packages/quereus',                      '6.4.0', True)),

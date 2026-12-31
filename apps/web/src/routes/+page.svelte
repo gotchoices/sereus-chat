@@ -1,7 +1,9 @@
 <script lang="ts">
-  // Home page
+  import { t } from '$lib/i18n';
 </script>
 
-<h1>Welcome</h1>
-<p>Your SvelteKit app is ready.</p>
-<p>Edit <code>src/routes/+page.svelte</code> to get started.</p>
+<p class="muted empty">{t('web.chooseStrand')}</p>
+
+<style>
+  .empty { margin: auto; }
+</style>
