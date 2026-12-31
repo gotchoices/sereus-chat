@@ -4,17 +4,23 @@
  * treated as an address nor left in the browser's history, and kept for this tab only, so that a
  * reload while joining doesn't lose it. From Score.
  */
-import { parseInviteToken } from '@chat/core';
+import { isMachineCodeFragment, machineCodeFrom, parseInviteToken } from '@chat/core';
 
 const KEY = 'chat-invitation';
+/** A machine code that arrived the same way (`buildMachineCodeUrl`, web story 01 path B). */
+const MACHINE_KEY = 'chat-machine-code';
 
 export function takeInvitation(): boolean {
   const fragment = location.hash.slice(1);
   if (!fragment || fragment.startsWith('/')) return false;
-  sessionStorage.setItem(KEY, fragment);
-  history.replaceState(history.state, '', `${location.pathname}${location.search}#/join`);
+  const machine = isMachineCodeFragment(fragment);
+  sessionStorage.setItem(machine ? MACHINE_KEY : KEY, machine ? machineCodeFrom(fragment) ?? '' : fragment);
+  history.replaceState(history.state, '', `${location.pathname}${location.search}#/${machine ? '' : 'join'}`);
   return true;
 }
+
+export const pendingMachineCode = (): string | null => sessionStorage.getItem(MACHINE_KEY);
+export const clearMachineCode = (): void => sessionStorage.removeItem(MACHINE_KEY);
 
 /** A pasted invitation link, kept as the pending invitation. False if it is not one. */
 export function setInvitation(text: string): boolean {

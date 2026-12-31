@@ -6,12 +6,15 @@
   import { app } from '$lib/app.svelte';
   import { t } from '$lib/i18n';
   import { canRun, claimTab, insideAnotherApp, takeOver } from '$lib/tab';
+  import { clearMachineCode, pendingMachineCode } from '$lib/invitation';
   import StrandList from '$lib/components/StrandList.svelte';
   import Welcome from '$lib/components/Welcome.svelte';
 
   let { children }: { children: Snippet } = $props();
   let place = $state<'opening' | 'welcome' | 'here' | 'elsewhere' | 'unsupported' | 'failed'>('opening');
   let problem = $state('');
+  /** A machine code opened in a browser that already is someone's machine: said once. */
+  let already = $state(false);
 
   const variables = (theme: Record<string, string>) => Object.entries(theme).map(([name, value]) => `--${name}:${value}`).join(';');
   const theme = `<style>:root{${variables(colors.light)}}@media(prefers-color-scheme:dark){:root{${variables(colors.dark)}}}</style>`;
@@ -28,6 +31,7 @@
     app.model = chatModel;
     const profile = await chatModel.profile.get();
     place = profile.ok && profile.value.name.trim() ? 'here' : 'welcome';
+    if (place === 'here' && pendingMachineCode()) { clearMachineCode(); already = true; }
   }
 
   onMount(() => {
@@ -46,6 +50,7 @@
 
 {#if place === 'here'}
   {#if insideAnotherApp()}<div class="banner">{t('web.inApp')}</div>{/if}
+  {#if already}<div class="banner" role="status">{t('machines.already')} <button class="button plain" type="button" onclick={() => { already = false; }}>{t('common.ok')}</button></div>{/if}
   <div class={{ panes: true, 'at-root': atRoot }}>
     <aside><StrandList /></aside>
     <main>{@render children()}</main>

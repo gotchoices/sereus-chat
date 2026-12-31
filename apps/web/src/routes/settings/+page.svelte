@@ -2,6 +2,7 @@
   // This browser's own settings (mobile story 41): the name others see, and the relays through which
   // it can be reached (mobile story 42).
   import { app } from '$lib/app.svelte';
+  import QRCode from 'qrcode';
   import { t, errorWords } from '$lib/i18n';
 
   const model = app.model!;
@@ -10,7 +11,8 @@
   let adding = $state('');
   let problem = $state('');
   let saved = $state(false);
-  let machineCode = $state('');
+  let machineCode = $state<{ text: string; link: string } | null>(null);
+  let machineQr = $state('');
 
   $effect(() => {
     void model.profile.get().then(r => { if (r.ok) name = r.value.name; });
@@ -36,6 +38,7 @@
     try {
       const { makeMachineCode } = await import('$lib/machines');
       machineCode = await makeMachineCode();
+      machineQr = await QRCode.toString(machineCode.link, { type: 'svg', margin: 1 });
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);
     }
@@ -75,7 +78,9 @@
   <p class="small muted">{t('machines.anotherBody')}</p>
   {#if machineCode}
     <p class="small">{t('machines.keepSafe')}</p>
-    <textarea id="machine-code" readonly rows="4" onfocus={event => event.currentTarget.select()}>{machineCode}</textarea>
+    <div class="code">{@html machineQr}</div>
+    <p class="small muted">{t('machines.scanOrPaste')}</p>
+    <textarea id="machine-code" readonly rows="4" onfocus={event => event.currentTarget.select()}>{machineCode.text}</textarea>
   {:else}
     <button class="button" type="button" onclick={makeCode}>{t('machines.make')}</button>
   {/if}
@@ -86,4 +91,5 @@
   form { display: grid; gap: 0.4rem; }
   ul { padding: 0; list-style: none; display: grid; gap: 0.3rem; }
   code { overflow-wrap: anywhere; font-size: 0.8rem; }
+  .code { width: min(16rem, 100%); background: #fff; padding: 0.5rem; border-radius: 8px; }
 </style>

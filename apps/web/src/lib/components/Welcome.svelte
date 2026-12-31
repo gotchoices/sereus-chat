@@ -2,13 +2,15 @@
   // A browser that is nobody's machine yet (web stories 01, 02): a name, and nothing else.
   import { app } from '$lib/app.svelte';
   import { t, errorWords } from '$lib/i18n';
+  import { clearMachineCode, pendingMachineCode } from '$lib/invitation';
 
   let { onstarted }: { onstarted: () => void } = $props();
   let name = $state('');
   let problem = $state('');
   let saving = $state(false);
-  let adding = $state(false);
-  let code = $state('');
+  // A code scanned from another machine opens the browser with it in hand (web story 01, path B).
+  let code = $state(pendingMachineCode() ?? '');
+  let adding = $state(!!pendingMachineCode());
   let joining = $state(false);
 
   /** The name this browser gives in strands it starts or joins: needed on either path. */
@@ -36,6 +38,7 @@
     problem = ''; joining = true;
     try {
       await joinWithCode(code);
+      clearMachineCode();
       if (await saveName()) onstarted();
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);

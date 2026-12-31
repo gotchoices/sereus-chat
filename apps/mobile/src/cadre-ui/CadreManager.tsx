@@ -94,7 +94,7 @@ const STRINGS = {
   addServer: 'A server that shows a code',
   addBrowser: 'A browser or computer',
   machineCodeTitle: 'Code for another machine',
-  machineCodeHint: 'Paste this into the new machine. It becomes one of your machines, able to read and write everything you can. It works once, for a day. Whoever has it can become one of your machines: hand it over yourself.',
+  machineCodeHint: 'Scan this with the new machine\'s camera, or copy the text into it. It becomes one of your machines, able to read and write everything you can. It works once, for a day. Whoever has it can become one of your machines: hand it over yourself.',
   confirmTitle: 'Add this machine?',
   // Which machine, and which cadre: the host name and short id match what the machine's own host
   // shows; the network id and owner key match this screen and the person's other devices.
@@ -192,9 +192,10 @@ export interface CadreManagerProps {
   notifier?: NotifierView;
   /**
    * Make a code for another machine that cannot show one, such as a browser (an owner grant over the
-   * host's node). Given, "Add a machine" offers it.
+   * host's node), with a link that carries it for a camera to read (shown as a QR code). Given, "Add
+   * a machine" offers it.
    */
-  makeMachineCode?: () => Promise<string>;
+  makeMachineCode?: () => Promise<{ text: string; link?: string }>;
   /** Open the notices setup now (the host's own offer, accepted elsewhere); cleared by `onNotifierSetupHandled`. */
   openNotifierSetup?: boolean;
   onNotifierSetupHandled?: () => void;
@@ -218,7 +219,7 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, makeMac
 
   const [pasteVisible, setPasteVisible] = useState(false);
   const claiming = useSyncExternalStore(claimInProgress.subscribe as (cb: () => void) => () => void, claimInProgress.get, claimInProgress.get);
-  const [codeModal, setCodeModal] = useState<{ visible: boolean; value: string | null; error: string | null }>(
+  const [codeModal, setCodeModal] = useState<{ visible: boolean; value: string | null; link?: string; error: string | null }>(
     { visible: false, value: null, error: null });
   const [exportModal, setExportModal] = useState<{ visible: boolean; value: string | null; error: string | null }>(
     { visible: false, value: null, error: null },
@@ -353,7 +354,8 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, makeMac
     if (!makeMachineCode) return;
     setCodeModal({ visible: true, value: null, error: null });
     try {
-      setCodeModal({ visible: true, value: await makeMachineCode(), error: null });
+      const made = await makeMachineCode();
+      setCodeModal({ visible: true, value: made.text, link: made.link, error: null });
     } catch (err) {
       setCodeModal({ visible: true, value: null, error: err instanceof Error ? err.message : String(err) });
     }
@@ -627,6 +629,7 @@ function CadreManagerInner({ model, nodeCode, onNodeCodeHandled, onScan, makeMac
         title={STRINGS.machineCodeTitle}
         hint={STRINGS.machineCodeHint}
         value={codeModal.value}
+        qrValue={codeModal.link}
         error={codeModal.error}
         emphasis="sensitive"
         onClose={() => setCodeModal({ visible: false, value: null, error: null })}

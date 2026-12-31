@@ -18,6 +18,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useCadreTheme, type CadreManagerTheme } from './theme';
 
@@ -31,6 +32,8 @@ interface Props {
   value: string | null;
   /** Optional error to render in place of the secret. */
   error: string | null;
+  /** Optional: shown as a QR code above the text, for a camera to read (a link that carries the secret). */
+  qrValue?: string | null;
   /** Optional emphasis stripe colour — pass theme.danger for sensitive data. */
   emphasis?: 'normal' | 'sensitive';
   onClose: () => void;
@@ -41,6 +44,7 @@ export default function SecretDisplayModal({
   title,
   hint,
   value,
+  qrValue,
   error,
   emphasis = 'normal',
   onClose,
@@ -70,6 +74,11 @@ export default function SecretDisplayModal({
           ) : (
             <>
               <Text style={styles.hint}>{hint}</Text>
+              {qrValue ? (
+                <View style={styles.qr} testID="secret-qr">
+                  <QRCode value={qrValue} size={200} backgroundColor="#ffffff" color="#000000" />
+                </View>
+              ) : null}
               <ScrollView style={styles.box} contentContainerStyle={{ padding: 12 }}>
                 <Text selectable style={styles.boxText}>
                   {value ?? 'Generating…'}
@@ -98,6 +107,7 @@ export default function SecretDisplayModal({
 
 function makeStyles(theme: CadreManagerTheme) {
   return StyleSheet.create({
+    qr: { alignSelf: 'center', padding: 8, backgroundColor: '#ffffff', borderRadius: 8, marginBottom: 12 },
     backdrop: {
       flex: 1,
       backgroundColor: theme.backdrop,

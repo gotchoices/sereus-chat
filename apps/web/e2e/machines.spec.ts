@@ -19,10 +19,11 @@ test('a browser added to Ann\'s machines has her strands and speaks as her', asy
   expect(code).toMatch(/^sereus-owner-grant:/);
   log('Ann made a code for another machine');
 
-  const second = await browserFor(browser, 'Ann 2');
+  // As a phone's camera opens the code's link (web story 01, path B): the code after the `#`.
+  const second = await browserFor(browser, 'Ann 2', `/#add=${encodeURIComponent(code)}`);
+  await expect(second.getByLabel('Code from your other machine')).toHaveValue(code);
+  expect(second.url()).not.toContain('add=');
   await second.getByLabel('Name').fill('Ann');
-  await second.getByRole('button', { name: 'Add this browser to machines I already have' }).click();
-  await second.getByLabel('Code from your other machine').fill(code);
   await second.getByRole('button', { name: 'Continue' }).click();
   await expect(second.locator(`nav a[data-strand="${strandId}"]`)).toBeVisible({ timeout: 180_000 });
   log('the second browser has Ann\'s strand');

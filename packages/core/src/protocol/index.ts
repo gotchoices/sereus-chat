@@ -4,3 +4,4 @@ export * from './sapp.js';
 export * from './invite-link.js';
 export * from './notice.js';
 export * from './node-code-text.js';
+export * from './machine-link.js';

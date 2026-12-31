@@ -10,6 +10,7 @@
  * built it can do. The model follows through `NodeHost.onRebuilt`.
  */
 import { decodeCadreInvitation, decodeOwnerGrant, OWNER_GRANT_PREFIX } from '@serfab/cadre-core';
+import { machineCodeFrom } from '../protocol/index.js';
 import type { EdgeJoinProgress, EdgeNode } from '@serfab/cadre-core/edge-node';
 
 /** How long a code for another machine stays good. */
@@ -21,16 +22,19 @@ export async function makeMachineCode(edge: EdgeNode): Promise<string> {
   return encoded;
 }
 
-/** True if the text is a code for joining a cadre: an owner grant, or a machine invitation. */
+/**
+ * True if the text is a code for joining a cadre (an owner grant, or a machine invitation), bare or as
+ * a link (`buildMachineCodeUrl`).
+ */
 export function isMachineCode(text: string): boolean {
-  const trimmed = text.trim();
+  const trimmed = machineCodeFrom(text) ?? '';
   if (trimmed.startsWith(OWNER_GRANT_PREFIX)) return true;
   try { decodeCadreInvitation(trimmed); return true; } catch { return false; }
 }
 
 /** Join the cadre the code names, as one more of that person's machines. */
 export async function joinWithCode(edge: EdgeNode, text: string, onProgress?: (progress: EdgeJoinProgress) => void): Promise<void> {
-  const trimmed = text.trim();
+  const trimmed = machineCodeFrom(text) ?? '';
   const credential = trimmed.startsWith(OWNER_GRANT_PREFIX) ? decodeOwnerGrant(trimmed) : decodeCadreInvitation(trimmed);
   await edge.joinCadre(credential, { relayAddrs: edge.options?.relayAddrs, onProgress });
 }

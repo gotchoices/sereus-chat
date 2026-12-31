@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildInviteUrl,
+  buildMachineCodeUrl,
   CHAT_SAPP_ID,
   CHAT_SCHEMA_DDL,
   extractInnerDDL,
   getChatSAppConfig,
+  isMachineCodeFragment,
+  machineCodeFrom,
   parseInviteToken,
 } from './index.js';
 
@@ -49,5 +52,22 @@ describe('the chat sApp', () => {
   it('strips a declare-schema wrapper', () => {
     expect(extractInnerDDL('-- c\ndeclare schema App {\n  table T (Id text primary key);\n}\n'))
       .toBe('table T (Id text primary key);');
+  });
+});
+
+describe('machine code links', () => {
+  const code = 'sereus-owner-grant:1.AbC_d-9';
+  it('carry the code after the # of the web app', () => {
+    const url = buildMachineCodeUrl(code);
+    expect(url.startsWith('https://sereus.org/chat/web/#add=')).toBe(true);
+    expect(machineCodeFrom(url)).toBe(code);
+  });
+  it('are read from any web app address, a bare fragment, or the code itself', () => {
+    expect(machineCodeFrom(`https://chat.example.com/app/#add=${encodeURIComponent(code)}`)).toBe(code);
+    expect(machineCodeFrom(`add=${encodeURIComponent(code)}`)).toBe(code);
+    expect(machineCodeFrom(`  ${code}\n`)).toBe(code);
+    expect(machineCodeFrom('   ')).toBeNull();
+    expect(isMachineCodeFragment(`add=${code}`)).toBe(true);
+    expect(isMachineCodeFragment('abcdef')).toBe(false);
   });
 });

@@ -31,6 +31,8 @@ export const en = {
     anotherBody: 'Make a code here and use it on the new machine. It becomes one of your machines, able to read and write everything you can. The code works once, for a day.',
     make: 'Make a code',
     keepSafe: 'Whoever has this code can become one of your machines. Hand it over yourself.',
+    scanOrPaste: 'Scan it with the new machine’s camera, or copy the text below into it.',
+    already: 'This browser is already one of your machines. A code for another machine is used on that machine.',
   },
   join: {
     paste: 'Have an invitation? Paste its link.',
